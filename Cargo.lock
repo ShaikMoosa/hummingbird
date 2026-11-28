@@ -182,6 +182,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "humming-router-engine"
+version = "0.1.0"
+dependencies = [
+ "humming-router-algorithms",
+ "humming-router-geometry",
+ "humming-router-io",
+ "humming-router-types",
+]
+
+[[package]]
 name = "humming-router-geometry"
 version = "0.1.0"
 dependencies = [

@@ -51,7 +51,6 @@ impl Autorouter {
         let specctra = script("specctra.py");
         let work = temp_dir("humming-route")?;
         let dsn = work.join("board.dsn");
-        let ses = work.join("board.ses");
 
         let pcb_s = pcb.to_string_lossy();
         let spec_s = specctra.to_string_lossy();
@@ -77,48 +76,73 @@ impl Autorouter {
         }
 
         let jar_s = jar.to_string_lossy();
-        let ses_s = ses.to_string_lossy();
-        let mut args = vec!["-jar".to_string(), jar_s.into_owned()];
-        args.extend(freerouting_args(&dsn, &ses));
-        let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-        let route = run("java", &arg_refs)?;
-        if !ses.exists() {
-            bail!(
-                "Freerouting produced no session (exit {}): {}",
-                route.code,
-                route.stderr.trim()
-            );
+        let mut best_path: Option<PathBuf> = None;
+        let mut best_drc: Option<crate::kicad::DrcResult> = None;
+        for attempt in 0..3 {
+            let ses = work.join(format!("board-{attempt}.ses"));
+            let candidate = work.join(format!("board-{attempt}.kicad_pcb"));
+            let mut args = vec!["-jar".to_string(), jar_s.as_ref().to_string()];
+            args.extend(freerouting_args(&dsn, &ses));
+            let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            let route = run("java", &arg_refs)?;
+            if !ses.exists() {
+                bail!(
+                    "Freerouting produced no session (exit {}): {}",
+                    route.code,
+                    route.stderr.trim()
+                );
+            }
+
+            let ses_s = ses.to_string_lossy();
+            let candidate_s = candidate.to_string_lossy();
+            let imp = run_path(
+                &python,
+                &[
+                    spec_s.as_ref(),
+                    "import-ses",
+                    pcb_s.as_ref(),
+                    ses_s.as_ref(),
+                    candidate_s.as_ref(),
+                ],
+            )?;
+            if imp.code != 0 || !candidate.exists() {
+                bail!(
+                    "SES import failed: {}",
+                    if imp.stderr.trim().is_empty() {
+                        imp.stdout.trim()
+                    } else {
+                        imp.stderr.trim()
+                    }
+                );
+            }
+
+            let drc = self
+                .kicad
+                .drc(&candidate)
+                .context("DRC after autorouting failed")?;
+            let score = drc.errors + drc.unconnected;
+            let replace = best_drc
+                .as_ref()
+                .map(|best| score < best.errors + best.unconnected)
+                .unwrap_or(true);
+            if replace {
+                best_path = Some(candidate);
+                best_drc = Some(drc);
+            }
+            if score == 0 {
+                break;
+            }
         }
 
-        let out_s = routed.to_string_lossy();
-        let imp = run_path(
-            &python,
-            &[
-                spec_s.as_ref(),
-                "import-ses",
-                pcb_s.as_ref(),
-                ses_s.as_ref(),
-                out_s.as_ref(),
-            ],
-        )?;
-        if imp.code != 0 || !routed.exists() {
-            bail!(
-                "SES import failed: {}",
-                if imp.stderr.trim().is_empty() {
-                    imp.stdout.trim()
-                } else {
-                    imp.stderr.trim()
-                }
-            );
+        let best_path = best_path.context("Freerouting produced no routable board")?;
+        let best_drc = best_drc.context("Freerouting produced no DRC result")?;
+        if let Some(parent) = routed.parent() {
+            std::fs::create_dir_all(parent)?;
         }
-
-        let drc = self
-            .kicad
-            .drc(routed)
-            .context("DRC after autorouting failed")?;
+        std::fs::copy(&best_path, routed)?;
         Ok(RouteResult {
-            unconnected: drc.unconnected,
-            errors: drc.errors,
+            unconnected: best_drc.unconnected,
+            errors: best_drc.errors,
             routed_path: routed.to_path_buf(),
         })
     }
@@ -132,12 +156,20 @@ mod tests {
     #[test]
     fn freerouting_uses_deterministic_single_threaded_selection() {
         let args = freerouting_args(Path::new("board.dsn"), Path::new("board.ses"));
-        assert_eq!(args, vec![
-            "-de", "board.dsn",
-            "-do", "board.ses",
-            "-mp", "3",
-            "-mt", "1",
-            "-is", "sequential",
-        ]);
+        assert_eq!(
+            args,
+            vec![
+                "-de",
+                "board.dsn",
+                "-do",
+                "board.ses",
+                "-mp",
+                "3",
+                "-mt",
+                "1",
+                "-is",
+                "sequential",
+            ]
+        );
     }
 }

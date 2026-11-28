@@ -1,0 +1,13 @@
+[package]
+name = "humming-router-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic routing engine for HummingPCB"
+
+[dependencies]
+humming-router-algorithms = { path = "../algorithms" }
+humming-router-geometry = { path = "../geometry" }
+humming-router-types = { path = "../types" }
+
+[dev-dependencies]
+humming-router-io = { path = "../io" }
