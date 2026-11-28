@@ -1,0 +1,12 @@
+{
+  "cases": [
+    {
+      "name": "two-layer",
+      "dsn": "fixtures/router/two-layer.dsn"
+    },
+    {
+      "name": "quoted-tokens",
+      "dsn": "fixtures/router/quoted-tokens.dsn"
+    }
+  ]
+}
