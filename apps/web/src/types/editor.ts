@@ -1,0 +1,54 @@
+export type EditorTab = 'schematic' | 'pcb' | '3d' | 'mech' | 'code'
+export type EditorMode = 'agent' | 'plan' | 'ask' | 'comment'
+export type InspectorTab = 'objects' | 'setup' | 'files' | 'make'
+export type EditorTool =
+  | 'select'
+  | 'hand'
+  | 'wire'
+  | 'bus'
+  | 'power'
+  | 'label'
+  | 'no-connect'
+  | 'text'
+  | 'symbol'
+  | 'part'
+  | 'route'
+  | 'via'
+  | 'pour'
+  | 'keepout'
+  | 'outline'
+  | 'shape'
+  | 'measure'
+
+export type EditorDialog = 'commands' | 'share' | 'download' | 'history' | 'shortcuts' | null
+
+export interface EditorMessage {
+  id: string
+  role: 'user' | 'inky' | 'tool'
+  text: string
+  status?: 'running' | 'done'
+}
+
+export interface EditorState {
+  projectId: string
+  activeTab: EditorTab
+  activeTool: EditorTool
+  selectedRef: string | null
+  zoom: number
+  gridVisible: boolean
+  markersVisible: boolean
+  crosshair: 'small' | 'full' | 'off'
+  units: 'mil' | 'mm' | 'in'
+  inkyVisible: boolean
+  inspectorVisible: boolean
+  inspectorTab: InspectorTab
+  mode: EditorMode
+  effort: 'Low' | 'High' | 'Max' | 'Ultra'
+  mechMode: boolean
+  messages: EditorMessage[]
+  composer: string
+  dialog: EditorDialog
+  canUndo: boolean
+  canRedo: boolean
+  saved: boolean
+}

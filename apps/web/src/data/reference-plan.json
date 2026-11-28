@@ -1,0 +1,792 @@
+{
+  "name": "ATtiny85 USB-C RGB LED Bar",
+  "board": {
+    "width": 40,
+    "height": 20,
+    "layers": 2
+  },
+  "nets": [
+    "BUTTON_N",
+    "CC1",
+    "CC2",
+    "D_MINUS",
+    "D_PLUS",
+    "GND",
+    "LED_1_TO_2",
+    "LED_2_TO_3",
+    "LED_3_TO_4",
+    "LED_DATA",
+    "LED_MCU",
+    "MISO",
+    "MOSI",
+    "RESET",
+    "SCK",
+    "VBUS",
+    "VCC"
+  ],
+  "components": [
+    {
+      "ref": "U1",
+      "value": "ATtiny85-20SU",
+      "footprint": "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
+      "x": 20,
+      "y": 10,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": 0,
+          "y": 2.0,
+          "w": 1.2,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "RESET"
+        },
+        {
+          "number": "2",
+          "x": 0,
+          "y": 0.75,
+          "w": 1.2,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "LED_MCU"
+        },
+        {
+          "number": "3",
+          "x": 0,
+          "y": -0.5,
+          "w": 1.2,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "MISO"
+        },
+        {
+          "number": "4",
+          "x": 0,
+          "y": -1.75,
+          "w": 1.2,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "GND"
+        },
+        {
+          "number": "8",
+          "x": 5.0,
+          "y": -1.75,
+          "w": 1.2,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "BUTTON_N"
+        },
+        {
+          "number": "7",
+          "x": 5.0,
+          "y": -0.5,
+          "w": 1.2,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "SCK"
+        },
+        {
+          "number": "6",
+          "x": 5.0,
+          "y": 0.75,
+          "w": 1.2,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "MOSI"
+        },
+        {
+          "number": "5",
+          "x": 5.0,
+          "y": 2.0,
+          "w": 1.2,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "VCC"
+        }
+      ]
+    },
+    {
+      "ref": "D1",
+      "value": "WS2812B-B/T",
+      "footprint": "LED_SMD:LED_PLCC5050P4N",
+      "x": 13,
+      "y": 5.5,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.9,
+          "y": -0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.9,
+          "y": -0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "LED_1_TO_2"
+        },
+        {
+          "number": "3",
+          "x": 0.9,
+          "y": 0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "GND"
+        },
+        {
+          "number": "4",
+          "x": -0.9,
+          "y": 0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "LED_MCU"
+        }
+      ]
+    },
+    {
+      "ref": "D2",
+      "value": "WS2812B-B/T",
+      "footprint": "LED_SMD:LED_PLCC5050P4N",
+      "x": 19,
+      "y": 5.5,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.9,
+          "y": -0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.9,
+          "y": -0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "LED_2_TO_3"
+        },
+        {
+          "number": "3",
+          "x": 0.9,
+          "y": 0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "GND"
+        },
+        {
+          "number": "4",
+          "x": -0.9,
+          "y": 0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "LED_1_TO_2"
+        }
+      ]
+    },
+    {
+      "ref": "D3",
+      "value": "WS2812B-B/T",
+      "footprint": "LED_SMD:LED_PLCC5050P4N",
+      "x": 25,
+      "y": 5.5,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.9,
+          "y": -0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.9,
+          "y": -0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "LED_3_TO_4"
+        },
+        {
+          "number": "3",
+          "x": 0.9,
+          "y": 0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "GND"
+        },
+        {
+          "number": "4",
+          "x": -0.9,
+          "y": 0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "LED_2_TO_3"
+        }
+      ]
+    },
+    {
+      "ref": "D4",
+      "value": "WS2812B-B/T",
+      "footprint": "LED_SMD:LED_PLCC5050P4N",
+      "x": 31,
+      "y": 5.5,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.9,
+          "y": -0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.9,
+          "y": -0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "NC"
+        },
+        {
+          "number": "3",
+          "x": 0.9,
+          "y": 0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "GND"
+        },
+        {
+          "number": "4",
+          "x": -0.9,
+          "y": 0.9,
+          "w": 1.2,
+          "h": 0.8,
+          "shape": "rect",
+          "net": "LED_3_TO_4"
+        }
+      ]
+    },
+    {
+      "ref": "J1",
+      "value": "USB-C",
+      "footprint": "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12",
+      "x": 3,
+      "y": 10,
+      "rotation": 0,
+      "type": "pth",
+      "pads": [
+        {
+          "number": "1",
+          "x": 0,
+          "y": -3.5,
+          "w": 1.0,
+          "h": 1.0,
+          "drill": 0.6,
+          "shape": "circle",
+          "net": "VBUS"
+        },
+        {
+          "number": "2",
+          "x": 0,
+          "y": -2.0999999999999996,
+          "w": 1.0,
+          "h": 1.0,
+          "drill": 0.6,
+          "shape": "circle",
+          "net": "GND"
+        },
+        {
+          "number": "3",
+          "x": 0,
+          "y": -0.7,
+          "w": 1.0,
+          "h": 1.0,
+          "drill": 0.6,
+          "shape": "circle",
+          "net": "D_PLUS"
+        },
+        {
+          "number": "4",
+          "x": 0,
+          "y": 0.7,
+          "w": 1.0,
+          "h": 1.0,
+          "drill": 0.6,
+          "shape": "circle",
+          "net": "D_MINUS"
+        },
+        {
+          "number": "5",
+          "x": 0,
+          "y": 2.0999999999999996,
+          "w": 1.0,
+          "h": 1.0,
+          "drill": 0.6,
+          "shape": "circle",
+          "net": "CC1"
+        },
+        {
+          "number": "6",
+          "x": 0,
+          "y": 3.5,
+          "w": 1.0,
+          "h": 1.0,
+          "drill": 0.6,
+          "shape": "circle",
+          "net": "CC2"
+        }
+      ]
+    },
+    {
+      "ref": "J2",
+      "value": "AVR ISP",
+      "footprint": "Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Vertical",
+      "x": 32,
+      "y": 16,
+      "rotation": 0,
+      "type": "pth",
+      "pads": [
+        {
+          "number": "1",
+          "x": 0,
+          "y": 0,
+          "w": 1.6,
+          "h": 1.6,
+          "drill": 0.9,
+          "shape": "circle",
+          "net": "MISO"
+        },
+        {
+          "number": "2",
+          "x": 0,
+          "y": 2.54,
+          "w": 1.6,
+          "h": 1.6,
+          "drill": 0.9,
+          "shape": "circle",
+          "net": "VCC"
+        },
+        {
+          "number": "3",
+          "x": 2.54,
+          "y": 0,
+          "w": 1.6,
+          "h": 1.6,
+          "drill": 0.9,
+          "shape": "circle",
+          "net": "SCK"
+        },
+        {
+          "number": "4",
+          "x": 2.54,
+          "y": 2.54,
+          "w": 1.6,
+          "h": 1.6,
+          "drill": 0.9,
+          "shape": "circle",
+          "net": "MOSI"
+        },
+        {
+          "number": "5",
+          "x": 5.08,
+          "y": 0,
+          "w": 1.6,
+          "h": 1.6,
+          "drill": 0.9,
+          "shape": "circle",
+          "net": "RESET"
+        },
+        {
+          "number": "6",
+          "x": 5.08,
+          "y": 2.54,
+          "w": 1.6,
+          "h": 1.6,
+          "drill": 0.9,
+          "shape": "circle",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "SW1",
+      "value": "Push button",
+      "footprint": "Button_Switch_THT:SW_Push_1P1T_XKB_TS-1187A",
+      "x": 10,
+      "y": 16,
+      "rotation": 0,
+      "type": "pth",
+      "pads": [
+        {
+          "number": "1",
+          "x": 0,
+          "y": 0,
+          "w": 1.6,
+          "h": 1.6,
+          "drill": 0.9,
+          "shape": "circle",
+          "net": "BUTTON_N"
+        },
+        {
+          "number": "2",
+          "x": 3.0,
+          "y": 0,
+          "w": 1.6,
+          "h": 1.6,
+          "drill": 0.9,
+          "shape": "circle",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "R1",
+      "value": "5.1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "x": 6,
+      "y": 6,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "CC1"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "R2",
+      "value": "5.1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "x": 6,
+      "y": 8,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "CC2"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "R3",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "x": 14,
+      "y": 12,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "RESET"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "VBUS"
+        }
+      ]
+    },
+    {
+      "ref": "R4",
+      "value": "330R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "x": 17,
+      "y": 7.5,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "LED_MCU"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "LED_DATA"
+        }
+      ]
+    },
+    {
+      "ref": "R5",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "x": 10,
+      "y": 13.5,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "BUTTON_N"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "VBUS"
+        }
+      ]
+    },
+    {
+      "ref": "C1",
+      "value": "100nF",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "x": 21,
+      "y": 13,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "C2",
+      "value": "100nF",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "x": 25,
+      "y": 13,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "C3",
+      "value": "100nF",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "x": 29,
+      "y": 13,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "C4",
+      "value": "100nF",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "x": 22,
+      "y": 7,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "C5",
+      "value": "100nF",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "x": 16,
+      "y": 13,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "VCC"
+        },
+        {
+          "number": "2",
+          "x": 0.7,
+          "y": 0,
+          "w": 0.8,
+          "h": 0.5,
+          "shape": "rect",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "C6",
+      "value": "10uF",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "x": 7,
+      "y": 10,
+      "rotation": 0,
+      "type": "smd",
+      "pads": [
+        {
+          "number": "1",
+          "x": -0.85,
+          "y": 0,
+          "w": 1.0,
+          "h": 0.7,
+          "shape": "rect",
+          "net": "VBUS"
+        },
+        {
+          "number": "2",
+          "x": 0.85,
+          "y": 0,
+          "w": 1.0,
+          "h": 0.7,
+          "shape": "rect",
+          "net": "GND"
+        }
+      ]
+    }
+  ]
+}
