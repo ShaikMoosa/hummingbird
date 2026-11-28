@@ -39,6 +39,12 @@ pub struct PdfResult {
     pub pdf_path: PathBuf,
 }
 
+#[derive(Debug, Serialize)]
+pub struct SvgResult {
+    #[serde(rename = "svgPath")]
+    pub svg_path: PathBuf,
+}
+
 #[derive(Deserialize, Default)]
 struct ErcReport {
     #[serde(default)]
@@ -160,6 +166,41 @@ impl SchematicBuilder {
         }
         Ok(PdfResult {
             pdf_path: out.to_path_buf(),
+        })
+    }
+
+    pub fn export_svg(&self, schematic: &Path, out: &Path) -> Result<SvgResult> {
+        let cli = kicad_cli()?;
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("failed to create SVG dir {}", parent.display()))?;
+        }
+        let work = temp_dir("humming-svg")?;
+        let work_s = work.to_string_lossy();
+        let schematic_s = schematic.to_string_lossy();
+        let output = run_path(
+            &cli,
+            &[
+                "sch",
+                "export",
+                "svg",
+                "--exclude-drawing-sheet",
+                "-o",
+                work_s.as_ref(),
+                schematic_s.as_ref(),
+            ],
+        )?;
+        ensure_ok(&output, "Schematic SVG export")?;
+        let svg = std::fs::read_dir(&work)
+            .with_context(|| format!("failed to read SVG export dir {}", work.display()))?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|ext| ext == "svg"))
+            .context("schematic SVG export produced no SVG file")?;
+        std::fs::copy(&svg, out)
+            .with_context(|| format!("failed to copy SVG export to {}", out.display()))?;
+        Ok(SvgResult {
+            svg_path: out.to_path_buf(),
         })
     }
 }

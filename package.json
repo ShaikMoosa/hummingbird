@@ -13,7 +13,7 @@
     "web:dev": "npm --prefix apps/web run dev",
     "web:build": "npm --prefix apps/web run build",
     "web:test": "vitest run",
-    "test": "npm run engine:build && node --test --experimental-strip-types tests/*.test.ts",
+    "test": "cargo test --manifest-path crates/engine/Cargo.toml && npm run engine:build && node --test --experimental-strip-types tests/*.test.ts",
     "test:all": "npm test && npm run web:test",
     "test:watch": "node --test --watch --experimental-strip-types tests/*.test.ts"
   },

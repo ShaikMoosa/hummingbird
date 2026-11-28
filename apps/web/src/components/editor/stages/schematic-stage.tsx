@@ -8,7 +8,7 @@ export function SchematicStage() {
     <div className="relative h-full overflow-hidden bg-stage-schematic">
       <div className="absolute inset-0 grid place-items-center p-10">
         <img
-          src="/reference/schematic.svg"
+          src={`/reference/schematic.svg?v=${state.previewRevision}`}
           alt="ATtiny85 USB-C RGB LED Bar schematic"
           className="max-h-full max-w-full select-none object-contain shadow-sm transition-transform duration-150 ease-out-soft"
           style={{ transform: `scale(${state.zoom / 100})` }}

@@ -1,13 +1,18 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
+import type { DrcResult, EngineStatus, ErcResult } from '@engine/server/engine'
+import type { EngineJob } from '@engine/server/jobs'
+import { fetchEngineStatus, fetchJob, regenerateSchematic as regenerateSchematicRequest, runCheck, startBuild as startBuildRequest } from '@/lib/engine-client'
 import type {
+  AsyncState,
   EditorDialog,
   EditorMessage,
   EditorMode,
   EditorState,
   EditorTab,
   EditorTool,
+  EngineOperation,
   InspectorTab,
 } from '@/types/editor'
 
@@ -35,6 +40,15 @@ type Action =
   | { type: 'UNDO' }
   | { type: 'REDO' }
   | { type: 'SET_SAVED'; saved: boolean }
+  | { type: 'SET_ENGINE_STATUS'; status: AsyncState<EngineStatus> }
+  | { type: 'CHECK_STARTED'; kind: 'erc' | 'drc' }
+  | { type: 'CHECK_SUCCEEDED'; kind: 'erc' | 'drc'; result: ErcResult | DrcResult }
+  | { type: 'CHECK_FAILED'; kind: 'erc' | 'drc'; error: string }
+  | { type: 'SET_OPERATION'; operation: EngineOperation }
+  | { type: 'SCHEMATIC_STARTED' }
+  | { type: 'SCHEMATIC_REGENERATED'; erc: ErcResult }
+  | { type: 'JOB_UPDATED'; job: EngineJob }
+  | { type: 'JOB_FAILED'; error: string }
 
 function initialState(projectId: string): EditorState {
   return {
@@ -59,6 +73,14 @@ function initialState(projectId: string): EditorState {
     canUndo: false,
     canRedo: false,
     saved: true,
+    engineStatus: { status: 'idle' },
+    checks: {
+      erc: { status: 'idle' },
+      drc: { status: 'idle' },
+    },
+    operation: null,
+    previewRevision: 0,
+    job: null,
   }
 }
 
@@ -110,6 +132,69 @@ function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, canUndo: true, canRedo: false, saved: false }
     case 'SET_SAVED':
       return { ...state, saved: action.saved }
+    case 'SET_ENGINE_STATUS':
+      return { ...state, engineStatus: action.status }
+    case 'CHECK_STARTED':
+      return {
+        ...state,
+        operation: action.kind,
+        checks: {
+          ...state.checks,
+          [action.kind]: { status: 'loading' },
+        },
+      }
+    case 'CHECK_SUCCEEDED':
+      return {
+        ...state,
+        operation: null,
+        checks: {
+          ...state.checks,
+          [action.kind]: action.kind === 'erc'
+            ? { status: 'success', result: action.result as ErcResult }
+            : { status: 'success', result: action.result as DrcResult },
+        },
+      }
+    case 'CHECK_FAILED':
+      return {
+        ...state,
+        operation: null,
+        checks: {
+          ...state.checks,
+          [action.kind]: { status: 'error', error: action.error },
+        },
+      }
+    case 'SET_OPERATION':
+      return { ...state, operation: action.operation }
+    case 'SCHEMATIC_STARTED':
+      return {
+        ...state,
+        operation: 'schematic',
+        checks: { ...state.checks, erc: { status: 'loading' } },
+      }
+    case 'SCHEMATIC_REGENERATED':
+      return {
+        ...state,
+        operation: null,
+        previewRevision: state.previewRevision + 1,
+        checks: {
+          ...state.checks,
+          erc: { status: 'success', result: action.erc },
+        },
+      }
+    case 'JOB_UPDATED':
+      return { ...state, job: action.job }
+    case 'JOB_FAILED':
+      return {
+        ...state,
+        job: {
+          id: 'local-error',
+          project: state.projectId as EngineJob['project'],
+          stage: 'failed',
+          startedAt: new Date().toISOString(),
+          finishedAt: new Date().toISOString(),
+          error: action.error,
+        },
+      }
     default:
       return state
   }
@@ -118,18 +203,110 @@ function reducer(state: EditorState, action: Action): EditorState {
 interface EditorContextValue {
   state: EditorState
   dispatch: React.Dispatch<Action>
+  runErc: () => Promise<void>
+  runDrc: () => Promise<void>
+  regenerateSchematic: () => Promise<void>
+  startBuild: () => Promise<void>
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null)
 
 export function EditorProvider({ children, projectId }: { children: ReactNode; projectId: string }) {
   const [state, dispatch] = useReducer(reducer, projectId, initialState)
+  const busy = useRef(false)
+
   useEffect(() => {
     if (window.innerWidth < 1024) {
       dispatch({ type: 'SET_PANELS', inkyVisible: false, inspectorVisible: false })
     }
   }, [])
-  const value = useMemo(() => ({ state, dispatch }), [state])
+
+  useEffect(() => {
+    let active = true
+    dispatch({ type: 'SET_ENGINE_STATUS', status: { status: 'loading' } })
+    fetchEngineStatus(projectId)
+      .then((result) => {
+        if (active) dispatch({ type: 'SET_ENGINE_STATUS', status: { status: 'success', result } })
+      })
+      .catch((error: unknown) => {
+        if (active) dispatch({
+          type: 'SET_ENGINE_STATUS',
+          status: { status: 'error', error: error instanceof Error ? error.message : 'Engine status failed' },
+        })
+      })
+    return () => { active = false }
+  }, [projectId])
+
+  const executeCheck = useCallback(async (kind: 'erc' | 'drc') => {
+    if (busy.current) return
+    busy.current = true
+    dispatch({ type: 'CHECK_STARTED', kind })
+    try {
+      const result = await runCheck(kind, projectId)
+      dispatch({ type: 'CHECK_SUCCEEDED', kind, result })
+    } catch (error) {
+      dispatch({
+        type: 'CHECK_FAILED',
+        kind,
+        error: error instanceof Error ? error.message : `${kind.toUpperCase()} failed`,
+      })
+    } finally {
+      busy.current = false
+    }
+  }, [projectId])
+
+  const runErc = useCallback(() => executeCheck('erc'), [executeCheck])
+  const runDrc = useCallback(() => executeCheck('drc'), [executeCheck])
+  const regenerateSchematic = useCallback(async () => {
+    if (busy.current) return
+    busy.current = true
+    dispatch({ type: 'SCHEMATIC_STARTED' })
+    try {
+      const result = await regenerateSchematicRequest(projectId)
+      dispatch({ type: 'SCHEMATIC_REGENERATED', erc: result.erc })
+    } catch (error) {
+      dispatch({
+        type: 'CHECK_FAILED',
+        kind: 'erc',
+        error: error instanceof Error ? error.message : 'Schematic regeneration failed',
+      })
+    } finally {
+      busy.current = false
+    }
+  }, [projectId])
+  const startBuild = useCallback(async () => {
+    if (busy.current) return
+    busy.current = true
+    dispatch({ type: 'SET_OPERATION', operation: 'build' })
+    try {
+      let job = await startBuildRequest(projectId)
+      dispatch({ type: 'JOB_UPDATED', job })
+      let pollFailures = 0
+      while (job.stage !== 'completed' && job.stage !== 'failed') {
+        const delay = pollFailures === 0 ? 1000 : Math.min(1000 * 2 ** pollFailures, 5000)
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        try {
+          job = await fetchJob(job.id)
+          pollFailures = 0
+          dispatch({ type: 'JOB_UPDATED', job })
+        } catch {
+          pollFailures += 1
+        }
+      }
+      if (job.stage === 'completed' && job.result) {
+        dispatch({ type: 'CHECK_SUCCEEDED', kind: 'drc', result: job.result.drc })
+      }
+    } catch (error) {
+      dispatch({
+        type: 'JOB_FAILED',
+        error: error instanceof Error ? error.message : 'Build job failed',
+      })
+    } finally {
+      busy.current = false
+      dispatch({ type: 'SET_OPERATION', operation: null })
+    }
+  }, [projectId])
+  const value = useMemo(() => ({ state, dispatch, runErc, runDrc, regenerateSchematic, startBuild }), [state, runErc, runDrc, regenerateSchematic, startBuild])
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>
 }
 

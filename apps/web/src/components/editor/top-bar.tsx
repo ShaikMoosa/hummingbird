@@ -38,7 +38,7 @@ function Menu({ label, children }: { label: string; children: React.ReactNode })
 }
 
 export function TopBar() {
-  const { state, dispatch } = useEditor()
+  const { state, dispatch, runErc, runDrc, regenerateSchematic, startBuild } = useEditor()
   const open = (dialog: 'commands' | 'share' | 'download' | 'history' | 'shortcuts') => dispatch({ type: 'OPEN_DIALOG', dialog })
 
   return (
@@ -98,10 +98,10 @@ export function TopBar() {
           <DropdownMenuItem onSelect={() => dispatch({ type: 'SET_TOOL', tool: 'pour' })}>Copper pour</DropdownMenuItem>
         </Menu>
         <Menu label="Tools">
-          <DropdownMenuItem disabled>Run DRC</DropdownMenuItem>
-          <DropdownMenuItem disabled>Run ERC</DropdownMenuItem>
-          <DropdownMenuItem disabled>Auto-route remaining</DropdownMenuItem>
-          <DropdownMenuItem disabled>Update PCB from schematic</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void runDrc()} disabled={state.operation !== null}>Run DRC</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void runErc()} disabled={state.operation !== null}>Run ERC</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void startBuild()} disabled={state.operation !== null}>Auto-route remaining</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void regenerateSchematic()} disabled={state.operation !== null}>Regenerate schematic</DropdownMenuItem>
           <DropdownMenuItem disabled>Schematic-only mode</DropdownMenuItem>
           <DropdownMenuItem disabled>Re-place every footprint</DropdownMenuItem>
           <DropdownMenuItem disabled>Fix shorts</DropdownMenuItem>

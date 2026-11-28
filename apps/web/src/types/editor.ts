@@ -1,3 +1,6 @@
+import type { DrcResult, EngineStatus, ErcResult } from '@engine/server/engine'
+import type { EngineJob } from '@engine/server/jobs'
+
 export type EditorTab = 'schematic' | 'pcb' | '3d' | 'mech' | 'code'
 export type EditorMode = 'agent' | 'plan' | 'ask' | 'comment'
 export type InspectorTab = 'objects' | 'setup' | 'files' | 'make'
@@ -29,6 +32,14 @@ export interface EditorMessage {
   status?: 'running' | 'done'
 }
 
+export interface AsyncState<T> {
+  status: 'idle' | 'loading' | 'success' | 'error'
+  result?: T
+  error?: string
+}
+
+export type EngineOperation = 'erc' | 'drc' | 'schematic' | 'build' | null
+
 export interface EditorState {
   projectId: string
   activeTab: EditorTab
@@ -51,4 +62,12 @@ export interface EditorState {
   canUndo: boolean
   canRedo: boolean
   saved: boolean
+  engineStatus: AsyncState<EngineStatus>
+  checks: {
+    erc: AsyncState<ErcResult>
+    drc: AsyncState<DrcResult>
+  }
+  operation: EngineOperation
+  previewRevision: number
+  job: EngineJob | null
 }

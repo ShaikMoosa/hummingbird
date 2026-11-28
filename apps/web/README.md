@@ -32,8 +32,40 @@ The first UI milestone is an interactive shell over the verified ATtiny85 refere
 - Objects/Setup/Files/Make inspector tabs.
 - Command palette, Share/Download/History/Shortcuts dialogs.
 - Responsive narrow-width overlays and loading/empty/error/offline states.
+- Live engine status, ERC/DRC, schematic regeneration, manufacturing downloads, and build/route job progress.
 
-Engine-backed actions are intentionally not connected yet. The UI marks reference-only behavior clearly.
+Inky remains a local composer in this milestone; LLM agent execution is not connected yet.
+
+## Engine API
+
+The browser talks only to server-only App Router routes. Project IDs are allowlisted and all filesystem paths are fixed on the server.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/engine/status` | Rust/KiCad/project readiness |
+| POST | `/api/checks/erc` | Live schematic ERC |
+| POST | `/api/checks/drc` | Live PCB DRC |
+| POST | `/api/schematic/regenerate` | Rebuild schematic and refresh SVG |
+| GET | `/api/exports/:format` | KiCad ZIP, manufacturing ZIP, BOM, CPL, PDF |
+| POST | `/api/jobs/build` | Start or reuse the active build → route → verify job |
+| GET | `/api/jobs/:id` | Poll job stage and result |
+
+Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pdf`. The manufacturing ZIP includes Gerbers, Excellon drill, BOM, CPL, and a manifest. 3D STEP is explicitly unavailable in this milestone.
+
+## Verification
+
+Verified on 2026-11-28 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and Freerouting 1.9.0:
+
+- Rust deterministic-router unit test passed.
+- 22 Node engine tests passed; 1 opt-in real-job test skipped in the default suite.
+- 23 web tests passed.
+- Production build passed.
+- Production dependency audit reported 0 vulnerabilities.
+- Browser flows passed for status, ERC, DRC, regeneration, all five exports, and a full build/route job.
+- Forced DRC failure recovered to a real `DRC 0`.
+- 430px layout had no horizontal overflow and no console errors.
+
+Evidence is saved in `artifacts/editor-integration/` at the repository root.
 
 ## Design system
 
