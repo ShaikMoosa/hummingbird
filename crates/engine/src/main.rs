@@ -35,6 +35,13 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Export Excellon drill files for a board.
+    ExportDrill {
+        #[arg(long)]
+        pcb: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Autoroute a board through Freerouting.
     Route {
         #[arg(long)]
@@ -65,6 +72,13 @@ enum Command {
     },
     /// Export a schematic to PDF.
     SchematicExportPdf {
+        #[arg(long)]
+        schematic: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Export a schematic to SVG.
+    SchematicExportSvg {
         #[arg(long)]
         schematic: PathBuf,
         #[arg(long)]
@@ -129,6 +143,10 @@ fn main() -> Result<()> {
             let result = KicadEngine::new().export_gerbers(&pcb, &out)?;
             print_json(&result)
         }
+        Command::ExportDrill { pcb, out } => {
+            let result = KicadEngine::new().export_drill(&pcb, &out)?;
+            print_json(&result)
+        }
         Command::Route { pcb, out } => {
             let result = Autorouter::new().route(&pcb, &out)?;
             print_json(&result)
@@ -165,6 +183,10 @@ fn main() -> Result<()> {
         }
         Command::SchematicExportPdf { schematic, out } => {
             let result = SchematicBuilder::new().export_pdf(&schematic, &out)?;
+            print_json(&result)
+        }
+        Command::SchematicExportSvg { schematic, out } => {
+            let result = SchematicBuilder::new().export_svg(&schematic, &out)?;
             print_json(&result)
         }
         Command::Pipeline { plan, parts, out } => {

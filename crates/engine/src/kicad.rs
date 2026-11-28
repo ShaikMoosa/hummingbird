@@ -30,6 +30,13 @@ pub struct GerberResult {
     pub output_dir: PathBuf,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DrillResult {
+    pub files: Vec<String>,
+    #[serde(rename = "outputDir")]
+    pub output_dir: PathBuf,
+}
+
 #[derive(Deserialize, Default)]
 struct RawReport {
     #[serde(default)]
@@ -140,6 +147,34 @@ impl KicadEngine {
         }
         files.sort();
         Ok(GerberResult {
+            files,
+            output_dir: out.to_path_buf(),
+        })
+    }
+
+    pub fn export_drill(&mut self, pcb: &Path, out: &Path) -> Result<DrillResult> {
+        let cli = self.resolve_cli()?;
+        std::fs::create_dir_all(out)
+            .with_context(|| format!("failed to create drill dir {}", out.display()))?;
+        let mut out_s = out.to_string_lossy().into_owned();
+        if !out_s.ends_with(std::path::MAIN_SEPARATOR) {
+            out_s.push(std::path::MAIN_SEPARATOR);
+        }
+        let pcb_s = pcb.to_string_lossy();
+        let output = run_path(
+            &cli,
+            &["pcb", "export", "drill", "-o", &out_s, pcb_s.as_ref()],
+        )?;
+        ensure_ok(&output, "Drill export")?;
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(out)
+            .with_context(|| format!("failed to read drill dir {}", out.display()))?
+        {
+            let entry = entry?;
+            files.push(entry.file_name().to_string_lossy().into_owned());
+        }
+        files.sort();
+        Ok(DrillResult {
             files,
             output_dir: out.to_path_buf(),
         })
