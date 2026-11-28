@@ -1,6 +1,7 @@
 'use client'
 
 import { cn } from '@/lib/utils'
+import { CanvasStage } from './canvas-stage'
 import { CommandPalette } from './command-palette'
 import { EditorProvider, useEditor } from './editor-provider'
 import { InkyPanel } from './inky-panel'
@@ -26,13 +27,8 @@ function ShellContent() {
             <InkyPanel />
           </aside>
         )}
-        <main className="min-h-0 bg-stage-schematic" aria-label="Design canvas">
-          <div className="grid h-full place-items-center">
-            <div className="rounded-lg border border-sheet-ink/10 bg-stage-schematic px-6 py-4 text-center shadow-sm">
-              <p className="font-serif text-2xl text-sheet-ink">{state.activeTab}</p>
-              <p className="mt-1 text-xs text-sheet-ink/60">Reference design stage</p>
-            </div>
-          </div>
+        <main className="min-h-0" aria-label="Design canvas">
+          <CanvasStage />
         </main>
         {state.inspectorVisible && (
           <aside role="complementary" aria-label="Inspector" className="min-h-0 border-l border-border bg-panel" />
