@@ -3,6 +3,7 @@
 import { cn } from '@/lib/utils'
 import { CommandPalette } from './command-palette'
 import { EditorProvider, useEditor } from './editor-provider'
+import { InkyPanel } from './inky-panel'
 import { StatusBar } from './status-bar'
 import { TopBar } from './top-bar'
 
@@ -22,10 +23,7 @@ function ShellContent() {
       <div className={cn('grid min-h-0', columns)}>
         {state.inkyVisible && (
           <aside role="complementary" aria-label="Inky panel" className="min-h-0 border-r border-border bg-panel">
-            <div className="flex h-10 items-center gap-2 border-b border-border px-3 text-xs font-medium">
-              <span className="size-1.5 rounded-full bg-inky" />
-              Inky
-            </div>
+            <InkyPanel />
           </aside>
         )}
         <main className="min-h-0 bg-stage-schematic" aria-label="Design canvas">
