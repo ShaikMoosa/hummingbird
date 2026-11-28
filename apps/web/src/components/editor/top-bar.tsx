@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Download,
   History,
+  MessageSquare,
   PanelRight,
   Redo2,
   RefreshCw,
@@ -122,6 +123,7 @@ export function TopBar() {
         <Button variant="ghost" size="icon" aria-label="History" onClick={() => open('history')}><History className="size-4" /></Button>
         <Button variant="ghost" size="icon" aria-label="Refresh" onClick={() => dispatch({ type: 'SET_SAVED', saved: true })}><RefreshCw className="size-4" /></Button>
         <Button variant="ghost" size="icon" aria-label="Download" onClick={() => open('download')}><Download className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Toggle Inky panel" className="lg:hidden" onClick={() => dispatch({ type: 'TOGGLE_INKY' })}><MessageSquare className="size-4" /></Button>
         <Button variant="outline" size="sm" onClick={() => open('share')}><Share2 className="size-3.5" />Share</Button>
         <Button variant="ghost" size="icon" aria-label="Toggle inspector" onClick={() => dispatch({ type: 'TOGGLE_INSPECTOR' })}><PanelRight className="size-4" /></Button>
         <div className="grid size-7 place-items-center rounded-full bg-inky/20 text-[10px] font-semibold text-inky ring-1 ring-inky/40">SM</div>

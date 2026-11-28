@@ -36,6 +36,7 @@ type Action =
   | { type: 'SET_SAVED'; saved: boolean }
 
 function initialState(projectId: string): EditorState {
+  const desktop = typeof window === 'undefined' || window.innerWidth >= 1024
   return {
     projectId,
     activeTab: 'schematic',
@@ -46,8 +47,8 @@ function initialState(projectId: string): EditorState {
     markersVisible: true,
     crosshair: 'small',
     units: 'mil',
-    inkyVisible: true,
-    inspectorVisible: true,
+    inkyVisible: desktop,
+    inspectorVisible: desktop,
     inspectorTab: 'objects',
     mode: 'agent',
     effort: 'Low',

@@ -21,7 +21,7 @@ export function WorkspaceTabs() {
         {tabs.map(({ value, label, icon: Icon }) => (
           <TabsTrigger key={value} value={value} aria-label={label}>
             <Icon className="size-3.5" />
-            {label}
+            <span className="hidden md:inline">{label}</span>
           </TabsTrigger>
         ))}
       </TabsList>
