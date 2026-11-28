@@ -1,6 +1,6 @@
+use crate::units::Nm;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use crate::units::Nm;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct LayerId(pub u16);
@@ -99,6 +99,21 @@ pub struct BoardOutline {
     pub segments: Vec<OutlineSegment>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BoardSide {
+    Front,
+    Back,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComponentPlacement {
+    pub reference: String,
+    pub image: String,
+    pub position: Position,
+    pub rotation_millideg: i32,
+    pub side: BoardSide,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Net {
     pub id: NetId,
@@ -190,6 +205,7 @@ pub struct RoutingBoard {
     pub units: Units,
     pub layers: Vec<Layer>,
     pub outline: BoardOutline,
+    pub placements: Vec<ComponentPlacement>,
     pub pads: Vec<Pad>,
     pub nets: Vec<Net>,
     pub classes: Vec<NetClass>,

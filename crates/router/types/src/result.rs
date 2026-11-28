@@ -1,6 +1,6 @@
-use serde::{Deserialize, Serialize};
-use crate::board::{CopperItemId, ConnectionId, NetId, RouteItem};
+use crate::board::{ConnectionId, CopperItemId, NetId, RouteItem};
 use crate::units::Nm;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Severity {

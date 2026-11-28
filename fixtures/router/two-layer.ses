@@ -1,0 +1,57 @@
+(session "\""two-layer"\""
+  (base_design "\""two-layer"\"")
+  (placement
+    (resolution um 10)
+    (component humming:TwoPin
+      (place U1 50000 -50000 front 0)
+      (place J1 150000 -50000 front 0)
+    )
+  )
+  (was_is
+  )
+  (routes
+    (resolution um 10)
+    (parser
+    )
+    (library_out
+      (padstack "\""Via[0-1]_600:300_um"\""
+        (shape
+          (circle F.Cu 6000 0 0)
+        )
+        (shape
+          (circle B.Cu 6000 0 0)
+        )
+        (attach off)
+      )
+      (padstack "\""Via[0-1]_600:300_um"\""
+        (shape
+          (circle F.Cu 6000 0 0)
+        )
+        (shape
+          (circle B.Cu 6000 0 0)
+        )
+        (attach off)
+      )
+    )
+    (network_out
+      (net VCC
+        (wire
+          (path F.Cu 2000
+            40000 -50000
+            140000 -50000
+          )
+          (type protect)
+        )
+      )
+      (net GND
+        (wire
+          (path B.Cu 2000
+            60000 -50000
+            160000 -50000
+          )
+          (type protect)
+        )
+      )
+    )
+  )
+)

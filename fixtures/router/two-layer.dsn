@@ -1,0 +1,69 @@
+(pcb "two-layer"
+  (parser
+    (string_quote "\"")
+    (space_in_quoted_tokens on)
+  )
+  (resolution um 10)
+  (unit um)
+  (structure
+    (layer F.Cu
+      (type signal)
+      (property (index 0))
+    )
+    (layer B.Cu
+      (type signal)
+      (property (index 1))
+    )
+    (boundary (path pcb 0 20000 -10000 0 -10000 0 0 20000 0 20000 -10000))
+    (via "Via[0-1]_600:300_um")
+    (rule
+      (width 200)
+      (clearance 200)
+    )
+  )
+  (placement
+    (component humming:TwoPin
+      (place U1 5000 -5000 front 0 (PN "U1"))
+    )
+    (component humming:TwoPin
+      (place J1 15000 -5000 front 0 (PN "J1"))
+    )
+  )
+  (library
+    (image humming:TwoPin
+      (pin Round[T]Pad_1000.000000um 1 -1000 0)
+      (pin Round[T]Pad_1000.000000um 2 1000 0)
+    )
+    (padstack Round[T]Pad_1000.000000um
+      (shape (circle F.Cu 1000))
+      (shape (circle B.Cu 1000))
+      (attach off)
+    )
+    (padstack "Via[0-1]_600:300_um"
+      (shape (circle F.Cu 600))
+      (shape (circle B.Cu 600))
+      (attach off)
+    )
+  )
+  (network
+    (net VCC
+      (pins U1-1 J1-1)
+    )
+    (net GND
+      (pins U1-2 J1-2)
+    )
+    (class default VCC GND
+      (circuit
+        (use_via "Via[0-1]_600:300_um")
+      )
+      (rule
+        (width 200)
+        (clearance 200)
+      )
+    )
+  )
+  (wiring
+    (wire (path F.Cu 200 4000 -5000 14000 -5000) (net VCC) (type route))
+    (wire (path B.Cu 200 6000 -5000 16000 -5000) (net GND) (type route))
+  )
+)
