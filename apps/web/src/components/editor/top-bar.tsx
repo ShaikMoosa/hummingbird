@@ -43,7 +43,8 @@ export function TopBar() {
 
   return (
     <header role="banner" className="flex h-16 items-center gap-3 border-b border-border bg-panel px-3">
-      <div className="flex min-w-0 items-center gap-2 text-xs">
+      <div className="mr-1 flex items-center gap-2 text-xs font-semibold md:hidden">HummingPCB</div>
+      <div className="hidden min-w-0 items-center gap-2 text-xs md:flex">
         <span className="font-semibold text-foreground">HummingPCB</span>
         <span className="text-text-dim">/</span>
         <span className="text-muted-foreground">Reference</span>
@@ -118,15 +119,15 @@ export function TopBar() {
           <kbd className="rounded border border-border px-1 font-mono text-[10px]">Ctrl K</kbd>
         </Button>
         <WorkspaceTabs />
-        <Button variant="ghost" size="icon" aria-label="Undo" disabled={!state.canUndo} onClick={() => dispatch({ type: 'UNDO' })}><Undo2 className="size-4" /></Button>
-        <Button variant="ghost" size="icon" aria-label="Redo" disabled={!state.canRedo} onClick={() => dispatch({ type: 'REDO' })}><Redo2 className="size-4" /></Button>
-        <Button variant="ghost" size="icon" aria-label="History" onClick={() => open('history')}><History className="size-4" /></Button>
-        <Button variant="ghost" size="icon" aria-label="Refresh" onClick={() => dispatch({ type: 'SET_SAVED', saved: true })}><RefreshCw className="size-4" /></Button>
-        <Button variant="ghost" size="icon" aria-label="Download" onClick={() => open('download')}><Download className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Undo" className="hidden md:inline-flex" disabled={!state.canUndo} onClick={() => dispatch({ type: 'UNDO' })}><Undo2 className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Redo" className="hidden md:inline-flex" disabled={!state.canRedo} onClick={() => dispatch({ type: 'REDO' })}><Redo2 className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="History" className="hidden md:inline-flex" onClick={() => open('history')}><History className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Refresh" className="hidden md:inline-flex" onClick={() => dispatch({ type: 'SET_SAVED', saved: true })}><RefreshCw className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Download" className="hidden md:inline-flex" onClick={() => open('download')}><Download className="size-4" /></Button>
         <Button variant="ghost" size="icon" aria-label="Toggle Inky panel" className="lg:hidden" onClick={() => dispatch({ type: 'TOGGLE_INKY' })}><MessageSquare className="size-4" /></Button>
-        <Button variant="outline" size="sm" onClick={() => open('share')}><Share2 className="size-3.5" />Share</Button>
+        <Button variant="outline" size="sm" onClick={() => open('share')}><Share2 className="size-3.5" /><span className="hidden sm:inline">Share</span></Button>
         <Button variant="ghost" size="icon" aria-label="Toggle inspector" onClick={() => dispatch({ type: 'TOGGLE_INSPECTOR' })}><PanelRight className="size-4" /></Button>
-        <div className="grid size-7 place-items-center rounded-full bg-inky/20 text-[10px] font-semibold text-inky ring-1 ring-inky/40">SM</div>
+        <div className="hidden size-7 place-items-center rounded-full bg-inky/20 text-[10px] font-semibold text-inky ring-1 ring-inky/40 sm:grid">SM</div>
       </div>
     </header>
   )

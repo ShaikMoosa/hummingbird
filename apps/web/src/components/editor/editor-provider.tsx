@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useMemo, useReducer, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react'
 import type {
   EditorDialog,
   EditorMessage,
@@ -22,6 +22,7 @@ type Action =
   | { type: 'SET_UNITS'; units: EditorState['units'] }
   | { type: 'TOGGLE_INKY' }
   | { type: 'TOGGLE_INSPECTOR' }
+  | { type: 'SET_PANELS'; inkyVisible: boolean; inspectorVisible: boolean }
   | { type: 'SET_INSPECTOR_TAB'; tab: InspectorTab }
   | { type: 'SET_MODE'; mode: EditorMode }
   | { type: 'SET_EFFORT'; effort: EditorState['effort'] }
@@ -36,7 +37,6 @@ type Action =
   | { type: 'SET_SAVED'; saved: boolean }
 
 function initialState(projectId: string): EditorState {
-  const desktop = typeof window === 'undefined' || window.innerWidth >= 1024
   return {
     projectId,
     activeTab: 'schematic',
@@ -47,8 +47,8 @@ function initialState(projectId: string): EditorState {
     markersVisible: true,
     crosshair: 'small',
     units: 'mil',
-    inkyVisible: desktop,
-    inspectorVisible: desktop,
+    inkyVisible: true,
+    inspectorVisible: true,
     inspectorTab: 'objects',
     mode: 'agent',
     effort: 'Low',
@@ -84,6 +84,8 @@ function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, inkyVisible: !state.inkyVisible }
     case 'TOGGLE_INSPECTOR':
       return { ...state, inspectorVisible: !state.inspectorVisible }
+    case 'SET_PANELS':
+      return { ...state, inkyVisible: action.inkyVisible, inspectorVisible: action.inspectorVisible }
     case 'SET_INSPECTOR_TAB':
       return { ...state, inspectorTab: action.tab, inspectorVisible: true }
     case 'SET_MODE':
@@ -122,6 +124,11 @@ const EditorContext = createContext<EditorContextValue | null>(null)
 
 export function EditorProvider({ children, projectId }: { children: ReactNode; projectId: string }) {
   const [state, dispatch] = useReducer(reducer, projectId, initialState)
+  useEffect(() => {
+    if (window.innerWidth < 1024) {
+      dispatch({ type: 'SET_PANELS', inkyVisible: false, inspectorVisible: false })
+    }
+  }, [])
   const value = useMemo(() => ({ state, dispatch }), [state])
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>
 }

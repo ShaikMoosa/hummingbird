@@ -84,6 +84,7 @@ def main():
             raise SystemExit("failed to load generated symbol library")
 
         label_count = 0
+        wire_count = 0
         no_connect_count = 0
         for index, comp in enumerate(plan["components"]):
             col = index % 5
@@ -97,13 +98,24 @@ def main():
                 footprint=comp["footprint"],
                 rotation=comp.get("rotation", 0),
             )
+
+        net_pins = {}
+        for comp in plan["components"]:
             for pad in comp["pads"]:
                 if pad["net"] == "NC":
                     pos = sch.get_component_pin_position(comp["ref"], str(pad["number"]))
                     sch.no_connects.add((pos.x, pos.y))
                     no_connect_count += 1
                 else:
-                    sch.add_label(pad["net"], pin=(comp["ref"], str(pad["number"])))
+                    net_pins.setdefault(pad["net"], []).append((comp["ref"], str(pad["number"])))
+
+        for net, pins in net_pins.items():
+            if len(pins) == 2:
+                sch.add_wire_between_pins(pins[0][0], pins[0][1], pins[1][0], pins[1][1])
+                wire_count += 1
+            else:
+                for ref, number in pins:
+                    sch.add_label(net, pin=(ref, number))
                     label_count += 1
 
         sch.save(out)
@@ -114,6 +126,7 @@ def main():
                 "components": len(plan["components"]),
                 "nets": len(plan["nets"]),
                 "labels": label_count,
+                "wires": wire_count,
                 "noConnects": no_connect_count,
                 "schematicPath": str(out),
             }

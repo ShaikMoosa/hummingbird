@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,6 +26,12 @@ try {
   const svg = readdirSync(schematicDir).find((name) => name.endsWith('.svg'))
   if (!svg) throw new Error('KiCad did not produce a schematic SVG')
   copyFileSync(join(schematicDir, svg), join(outDir, 'schematic.svg'))
+  const schematicPath = join(outDir, 'schematic.svg')
+  const cropped = readFileSync(schematicPath, 'utf8').replace(
+    /width="[^"]+" height="[^"]+" viewBox="[^"]+"/,
+    'width="160mm" height="110mm" viewBox="20 15 160 110"',
+  )
+  writeFileSync(schematicPath, cropped)
 } finally {
   rmSync(schematicDir, { recursive: true, force: true })
 }
