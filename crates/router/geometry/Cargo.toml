@@ -1,0 +1,10 @@
+[package]
+name = "humming-router-geometry"
+version = "0.1.0"
+edition = "2021"
+description = "Exact integer geometry and deterministic spatial indexing for the HummingPCB native router"
+
+[dependencies]
+humming-router-types = { path = "../types" }
+rstar.workspace = true
+serde.workspace = true
