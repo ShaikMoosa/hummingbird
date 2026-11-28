@@ -7,7 +7,7 @@ description = "Deterministic routing engine for HummingPCB"
 [dependencies]
 humming-router-algorithms = { path = "../algorithms" }
 humming-router-geometry = { path = "../geometry" }
-humming-router-types = { path = "../types" }
-
-[dev-dependencies]
 humming-router-io = { path = "../io" }
+humming-router-types = { path = "../types" }
+serde.workspace = true
+serde_json.workspace = true

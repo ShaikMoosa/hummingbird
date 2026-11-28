@@ -189,6 +189,8 @@ dependencies = [
  "humming-router-geometry",
  "humming-router-io",
  "humming-router-types",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
