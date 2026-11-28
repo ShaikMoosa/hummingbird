@@ -1,0 +1,102 @@
+[
+  {
+    "mpn": "ATtiny85-20SU",
+    "lcscId": "C31540447",
+    "description": "ATtiny85 8-bit AVR microcontroller, 20MHz, 8KB Flash",
+    "category": "Microcontrollers & processors",
+    "footprint": "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
+    "value": "ATtiny85",
+    "stock": 10000,
+    "priceUsd": 2.78
+  },
+  {
+    "mpn": "WS2812B-B/T",
+    "lcscId": "C2761795",
+    "description": "Addressable RGB LED with integrated controller, PLCC-4",
+    "category": "LEDs & displays",
+    "footprint": "LED_SMD:LED_PLCC5050P4N",
+    "value": "WS2812B-B/T",
+    "stock": 10000,
+    "priceUsd": 0.15
+  },
+  {
+    "mpn": "USB_C_Receptacle_HRO_TYPE-C-31-M-12",
+    "lcscId": "C165948",
+    "description": "USB Type-C receptacle, 12-pin, power-only",
+    "category": "Interface & isolation",
+    "footprint": "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12",
+    "value": "USB-C",
+    "stock": 10000,
+    "priceUsd": 0.19
+  },
+  {
+    "mpn": "PinHeader_2x03_P2.54mm_Vertical",
+    "lcscId": "C492420",
+    "description": "2x3 pin header, 2.54mm pitch, vertical",
+    "category": "Interface & isolation",
+    "footprint": "Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Vertical",
+    "value": "AVR ISP",
+    "stock": 10000,
+    "priceUsd": 0.043
+  },
+  {
+    "mpn": "SW_Push_1P1T_XKB_TS-1187A",
+    "lcscId": "C318884",
+    "description": "Tactile push button, SPST-NO",
+    "category": "Switches",
+    "footprint": "Button_Switch_THT:SW_Push_1P1T_XKB_TS-1187A",
+    "value": "Push button",
+    "stock": 10000,
+    "priceUsd": 0.021
+  },
+  {
+    "mpn": "R_0603_5.1k",
+    "lcscId": "C23186",
+    "description": "5.1k resistor, 0603",
+    "category": "Analog",
+    "footprint": "Resistor_SMD:R_0603_1608Metric",
+    "value": "5.1k",
+    "stock": 10000,
+    "priceUsd": 0.002
+  },
+  {
+    "mpn": "R_0603_10k",
+    "lcscId": "C25804",
+    "description": "10k resistor, 0603",
+    "category": "Analog",
+    "footprint": "Resistor_SMD:R_0603_1608Metric",
+    "value": "10k",
+    "stock": 10000,
+    "priceUsd": 0.002
+  },
+  {
+    "mpn": "R_0603_330R",
+    "lcscId": "C23138",
+    "description": "330 ohm resistor, 0603",
+    "category": "Analog",
+    "footprint": "Resistor_SMD:R_0603_1608Metric",
+    "value": "330R",
+    "stock": 10000,
+    "priceUsd": 0.002
+  },
+  {
+    "mpn": "C_0603_100nF",
+    "lcscId": "C14663",
+    "description": "100nF ceramic capacitor, 0603",
+    "category": "Analog",
+    "footprint": "Capacitor_SMD:C_0603_1608Metric",
+    "value": "100nF",
+    "stock": 10000,
+    "priceUsd": 0.005
+  },
+  {
+    "mpn": "C_0805_10uF",
+    "lcscId": "C15850",
+    "description": "10uF ceramic capacitor, 0805",
+    "category": "Analog",
+    "footprint": "Capacitor_SMD:C_0805_2012Metric",
+    "value": "10uF",
+    "stock": 10000,
+    "priceUsd": 0.01
+  }
+]
