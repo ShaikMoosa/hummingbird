@@ -1,0 +1,46 @@
+(pcb "obstacles"
+  (parser
+    (string_quote "\"")
+    (space_in_quoted_tokens on)
+  )
+  (resolution um 10)
+  (unit um)
+  (structure
+    (layer F.Cu (type signal) (property (index 0)))
+    (layer B.Cu (type signal) (property (index 1)))
+    (boundary (path pcb 0 20000 -20000 0 -20000 0 0 20000 0 20000 -20000))
+    (rule (width 200) (clearance 200))
+  )
+  (placement
+    (component humming:TwoPin
+      (place J1 5000 -10000 front 0 (PN "signal"))
+    )
+    (component humming:Obstacle
+      (place J2 10000 -10000 front 0 (PN "obstacle"))
+    )
+  )
+  (library
+    (image humming:TwoPin
+      (pin Round[T]Pad_1000.000000um 1 -1000 0)
+      (pin Round[T]Pad_1000.000000um 2 1000 0)
+    )
+    (image humming:Obstacle
+      (pin Rect[T]Pad_2000.000000x2000.000000_um 1 0 0)
+    )
+    (padstack Round[T]Pad_1000.000000um
+      (shape (circle F.Cu 1000))
+      (shape (circle B.Cu 1000))
+      (attach off)
+    )
+    (padstack Rect[T]Pad_2000.000000x2000.000000_um
+      (shape (rect F.Cu -1000 -1000 1000 1000))
+      (shape (rect B.Cu -1000 -1000 1000 1000))
+      (attach off)
+    )
+  )
+  (network
+    (net SIG (pins J1-1 J1-2))
+    (net OTHER (pins J2-1))
+    (class default SIG OTHER (rule (width 200) (clearance 200)))
+  )
+)

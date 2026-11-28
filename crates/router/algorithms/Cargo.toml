@@ -6,6 +6,7 @@ description = "Deterministic routing algorithms for the HummingPCB native router
 
 [dependencies]
 delaunator = "1"
+humming-router-geometry = { path = "../geometry" }
 humming-router-types = { path = "../types" }
 
 [dev-dependencies]

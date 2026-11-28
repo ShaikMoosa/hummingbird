@@ -165,6 +165,7 @@ name = "humming-router-algorithms"
 version = "0.1.0"
 dependencies = [
  "delaunator",
+ "humming-router-geometry",
  "humming-router-io",
  "humming-router-types",
 ]
