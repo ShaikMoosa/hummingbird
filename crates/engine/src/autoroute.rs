@@ -13,6 +13,21 @@ pub struct RouteResult {
     pub routed_path: PathBuf,
 }
 
+fn freerouting_args(dsn: &Path, ses: &Path) -> Vec<String> {
+    vec![
+        "-de".into(),
+        dsn.to_string_lossy().into_owned(),
+        "-do".into(),
+        ses.to_string_lossy().into_owned(),
+        "-mp".into(),
+        "3".into(),
+        "-mt".into(),
+        "1".into(),
+        "-is".into(),
+        "sequential".into(),
+    ]
+}
+
 pub struct Autorouter {
     kicad: KicadEngine,
 }
@@ -63,19 +78,10 @@ impl Autorouter {
 
         let jar_s = jar.to_string_lossy();
         let ses_s = ses.to_string_lossy();
-        let route = run(
-            "java",
-            &[
-                "-jar",
-                jar_s.as_ref(),
-                "-de",
-                dsn_s.as_ref(),
-                "-do",
-                ses_s.as_ref(),
-                "-mp",
-                "3",
-            ],
-        )?;
+        let mut args = vec!["-jar".to_string(), jar_s.into_owned()];
+        args.extend(freerouting_args(&dsn, &ses));
+        let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        let route = run("java", &arg_refs)?;
         if !ses.exists() {
             bail!(
                 "Freerouting produced no session (exit {}): {}",
@@ -115,5 +121,23 @@ impl Autorouter {
             errors: drc.errors,
             routed_path: routed.to_path_buf(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::freerouting_args;
+    use std::path::Path;
+
+    #[test]
+    fn freerouting_uses_deterministic_single_threaded_selection() {
+        let args = freerouting_args(Path::new("board.dsn"), Path::new("board.ses"));
+        assert_eq!(args, vec![
+            "-de", "board.dsn",
+            "-do", "board.ses",
+            "-mp", "3",
+            "-mt", "1",
+            "-is", "sequential",
+        ]);
     }
 }

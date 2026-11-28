@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(here, '..', '..');
-const binary = process.env.HUM_ENGINE_BIN ?? join(
+export const repoRoot = join(here, '..', '..');
+export const engineBinary = process.env.HUM_ENGINE_BIN ?? join(
   repoRoot,
   'crates',
   'engine',
@@ -15,11 +15,11 @@ const binary = process.env.HUM_ENGINE_BIN ?? join(
 );
 
 export async function runEngine<T>(args: string[]): Promise<T> {
-  if (!existsSync(binary)) {
-    throw new Error(`Rust engine binary not found at ${binary}. Run: cargo build --release --manifest-path crates/engine/Cargo.toml`);
+  if (!existsSync(/* turbopackIgnore: true */ engineBinary)) {
+    throw new Error(`Rust engine binary not found at ${engineBinary}. Run: cargo build --release --manifest-path crates/engine/Cargo.toml`);
   }
   return new Promise<T>((resolve, reject) => {
-    const child = spawn(binary, args, { windowsHide: true });
+    const child = spawn(/* turbopackIgnore: true */ engineBinary, args, { windowsHide: true });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => (stdout += d.toString()));

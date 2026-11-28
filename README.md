@@ -1,6 +1,6 @@
 # HummingPCB
 
-AI-native, KiCad-native PCB design platform. The Rust engine proof-of-concept is complete, and the first Next.js editor UI is built with shadcn/ui and Lucide.
+AI-native, KiCad-native PCB design platform. The Rust engine proof-of-concept is complete, and the Next.js editor UI is built with shadcn/ui and Lucide and connected to the real engine.
 
 ## Why engine-first
 
@@ -19,32 +19,50 @@ The engine worker is **Rust** (`crates/engine`, binary `humming-engine`). The Ty
 
 ```
 crates/engine/src/
-  kicad.rs       KiCad worker — wraps kicad-cli (version, DRC, Gerber export)
-  autoroute.rs   Freerouting integration via Specctra DSN/SES
+  kicad.rs       KiCad worker — wraps kicad-cli (version, DRC, Gerber/drill export)
+  autoroute.rs   Deterministic Freerouting integration via Specctra DSN/SES
   parts.rs       LCSC parts catalog
   builder.rs     Plan-driven KiCad board builder (pcbnew Python)
-  schematic.rs   Plan-driven KiCad schematic + ERC + PDF export
+  schematic.rs   Plan-driven KiCad schematic + ERC + PDF/SVG export
   pipeline.rs    spec → parts → schematic → build → route → verify → export
   process.rs     subprocess + temp-dir helpers
   paths.rs       KiCad/Python/Java/Freerouting discovery
 src/engine/
   client.ts      spawns humming-engine and parses JSON
   *.ts           same public API as before (test adapters)
+src/server/
+  engine.ts      fixed reference-project registry and engine operations
+  exports.ts     BOM/CPL generation and ZIP packaging
+  jobs.ts        HMR-safe build/route job store
+apps/web/
+  app/api/       server-only status, checks, regeneration, exports, jobs
 scripts/
   specctra.py    KiCad pcbnew DSN/SES bridge
   build_board.py plan → KiCad board
   build_schematic.py plan → KiCad schematic (custom symbols + net labels)
-tests/           unchanged acceptance tests
+tests/           acceptance, engine API, export, job, and web tests
 fixtures/        KiCad board + parts + reference plan
 ```
 
 **Licence boundary:** GPL tools (KiCad, Freerouting) run as separate processes behind a CLI/file boundary; the application talks to them over that boundary.
 
+## Editor engine integration
+
+The editor calls server-only Next.js routes; browsers never provide executable arguments or filesystem paths. The only registered project is `reference`, mapped to fixed plan, schematic, PCB, and output paths.
+
+- `GET /api/engine/status` — Rust binary, KiCad, and project-file readiness.
+- `POST /api/checks/erc` and `POST /api/checks/drc` — live KiCad checks.
+- `POST /api/schematic/regenerate` — rebuild schematic, run ERC, refresh SVG preview.
+- `GET /api/exports/:format` — KiCad ZIP, manufacturing ZIP, BOM, CPL, schematic PDF.
+- `POST /api/jobs/build` and `GET /api/jobs/:id` — tracked build → route → verify jobs.
+
+Long-running work runs in an HMR-safe in-process job store and is polled by the editor. Repeated starts reuse the active project job; build/route outputs are staged and published only after DRC passes. Manufacturing ZIPs include Gerbers, Excellon drill, BOM with LCSC identifiers, CPL, and a manifest.
+
 ## Prerequisites
 
 - Rust 1.85+ (Cargo; tested with Rust 1.100)
 - Node.js ≥ 22 (native TypeScript stripping + `node --test`)
-- KiCad 8+ (`kicad-cli` on PATH, or set `KICAD_CLI`)
+- KiCad 10 (`kicad-cli` on PATH, or set `KICAD_CLI`; verified with 10.0.8)
 - Java 17 (Freerouting 1.9.0)
 - KiCad's bundled Python (`KICAD_PYTHON` optional; auto-detected)
 - Schematic Python environment: `npm run schematic:setup` (isolated `.venv-sch`, installs `kicad-sch-api`)
@@ -53,9 +71,18 @@ fixtures/        KiCad board + parts + reference plan
 
 ```bash
 npm test
+npm run web:test
+npm run web:build
+npm audit --omit=dev
 ```
 
-This builds the Rust worker in release mode, then runs the **unchanged** Node acceptance tests. Lint the worker with:
+`npm test` runs the Rust unit tests, builds the worker in release mode, and runs the Node acceptance/integration tests. Freerouting uses one thread and sequential selection to avoid nondeterministic routing regressions. The opt-in real job test can be run with:
+
+```bash
+HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
+```
+
+Lint the worker with:
 
 ```bash
 cargo clippy --manifest-path crates/engine/Cargo.toml --all-targets -- -D warnings
@@ -67,15 +94,20 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 
 ## Status
 
-- [x] Engine worker rewritten in **Rust** — 10/10 unchanged tests green, clippy clean
+- [x] Engine worker rewritten in **Rust** — acceptance tests green, clippy clean
 - [x] Scaffold + acceptance tests (red)
-- [x] KiCad engine wrapper (version / DRC / Gerber export)
+- [x] KiCad engine wrapper (version / DRC / Gerber + drill export)
 - [x] KiCad installed → tests green
 - [x] Freerouting autoroute integration (KiCad Python Specctra bridge, 0 unconnected)
 - [x] Parts catalog (LCSC ATtiny85 / WS2812B / USB-C / ISP / passives)
 - [x] Plan-driven KiCad board builder (19 components / 17 nets)
 - [x] Full reference pipeline (build → route → DRC → export): **0 unconnected, 0 DRC errors**
-- [x] KiCad schematic generation from plan: **0 ERC errors**, PDF export
+- [x] KiCad schematic generation from plan: **0 ERC errors**, PDF/SVG export
 - [x] Next.js editor UI with shadcn/ui + Lucide: 5 stages, Inky panel, inspector, dialogs, command palette
-- [x] Browser verification: desktop + narrow screenshots, no console errors, no dependency vulnerabilities
+- [x] Editor connected to Rust engine: status, live ERC/DRC, regeneration, downloads, build/route jobs
+- [x] Verification on 2026-11-28: Rust unit test passed, **22 Node engine tests passed** (1 opt-in test skipped), **23 web tests passed**, production build passed, **0 dependency vulnerabilities**
+- [x] Autorouter stress verification: 6 consecutive full pipelines at **0 DRC errors / 0 unconnected**
+- [x] Browser verification: desktop + 430px narrow, forced-failure recovery, no console errors
 - [ ] LLM agent replacing the scripted plan
+
+Browser evidence is saved in `artifacts/editor-integration/`.

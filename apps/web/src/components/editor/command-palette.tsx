@@ -8,7 +8,7 @@ import { useEditor } from './editor-provider'
 import type { EditorTab } from '@/types/editor'
 
 export function CommandPalette() {
-  const { state, dispatch } = useEditor()
+  const { state, dispatch, runErc, runDrc, regenerateSchematic, startBuild } = useEditor()
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -59,6 +59,12 @@ export function CommandPalette() {
               <CommandItem onSelect={() => run(() => dispatch({ type: 'OPEN_DIALOG', dialog: 'download' }))}>Download files</CommandItem>
               <CommandItem onSelect={() => run(() => dispatch({ type: 'OPEN_DIALOG', dialog: 'history' }))}>History</CommandItem>
               <CommandItem onSelect={() => run(() => dispatch({ type: 'OPEN_DIALOG', dialog: 'shortcuts' }))}>Keyboard shortcuts</CommandItem>
+            </CommandGroup>
+            <CommandGroup heading="Engine">
+              <CommandItem disabled={state.operation !== null} onSelect={() => run(() => void runErc())}>Run ERC</CommandItem>
+              <CommandItem disabled={state.operation !== null} onSelect={() => run(() => void runDrc())}>Run DRC</CommandItem>
+              <CommandItem disabled={state.operation !== null} onSelect={() => run(() => void regenerateSchematic())}>Regenerate schematic</CommandItem>
+              <CommandItem disabled={state.operation !== null} onSelect={() => run(() => void startBuild())}>Build and route board</CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>

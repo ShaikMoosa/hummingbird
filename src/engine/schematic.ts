@@ -32,4 +32,14 @@ export class SchematicBuilder {
       outPath,
     ]);
   }
+
+  async exportSvg(schematicPath: string, outPath: string): Promise<{ svgPath: string }> {
+    return runEngine<{ svgPath: string }>([
+      'schematic-export-svg',
+      '--schematic',
+      schematicPath,
+      '--out',
+      outPath,
+    ]);
+  }
 }
