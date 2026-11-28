@@ -15,29 +15,47 @@ The reference brief — *"USB-C powered board, ATtiny85, four WS2812B RGB LEDs, 
 
 ## Architecture (PoC)
 
+The engine worker is **Rust** (`crates/engine`, binary `humming-engine`). The TypeScript classes in `src/engine/` are thin JSON clients used by the unchanged acceptance tests.
+
 ```
+crates/engine/src/
+  kicad.rs       KiCad worker — wraps kicad-cli (version, DRC, Gerber export)
+  autoroute.rs   Freerouting integration via Specctra DSN/SES
+  parts.rs       LCSC parts catalog
+  builder.rs     Plan-driven KiCad board builder (pcbnew Python)
+  pipeline.rs    spec → parts → build → route → verify → export
+  process.rs     subprocess + temp-dir helpers
+  paths.rs       KiCad/Python/Java/Freerouting discovery
 src/engine/
-  kicad.ts      KiCad engine worker — wraps kicad-cli (version, DRC, Gerber export)
-  autoroute.ts  (next) Freerouting integration via Specctra DSN/SES
-  parts.ts      (next) LCSC/JLCPCB parts sourcing
-tests/
-  engine.test.ts  acceptance tests (TDD)
-fixtures/
-  empty-board.kicad_pcb  minimal KiCad 10 board for DRC/export tests
+  client.ts      spawns humming-engine and parses JSON
+  *.ts           same public API as before (test adapters)
+scripts/
+  specctra.py    KiCad pcbnew DSN/SES bridge
+  build_board.py plan → KiCad board
+tests/           unchanged acceptance tests
+fixtures/        KiCad board + parts + reference plan
 ```
 
 **Licence boundary:** GPL tools (KiCad, Freerouting) run as separate processes behind a CLI/file boundary; the application talks to them over that boundary.
 
 ## Prerequisites
 
-- Node.js ≥ 22 (uses native TypeScript stripping + `node --test`)
-- KiCad 8+ (`kicad-cli` on PATH, or set `KICAD_CLI` to the executable)
-- Java 17 (for Freerouting, next stage)
+- Rust 1.85+ (Cargo; tested with Rust 1.100)
+- Node.js ≥ 22 (native TypeScript stripping + `node --test`)
+- KiCad 8+ (`kicad-cli` on PATH, or set `KICAD_CLI`)
+- Java 17 (Freerouting 1.9.0)
+- KiCad's bundled Python (`KICAD_PYTHON` optional; auto-detected)
 
 ## Run the tests
 
 ```bash
 npm test
+```
+
+This builds the Rust worker in release mode, then runs the **unchanged** Node acceptance tests. Lint the worker with:
+
+```bash
+cargo clippy --manifest-path crates/engine/Cargo.toml --all-targets -- -D warnings
 ```
 
 ## Method
@@ -46,6 +64,7 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 
 ## Status
 
+- [x] Engine worker rewritten in **Rust** — 9/9 unchanged tests green, clippy clean
 - [x] Scaffold + acceptance tests (red)
 - [x] KiCad engine wrapper (version / DRC / Gerber export)
 - [x] KiCad installed → tests green

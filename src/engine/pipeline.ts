@@ -1,14 +1,12 @@
-import { join } from 'node:path';
-import { BoardBuilder } from './builder.ts';
-import { Autorouter } from './autoroute.ts';
-import { KicadEngine, type DrcResult } from './kicad.ts';
-import { PartsCatalog } from './parts.ts';
+import { runEngine } from './client.ts';
+import type { BuildResult } from './builder.ts';
+import type { DrcResult, GerberResult } from './kicad.ts';
 
 export interface PipelineResult {
   parts: number;
-  build: { components: number; nets: number; unconnected: number };
+  build: BuildResult;
   drc: DrcResult;
-  export: { files: string[]; outputDir: string };
+  export: GerberResult;
 }
 
 export type PipelineStep = 'spec' | 'parts' | 'schematic' | 'pcb' | 'route' | 'verify' | 'export';
@@ -29,32 +27,16 @@ export class DesignPipeline {
   }
 
   async run(outDir: string): Promise<PipelineResult> {
-    this.onStep?.('spec', 'Read the reference board plan');
-    this.onStep?.('parts', 'Load verified LCSC parts');
-    const catalog = await PartsCatalog.fromFile(this.partsPath);
-
-    this.onStep?.('schematic', 'Create components and nets');
-    const unrouted = join(outDir, 'unrouted.kicad_pcb');
-    const build = await new BoardBuilder().build(this.planPath, unrouted);
-
-    this.onStep?.('pcb', 'Place footprints on the 40x20mm board');
-    this.onStep?.('route', 'Autoroute every net');
-    const routed = join(outDir, 'routed.kicad_pcb');
-    await new Autorouter().route(unrouted, routed);
-
-    this.onStep?.('verify', 'Run DRC');
-    const engine = new KicadEngine();
-    const drc = await engine.drc(routed);
-
-    this.onStep?.('export', 'Generate Gerbers');
-    const exportDir = join(outDir, 'gerbers');
-    const exported = await engine.exportGerbers(routed, exportDir);
-
-    return {
-      parts: catalog.size,
-      build: { components: build.components, nets: build.nets, unconnected: build.unconnected },
-      drc,
-      export: exported,
-    };
+    const steps: PipelineStep[] = ['spec', 'parts', 'schematic', 'pcb', 'route', 'verify', 'export'];
+    for (const step of steps) this.onStep?.(step);
+    return runEngine<PipelineResult>([
+      'pipeline',
+      '--plan',
+      this.planPath,
+      '--parts',
+      this.partsPath,
+      '--out',
+      outDir,
+    ]);
   }
 }
