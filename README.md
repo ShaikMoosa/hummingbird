@@ -1,6 +1,6 @@
 # HummingPCB
 
-AI-native, KiCad-native PCB design platform. This repository currently holds the **engine proof-of-concept**: the riskiest core, proven before any UI.
+AI-native, KiCad-native PCB design platform. The Rust engine proof-of-concept is complete, and the first Next.js editor UI is built with shadcn/ui and Lucide.
 
 ## Why engine-first
 
@@ -67,7 +67,7 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 
 ## Status
 
-- [x] Engine worker rewritten in **Rust** — 9/9 unchanged tests green, clippy clean
+- [x] Engine worker rewritten in **Rust** — 10/10 unchanged tests green, clippy clean
 - [x] Scaffold + acceptance tests (red)
 - [x] KiCad engine wrapper (version / DRC / Gerber export)
 - [x] KiCad installed → tests green
@@ -76,4 +76,6 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Plan-driven KiCad board builder (19 components / 17 nets)
 - [x] Full reference pipeline (build → route → DRC → export): **0 unconnected, 0 DRC errors**
 - [x] KiCad schematic generation from plan: **0 ERC errors**, PDF export
+- [x] Next.js editor UI with shadcn/ui + Lucide: 5 stages, Inky panel, inspector, dialogs, command palette
+- [x] Browser verification: desktop + narrow screenshots, no console errors, no dependency vulnerabilities
 - [ ] LLM agent replacing the scripted plan
