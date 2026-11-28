@@ -1,0 +1,16 @@
+[package]
+name = "humming-router-cli"
+version = "0.1.0"
+edition = "2021"
+description = "CLI and benchmark harness for the HummingPCB native router"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+humming-router-io = { path = "../io" }
+humming-router-types = { path = "../types" }
+serde.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "humming-router"
+path = "src/main.rs"
