@@ -1,0 +1,123 @@
+use humming_router_engine::pipeline::{route, route_and_publish};
+use humming_router_engine::progress::{RoutingCallbacks, RoutingProgress, RoutingStage};
+use humming_router_io::read_dsn;
+use humming_router_types::{RouterConfig, RouterError, RoutingBoard};
+use std::path::{Path, PathBuf};
+
+#[derive(Default)]
+struct Recorder {
+    stages: Vec<RoutingStage>,
+    progress: Vec<RoutingProgress>,
+    cancel: bool,
+}
+
+impl RoutingCallbacks for Recorder {
+    fn on_stage(&mut self, stage: RoutingStage) {
+        self.stages.push(stage);
+    }
+
+    fn on_progress(&mut self, progress: RoutingProgress) {
+        self.progress.push(progress);
+    }
+
+    fn should_cancel(&self) -> bool {
+        self.cancel
+    }
+}
+
+fn fixture(name: &str) -> RoutingBoard {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../fixtures/router")
+        .join(format!("{name}.dsn"));
+    read_dsn(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn temp_dir(name: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("humming-engine-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    path
+}
+
+#[test]
+fn routes_all_fixture_connections_and_reports_metrics() {
+    for name in ["obstacles", "ratsnest"] {
+        let board = fixture(name);
+        let mut callbacks = Recorder::default();
+        let result = route(&board, &RouterConfig::default(), &mut callbacks).unwrap();
+        assert!(result.metrics.connections > 0, "{name}");
+        assert_eq!(result.metrics.routed, result.metrics.connections, "{name}");
+        assert!(result.unrouted.is_empty(), "{name}");
+        assert!(!result.routes.is_empty(), "{name}");
+        assert!(
+            result.violations.is_empty(),
+            "{name}: {:?}",
+            result.violations
+        );
+        assert_eq!(
+            callbacks.stages.last(),
+            Some(&RoutingStage::Completed),
+            "{name}"
+        );
+        assert!(!callbacks.progress.is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn routing_is_deterministic() {
+    let board = fixture("ratsnest");
+    let mut first_callbacks = Recorder::default();
+    let mut second_callbacks = Recorder::default();
+    let first = route(&board, &RouterConfig::default(), &mut first_callbacks).unwrap();
+    let second = route(&board, &RouterConfig::default(), &mut second_callbacks).unwrap();
+    assert_eq!(first.routes, second.routes);
+    assert_eq!(first.unrouted, second.unrouted);
+    assert_eq!(first.violations, second.violations);
+    assert_eq!(
+        first.reproducibility.input_hash,
+        second.reproducibility.input_hash
+    );
+    assert_eq!(
+        first.reproducibility.config_hash,
+        second.reproducibility.config_hash
+    );
+    assert_eq!(first_callbacks.progress, second_callbacks.progress);
+}
+
+#[test]
+fn immediate_cancellation_leaves_no_published_directory() {
+    let board = fixture("obstacles");
+    let final_dir = temp_dir("cancelled");
+    let mut callbacks = Recorder {
+        cancel: true,
+        ..Recorder::default()
+    };
+    let result = route_and_publish(&board, &RouterConfig::default(), &mut callbacks, &final_dir);
+    assert!(matches!(result, Err(RouterError::Cancelled)));
+    assert!(!final_dir.exists());
+}
+
+#[test]
+fn staged_results_are_atomically_published() {
+    let board = fixture("obstacles");
+    let final_dir = temp_dir("published");
+    let mut callbacks = Recorder::default();
+    let result =
+        route_and_publish(&board, &RouterConfig::default(), &mut callbacks, &final_dir).unwrap();
+    assert!(final_dir.join("routing-result.json").exists());
+    assert!(final_dir.join("routed.ses").exists());
+    assert!(result.reproducibility.output_hash.is_some());
+    let staging = final_dir
+        .parent()
+        .unwrap()
+        .read_dir()
+        .unwrap()
+        .filter_map(Result::ok)
+        .any(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".humming-stage-")
+        });
+    assert!(!staging);
+    let _ = std::fs::remove_dir_all(final_dir);
+}
