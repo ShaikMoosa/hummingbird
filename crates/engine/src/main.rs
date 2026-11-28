@@ -5,6 +5,7 @@ use humming_engine::builder::BoardBuilder;
 use humming_engine::kicad::KicadEngine;
 use humming_engine::parts::PartsCatalog;
 use humming_engine::pipeline::DesignPipeline;
+use humming_engine::schematic::SchematicBuilder;
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -47,6 +48,25 @@ enum Command {
     Build {
         #[arg(long)]
         plan: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Generate a KiCad schematic from a component/net plan.
+    Schematic {
+        #[arg(long)]
+        plan: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Run KiCad ERC on a schematic.
+    SchematicErc {
+        #[arg(long)]
+        schematic: PathBuf,
+    },
+    /// Export a schematic to PDF.
+    SchematicExportPdf {
+        #[arg(long)]
+        schematic: PathBuf,
         #[arg(long)]
         out: PathBuf,
     },
@@ -133,6 +153,18 @@ fn main() -> Result<()> {
         },
         Command::Build { plan, out } => {
             let result = BoardBuilder::new().build(&plan, &out)?;
+            print_json(&result)
+        }
+        Command::Schematic { plan, out } => {
+            let result = SchematicBuilder::new().build(&plan, &out)?;
+            print_json(&result)
+        }
+        Command::SchematicErc { schematic } => {
+            let result = SchematicBuilder::new().erc(&schematic)?;
+            print_json(&result)
+        }
+        Command::SchematicExportPdf { schematic, out } => {
+            let result = SchematicBuilder::new().export_pdf(&schematic, &out)?;
             print_json(&result)
         }
         Command::Pipeline { plan, parts, out } => {

@@ -5,3 +5,4 @@ pub mod parts;
 pub mod paths;
 pub mod pipeline;
 pub mod process;
+pub mod schematic;

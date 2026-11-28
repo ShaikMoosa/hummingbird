@@ -6,6 +6,7 @@
   "description": "AI-native, KiCad-native PCB design platform (engine proof-of-concept).",
   "scripts": {
     "engine:build": "cargo build --release --manifest-path crates/engine/Cargo.toml",
+    "schematic:setup": "node scripts/setup-schematic.mjs",
     "test": "npm run engine:build && node --test --experimental-strip-types tests/*.test.ts",
     "test:watch": "node --test --watch --experimental-strip-types tests/*.test.ts"
   },

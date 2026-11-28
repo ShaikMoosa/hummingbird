@@ -1,0 +1,443 @@
+{
+    "$schema": "https://schemas.kicad.org/erc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-11-28T17:17:36",
+    "ignored_checks": [
+        {
+            "description": "Global label only appears once in the schematic",
+            "key": "single_global_label"
+        },
+        {
+            "description": "Four connection points are joined together",
+            "key": "four_way_junction"
+        },
+        {
+            "description": "SPICE model issue",
+            "key": "simulation_model_issue"
+        },
+        {
+            "description": "Assigned footprint doesn't match footprint filters",
+            "key": "footprint_filter"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.8",
+    "sheets": [
+        {
+            "path": "/",
+            "uuid_path": "/52d21d4f-0171-4a67-af7f-bedfd6644a16",
+            "violations": [
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'D_PLUS'",
+                            "pos": {
+                                "x": 25.4,
+                                "y": 67.31
+                            },
+                            "uuid": "234f94b2-d976-4775-9c5f-cf3a1070d50b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol U1 [U1]",
+                            "pos": {
+                                "x": 30.48,
+                                "y": 30.48
+                            },
+                            "uuid": "b58ff862-3cfe-48a5-9f67-b5324a4583dc"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol J1 [J1]",
+                            "pos": {
+                                "x": 30.48,
+                                "y": 69.85
+                            },
+                            "uuid": "5a509d9b-bdb8-479c-9441-8b63b16480df"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol R3 [R3]",
+                            "pos": {
+                                "x": 30.48,
+                                "y": 110.49
+                            },
+                            "uuid": "0d5dbc6c-b774-4ea9-a8b1-af1b653e76c5"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol C3 [C3]",
+                            "pos": {
+                                "x": 30.48,
+                                "y": 149.86
+                            },
+                            "uuid": "7b5a2661-a6f1-4436-bb44-15625f7fe834"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'D_MINUS'",
+                            "pos": {
+                                "x": 35.56,
+                                "y": 72.39
+                            },
+                            "uuid": "95c755c0-ec0d-4d82-878f-31dc309e870a"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Footprint 'LED_PLCC5050P4N' not found in library 'LED_SMD'",
+                    "items": [
+                        {
+                            "description": "Symbol D1 [D1]",
+                            "pos": {
+                                "x": 74.93,
+                                "y": 30.48
+                            },
+                            "uuid": "cfb30b14-3189-41c3-a240-b144bebbda18"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "footprint_link_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol D1 [D1]",
+                            "pos": {
+                                "x": 74.93,
+                                "y": 30.48
+                            },
+                            "uuid": "cfb30b14-3189-41c3-a240-b144bebbda18"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol J2 [J2]",
+                            "pos": {
+                                "x": 74.93,
+                                "y": 69.85
+                            },
+                            "uuid": "2eff0244-1ee9-47c1-818c-b044f686cb71"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol R4 [R4]",
+                            "pos": {
+                                "x": 74.93,
+                                "y": 110.49
+                            },
+                            "uuid": "ea612368-640f-4030-bf33-2efd36ba6620"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol C4 [C4]",
+                            "pos": {
+                                "x": 74.93,
+                                "y": 149.86
+                            },
+                            "uuid": "f976af7b-b7c6-4dbc-ab16-d665bc65baff"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'LED_DATA'",
+                            "pos": {
+                                "x": 80.01,
+                                "y": 110.49
+                            },
+                            "uuid": "867e1d1c-5592-4604-bd60-b8b762dbd5c8"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Footprint 'LED_PLCC5050P4N' not found in library 'LED_SMD'",
+                    "items": [
+                        {
+                            "description": "Symbol D2 [D2]",
+                            "pos": {
+                                "x": 119.38,
+                                "y": 30.48
+                            },
+                            "uuid": "6564468f-c2b8-4e16-a88f-1b1894eaf8b0"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "footprint_link_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol D2 [D2]",
+                            "pos": {
+                                "x": 119.38,
+                                "y": 30.48
+                            },
+                            "uuid": "6564468f-c2b8-4e16-a88f-1b1894eaf8b0"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "Footprint 'SW_Push_1P1T_XKB_TS-1187A' not found in library 'Button_Switch_THT'",
+                    "items": [
+                        {
+                            "description": "Symbol SW1 [SW1]",
+                            "pos": {
+                                "x": 119.38,
+                                "y": 69.85
+                            },
+                            "uuid": "2320d77b-4e4e-4193-9b25-ca8e3bcce1ee"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "footprint_link_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol SW1 [SW1]",
+                            "pos": {
+                                "x": 119.38,
+                                "y": 69.85
+                            },
+                            "uuid": "2320d77b-4e4e-4193-9b25-ca8e3bcce1ee"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol R5 [R5]",
+                            "pos": {
+                                "x": 119.38,
+                                "y": 110.49
+                            },
+                            "uuid": "bf15cdd4-601d-49bb-bba9-51d9afeef85b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol C5 [C5]",
+                            "pos": {
+                                "x": 119.38,
+                                "y": 149.86
+                            },
+                            "uuid": "9ec4e6e9-88ee-44d2-9f27-1d8d30808f23"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "Footprint 'LED_PLCC5050P4N' not found in library 'LED_SMD'",
+                    "items": [
+                        {
+                            "description": "Symbol D3 [D3]",
+                            "pos": {
+                                "x": 165.1,
+                                "y": 30.48
+                            },
+                            "uuid": "1c6d339f-3e20-478f-8519-8965e1183e07"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "footprint_link_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol D3 [D3]",
+                            "pos": {
+                                "x": 165.1,
+                                "y": 30.48
+                            },
+                            "uuid": "1c6d339f-3e20-478f-8519-8965e1183e07"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol R1 [R1]",
+                            "pos": {
+                                "x": 165.1,
+                                "y": 69.85
+                            },
+                            "uuid": "01ca6338-d937-4521-8f38-e79fa42d539a"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol C1 [C1]",
+                            "pos": {
+                                "x": 165.1,
+                                "y": 110.49
+                            },
+                            "uuid": "a4997746-5382-4024-b00a-938ef1ec6310"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol C6 [C6]",
+                            "pos": {
+                                "x": 165.1,
+                                "y": 149.86
+                            },
+                            "uuid": "90bb72da-a73e-411f-9868-9c1531a7402f"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "Footprint 'LED_PLCC5050P4N' not found in library 'LED_SMD'",
+                    "items": [
+                        {
+                            "description": "Symbol D4 [D4]",
+                            "pos": {
+                                "x": 209.55,
+                                "y": 30.48
+                            },
+                            "uuid": "e16fa0e3-4ed8-429a-bcc5-7dd340c538b0"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "footprint_link_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol D4 [D4]",
+                            "pos": {
+                                "x": 209.55,
+                                "y": 30.48
+                            },
+                            "uuid": "e16fa0e3-4ed8-429a-bcc5-7dd340c538b0"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol R2 [R2]",
+                            "pos": {
+                                "x": 209.55,
+                                "y": 69.85
+                            },
+                            "uuid": "b1cdfe99-a8c9-4c91-8faf-c9875249ac47"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                },
+                {
+                    "description": "The current configuration does not include the symbol library 'Humming'",
+                    "items": [
+                        {
+                            "description": "Symbol C2 [C2]",
+                            "pos": {
+                                "x": 209.55,
+                                "y": 110.49
+                            },
+                            "uuid": "eebfea23-a140-413d-bef1-aa6f13964ee7"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_issues"
+                }
+            ]
+        }
+    ],
+    "source": "reference-schematic.kicad_sch"
+}

@@ -5,3 +5,5 @@ dist/
 *.kicad_prl
 crates/engine/target/
 artifacts/reference-unrouted.*
+.venv-sch/
+artifacts/reference-schematic*
