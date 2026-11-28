@@ -63,6 +63,23 @@ pub fn kicad_python() -> Result<PathBuf> {
     bail!("KiCad python not found; set KICAD_PYTHON.")
 }
 
+pub fn schematic_python() -> Result<PathBuf> {
+    if let Ok(path) = std::env::var("HUM_SCHEMATIC_PYTHON") {
+        return Ok(PathBuf::from(path));
+    }
+    let root = repo_root();
+    let candidates = [
+        root.join(".venv-sch").join("Scripts").join("python.exe"),
+        root.join(".venv-sch").join("bin").join("python"),
+    ];
+    for candidate in candidates {
+        if candidate.exists() {
+            return Ok(candidate);
+        }
+    }
+    bail!("schematic Python venv not found. Run npm run schematic:setup.");
+}
+
 pub fn freerouting_jar() -> Result<PathBuf> {
     let jar = std::env::var("FREEROUTING_JAR")
         .map(PathBuf::from)

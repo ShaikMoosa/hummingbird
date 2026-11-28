@@ -23,7 +23,8 @@ crates/engine/src/
   autoroute.rs   Freerouting integration via Specctra DSN/SES
   parts.rs       LCSC parts catalog
   builder.rs     Plan-driven KiCad board builder (pcbnew Python)
-  pipeline.rs    spec → parts → build → route → verify → export
+  schematic.rs   Plan-driven KiCad schematic + ERC + PDF export
+  pipeline.rs    spec → parts → schematic → build → route → verify → export
   process.rs     subprocess + temp-dir helpers
   paths.rs       KiCad/Python/Java/Freerouting discovery
 src/engine/
@@ -32,6 +33,7 @@ src/engine/
 scripts/
   specctra.py    KiCad pcbnew DSN/SES bridge
   build_board.py plan → KiCad board
+  build_schematic.py plan → KiCad schematic (custom symbols + net labels)
 tests/           unchanged acceptance tests
 fixtures/        KiCad board + parts + reference plan
 ```
@@ -45,6 +47,7 @@ fixtures/        KiCad board + parts + reference plan
 - KiCad 8+ (`kicad-cli` on PATH, or set `KICAD_CLI`)
 - Java 17 (Freerouting 1.9.0)
 - KiCad's bundled Python (`KICAD_PYTHON` optional; auto-detected)
+- Schematic Python environment: `npm run schematic:setup` (isolated `.venv-sch`, installs `kicad-sch-api`)
 
 ## Run the tests
 
@@ -72,5 +75,5 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Parts catalog (LCSC ATtiny85 / WS2812B / USB-C / ISP / passives)
 - [x] Plan-driven KiCad board builder (19 components / 17 nets)
 - [x] Full reference pipeline (build → route → DRC → export): **0 unconnected, 0 DRC errors**
-- [ ] Schematic generation from the plan
+- [x] KiCad schematic generation from plan: **0 ERC errors**, PDF export
 - [ ] LLM agent replacing the scripted plan

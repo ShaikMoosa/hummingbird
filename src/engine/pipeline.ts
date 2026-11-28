@@ -1,9 +1,11 @@
 import { runEngine } from './client.ts';
 import type { BuildResult } from './builder.ts';
 import type { DrcResult, GerberResult } from './kicad.ts';
+import type { ErcResult, SchematicBuildResult } from './schematic.ts';
 
 export interface PipelineResult {
   parts: number;
+  schematic: { build: SchematicBuildResult; erc: ErcResult };
   build: BuildResult;
   drc: DrcResult;
   export: GerberResult;
