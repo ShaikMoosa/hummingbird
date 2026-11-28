@@ -1,0 +1,13 @@
+[workspace]
+members = ["crates/engine", "crates/router/*"]
+resolver = "2"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

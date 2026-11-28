@@ -1,0 +1,48 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StopPolicy {
+    CompleteOrBudget,
+    BestEffort,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RipupBudget {
+    pub initial: u32,
+    pub per_pass: u32,
+    pub maximum: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OptimizerConfig {
+    pub enabled: bool,
+    pub max_passes: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouterConfig {
+    pub passes: u32,
+    pub ripup_budget: RipupBudget,
+    pub optimization: OptimizerConfig,
+    pub seed: u64,
+    pub stop_policy: StopPolicy,
+}
+
+impl Default for RouterConfig {
+    fn default() -> Self {
+        Self {
+            passes: 3,
+            ripup_budget: RipupBudget {
+                initial: 4,
+                per_pass: 4,
+                maximum: 16,
+            },
+            optimization: OptimizerConfig {
+                enabled: true,
+                max_passes: 2,
+            },
+            seed: 0,
+            stop_policy: StopPolicy::CompleteOrBudget,
+        }
+    }
+}

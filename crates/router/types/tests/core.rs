@@ -1,0 +1,24 @@
+use humming_router_types::*;
+
+#[test]
+fn nanometres_are_exact_and_serialize_as_integers() {
+    let value = Nm::from_mm(40.0);
+    assert_eq!(value.0, 40_000_000);
+    assert_eq!(serde_json::to_string(&value).unwrap(), "40000000");
+}
+
+#[test]
+fn board_ids_are_stable_and_distinct() {
+    let a = PadId(1);
+    let b = PadId(2);
+    assert!(a < b);
+    assert_eq!(ConnectionId(7).0, 7);
+}
+
+#[test]
+fn default_config_is_deterministic_and_bounded() {
+    let config = RouterConfig::default();
+    assert_eq!(config.seed, 0);
+    assert_eq!(config.passes, 3);
+    assert_eq!(config.stop_policy, StopPolicy::CompleteOrBudget);
+}
