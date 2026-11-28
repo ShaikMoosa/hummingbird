@@ -48,7 +48,7 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 
 - [x] Scaffold + acceptance tests (red)
 - [x] KiCad engine wrapper (version / DRC / Gerber export)
-- [ ] KiCad installed → tests green
-- [ ] Freerouting autoroute integration
+- [x] KiCad installed → tests green
+- [x] Freerouting autoroute integration (KiCad Python Specctra bridge, 0 unconnected)
 - [ ] Parts sourcing
 - [ ] Thin agent loop driving the reference brief
