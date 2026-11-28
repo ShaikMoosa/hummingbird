@@ -1,6 +1,7 @@
 use crate::dsn::{atom, child, children, format_scaled, head, list, parse_scaled, quote};
 use crate::sexpr::{parse_sexpr, SExpr};
 use humming_router_types::*;
+use std::collections::BTreeMap;
 
 fn ses_scale(form: &[SExpr]) -> Result<i64, RouterError> {
     let resolution = child(form, "resolution")?;
@@ -206,26 +207,37 @@ pub fn write_ses(board: &RoutingBoard, routes: &[RouteItem]) -> Result<String, R
     let mut output = String::from(
         "(session \"humming\"\n  (base_design \"humming\")\n  (placement\n    (resolution um 10)\n",
     );
+    let mut grouped: BTreeMap<&str, Vec<&ComponentPlacement>> = BTreeMap::new();
     for placement in &board.placements {
-        output.push_str(&format!(
-            "    (component {} (\n      (place {} {} {} {} {})\n    ))\n",
-            quote(&placement.image),
-            token(&placement.reference),
-            format_scaled(placement.position.x, SCALE),
-            format_scaled(placement.position.y, SCALE),
-            side_name(placement.side),
-            placement.rotation_millideg / 1000,
-        ));
+        grouped.entry(&placement.image).or_default().push(placement);
+    }
+    for (image, placements) in grouped {
+        output.push_str(&format!("    (component {}\n", token(image)));
+        for placement in placements {
+            output.push_str(&format!(
+                "      (place {} {} {} {} {})\n",
+                token(&placement.reference),
+                format_scaled(placement.position.x, SCALE),
+                format_scaled(placement.position.y, SCALE),
+                side_name(placement.side),
+                placement.rotation_millideg / 1000,
+            ));
+        }
+        output.push_str("    )\n");
     }
     output.push_str(
-        "  )\n  (was_is)\n  (routes\n    (resolution um 10)\n    (parser)\n    (library_out\n",
+        "  )\n  (was_is)\n  (routes\n    (resolution um 10)\n    (parser\n      (host_cad \"KiCad's Pcbnew\")\n      (host_version 10.0.8)\n    )\n    (library_out\n",
     );
     for stack in &board.vias {
-        output.push_str(&format!(
-            "      (padstack {} (shape (circle F.Cu {})) (attach off))\n",
-            quote(&stack.name),
-            format_scaled(stack.diameter, SCALE)
-        ));
+        output.push_str(&format!("      (padstack {}\n", quote(&stack.name)));
+        for layer in &stack.span {
+            output.push_str(&format!(
+                "        (shape (circle {} {} 0 0))\n",
+                layer_name(board, *layer)?,
+                format_scaled(stack.diameter, SCALE),
+            ));
+        }
+        output.push_str("        (attach off)\n      )\n");
     }
     output.push_str("    )\n    (network_out\n");
     for net in &board.nets {
@@ -234,9 +246,9 @@ pub fn write_ses(board: &RoutingBoard, routes: &[RouteItem]) -> Result<String, R
             match route {
                 RouteItem::Track(track) if track.net == net.id => {
                     let layer = layer_name(board, track.layer)?;
-                    let route_type = if track.fixed { "protect" } else { "route" };
+                    let route_type = if track.fixed { " (type protect)" } else { "" };
                     output.push_str(&format!(
-                        "        (wire (path {} {} {} {} {} {}) (type {}))\n",
+                        "        (wire (path {} {} {} {} {} {}){})\n",
                         layer,
                         format_scaled(track.width, SCALE),
                         format_scaled(track.start.x, SCALE),
@@ -248,9 +260,9 @@ pub fn write_ses(board: &RoutingBoard, routes: &[RouteItem]) -> Result<String, R
                 }
                 RouteItem::Via(via) if via.net == net.id => {
                     let stack = via_name(board, via.stack)?;
-                    let route_type = if via.fixed { "protect" } else { "route" };
+                    let route_type = if via.fixed { " (type protect)" } else { "" };
                     output.push_str(&format!(
-                        "        (via {} {} {} (type {}))\n",
+                        "        (via {} {} {}{})\n",
                         quote(stack),
                         format_scaled(via.position.x, SCALE),
                         format_scaled(via.position.y, SCALE),

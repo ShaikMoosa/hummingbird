@@ -21,6 +21,12 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    RouteNative {
+        #[arg(long)]
+        dsn: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -32,6 +38,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             );
         }
         Command::Bench { cases, out } => humming_router_cli::run_bench(&cases, &out)?,
+        Command::RouteNative { dsn, out } => {
+            humming_router_cli::run_route_native(&dsn, &out)?;
+        }
     }
     Ok(())
 }

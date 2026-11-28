@@ -7,8 +7,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const repoRoot = join(here, '..', '..');
 export const engineBinary = process.env.HUM_ENGINE_BIN ?? join(
   repoRoot,
-  'crates',
-  'engine',
   'target',
   'release',
   process.platform === 'win32' ? 'humming-engine.exe' : 'humming-engine'

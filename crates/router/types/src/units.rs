@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 #[serde(transparent)]
 pub struct Nm(pub i64);
 
+pub const DEFAULT_EDGE_CLEARANCE: Nm = Nm::from_nm(500_000);
+
 impl Nm {
     pub const ZERO: Self = Self(0);
 

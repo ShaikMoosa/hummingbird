@@ -3,6 +3,7 @@ use crate::units::Nm;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Severity {
     Info,
     Warning,
@@ -36,11 +37,15 @@ pub struct RoutingMetrics {
     pub unrouted: u64,
     pub passes: u32,
     pub ripups: u64,
+    #[serde(rename = "traceLength")]
     pub trace_length: Nm,
     pub vias: u64,
     pub bends: u64,
+    #[serde(rename = "wallMs")]
     pub wall_ms: u64,
+    #[serde(rename = "cpuMs")]
     pub cpu_ms: u64,
+    #[serde(rename = "peakMemoryBytes")]
     pub peak_memory_bytes: u64,
     pub allocations: u64,
 }
@@ -66,10 +71,14 @@ impl Default for RoutingMetrics {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reproducibility {
+    #[serde(rename = "inputHash")]
     pub input_hash: String,
+    #[serde(rename = "configHash")]
     pub config_hash: String,
+    #[serde(rename = "engineVersion")]
     pub engine_version: String,
     pub seed: u64,
+    #[serde(rename = "outputHash")]
     pub output_hash: Option<String>,
 }
 

@@ -2,9 +2,12 @@ use humming_router_geometry::{
     point_in_shape, segment_intersects_shape, Circle, Point, Rect, Segment, Shape,
 };
 use humming_router_types::{
-    CopperItem, Nm, Pad, PadId, PadShape, Position, RouteItem, RouterError, RoutingBoard,
+    CopperItem, LayerId, NetId, Nm, Pad, PadId, PadShape, Position, RouteItem, RouterError,
+    RoutingBoard, DEFAULT_EDGE_CLEARANCE,
 };
 use std::collections::{BTreeMap, BTreeSet};
+
+const CLEARANCE_GRID_NM: i64 = 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NodeId(pub u64);
@@ -69,48 +72,106 @@ fn pad_obstacle(pad: &Pad, margin: Nm) -> Shape {
     }
 }
 
-fn collect_obstacles(board: &RoutingBoard, start: PadId, goal: PadId, margin: Nm) -> Vec<Shape> {
+fn net_clearance(board: &RoutingBoard, net: Option<NetId>) -> Nm {
+    net.and_then(|id| board.nets.iter().find(|net| net.id == id))
+        .and_then(|net| net.class)
+        .and_then(|id| board.classes.iter().find(|class| class.id == id))
+        .or_else(|| board.classes.first())
+        .map(|class| class.clearance.minimum)
+        .unwrap_or(Nm::ZERO)
+}
+
+fn obstacle_margin(board: &RoutingBoard, margin: Nm, other_net: Option<NetId>) -> Nm {
+    Nm::from_nm(
+        margin
+            .as_i64()
+            .max(net_clearance(board, other_net).as_i64()),
+    )
+}
+
+fn collect_obstacles(
+    board: &RoutingBoard,
+    start: PadId,
+    goal: PadId,
+    margin: Nm,
+    layer: LayerId,
+    net: Option<NetId>,
+) -> Vec<Shape> {
     let mut obstacles = Vec::new();
     for pad in &board.pads {
-        if pad.id != start && pad.id != goal {
-            obstacles.push(pad_obstacle(pad, margin));
+        if pad.id != start && pad.id != goal && pad.net != net && pad.layers.contains(&layer) {
+            obstacles.push(pad_obstacle(pad, obstacle_margin(board, margin, pad.net)));
         }
     }
     for item in &board.fixed_copper {
         match item {
-            CopperItem::Track(track) => obstacles.push(Shape::Rect(
-                Segment::new(point(track.start), point(track.end))
-                    .bounds()
-                    .expanded(Nm::from_nm(track.width.as_i64() / 2 + margin.as_i64())),
-            )),
-            CopperItem::Via(via) => {
-                if let Some(stack) = board.vias.iter().find(|stack| stack.id == via.stack) {
-                    obstacles.push(Shape::Circle(Circle::new(
-                        Point::new(via.position.x, via.position.y),
-                        Nm::from_nm(stack.diameter.as_i64() / 2 + margin.as_i64()),
-                    )));
-                }
-            }
-        }
-    }
-    for route in &board.existing_routes {
-        if let RouteItem::Track(track) = route {
-            if track.fixed {
+            CopperItem::Track(track) if track.layer == layer && Some(track.net) != net => {
                 obstacles.push(Shape::Rect(
                     Segment::new(point(track.start), point(track.end))
                         .bounds()
-                        .expanded(Nm::from_nm(track.width.as_i64() / 2 + margin.as_i64())),
+                        .expanded(Nm::from_nm(
+                            track.width.as_i64() / 2
+                                + obstacle_margin(board, margin, Some(track.net)).as_i64(),
+                        )),
                 ));
             }
+            CopperItem::Via(via) if Some(via.net) != net => {
+                if let Some(stack) = board
+                    .vias
+                    .iter()
+                    .find(|stack| stack.id == via.stack && stack.span.contains(&layer))
+                {
+                    obstacles.push(Shape::Circle(Circle::new(
+                        Point::new(via.position.x, via.position.y),
+                        Nm::from_nm(
+                            stack.diameter.as_i64() / 2
+                                + obstacle_margin(board, margin, Some(via.net)).as_i64(),
+                        ),
+                    )));
+                }
+            }
+            _ => {}
+        }
+    }
+    for route in &board.existing_routes {
+        match route {
+            RouteItem::Track(track) if track.layer == layer && Some(track.net) != net => {
+                obstacles.push(Shape::Rect(
+                    Segment::new(point(track.start), point(track.end))
+                        .bounds()
+                        .expanded(Nm::from_nm(
+                            track.width.as_i64() / 2
+                                + obstacle_margin(board, margin, Some(track.net)).as_i64(),
+                        )),
+                ));
+            }
+            RouteItem::Via(via) if Some(via.net) != net => {
+                if let Some(stack) = board
+                    .vias
+                    .iter()
+                    .find(|stack| stack.id == via.stack && stack.span.contains(&layer))
+                {
+                    obstacles.push(Shape::Circle(Circle::new(
+                        Point::new(via.position.x, via.position.y),
+                        Nm::from_nm(
+                            stack.diameter.as_i64() / 2
+                                + obstacle_margin(board, margin, Some(via.net)).as_i64(),
+                        ),
+                    )));
+                }
+            }
+            _ => {}
         }
     }
     for keepout in &board.keepouts {
-        for segment in &keepout.segments {
-            obstacles.push(Shape::Rect(
-                Segment::new(point(segment.start), point(segment.end))
-                    .bounds()
-                    .expanded(margin),
-            ));
+        if keepout.layers.contains(&layer) && !keepout.allow_tracks {
+            for segment in &keepout.segments {
+                obstacles.push(Shape::Rect(
+                    Segment::new(point(segment.start), point(segment.end))
+                        .bounds()
+                        .expanded(margin),
+                ));
+            }
         }
     }
     obstacles
@@ -148,12 +209,14 @@ fn edge_length(a: Point, b: Point) -> Nm {
     )
 }
 
-pub fn build_visibility_graph(
+pub fn build_visibility_graph_on_layer(
     board: &RoutingBoard,
     start: PadId,
     goal: PadId,
+    layer: LayerId,
     width: Nm,
     clearance: Nm,
+    net: Option<NetId>,
 ) -> Result<SearchGraph, RouterError> {
     if width.as_i64() <= 0 || clearance.as_i64() < 0 {
         return Err(RouterError::InvalidRules(
@@ -173,8 +236,15 @@ pub fn build_visibility_graph(
     let start_point = Point::new(start_pad.position.x, start_pad.position.y);
     let goal_point = Point::new(goal_pad.position.x, goal_pad.position.y);
     let margin = Nm::from_nm(width.as_i64() / 2 + clearance.as_i64());
-    let obstacles = collect_obstacles(board, start, goal, margin);
-    let bounds = board_bounds(board, margin);
+    let obstacles = collect_obstacles(board, start, goal, margin, layer, net);
+    let bounds = board_bounds(
+        board,
+        Nm::from_nm(
+            margin
+                .as_i64()
+                .max(width.as_i64() / 2 + DEFAULT_EDGE_CLEARANCE.as_i64()),
+        ),
+    );
 
     let mut xs = BTreeSet::from([start_point.x.as_i64(), goal_point.x.as_i64()]);
     let mut ys = BTreeSet::from([start_point.y.as_i64(), goal_point.y.as_i64()]);
@@ -186,13 +256,24 @@ pub fn build_visibility_graph(
     }
     for obstacle in &obstacles {
         let bounds = obstacle.bounds();
-        for value in [bounds.min.x.as_i64() - 1, bounds.max.x.as_i64() + 1] {
+        for value in [
+            bounds.min.x.as_i64() - CLEARANCE_GRID_NM,
+            bounds.max.x.as_i64() + CLEARANCE_GRID_NM,
+        ] {
             xs.insert(value);
         }
-        for value in [bounds.min.y.as_i64() - 1, bounds.max.y.as_i64() + 1] {
+        for value in [
+            bounds.min.y.as_i64() - CLEARANCE_GRID_NM,
+            bounds.max.y.as_i64() + CLEARANCE_GRID_NM,
+        ] {
             ys.insert(value);
         }
     }
+
+    let indexed_obstacles = obstacles
+        .iter()
+        .map(|obstacle| (obstacle, obstacle.bounds()))
+        .collect::<Vec<_>>();
 
     let mut nodes = Vec::new();
     for x in &xs {
@@ -203,9 +284,9 @@ pub fn build_visibility_graph(
                     continue;
                 }
             }
-            if obstacles
+            if indexed_obstacles
                 .iter()
-                .any(|obstacle| point_in_shape(point, obstacle))
+                .any(|(obstacle, bounds)| bounds.contains(point) && point_in_shape(point, obstacle))
             {
                 continue;
             }
@@ -245,7 +326,8 @@ pub fn build_visibility_graph(
             .or_default()
             .push(node.id);
     }
-    let position = |id: NodeId| nodes.iter().find(|node| node.id == id).unwrap().position;
+    let positions = nodes.iter().map(|node| node.position).collect::<Vec<_>>();
+    let position = |id: NodeId| positions[id.0 as usize - 1];
     let mut edges = Vec::new();
     for line in rows.values_mut().chain(columns.values_mut()) {
         line.sort_by_key(|id| position(*id));
@@ -253,10 +335,10 @@ pub fn build_visibility_graph(
             let a = position(pair[0]);
             let b = position(pair[1]);
             let segment = Segment::new(a, b);
-            if obstacles
-                .iter()
-                .any(|obstacle| segment_intersects_shape(&segment, obstacle))
-            {
+            let segment_bounds = segment.bounds();
+            if indexed_obstacles.iter().any(|(obstacle, bounds)| {
+                bounds.intersects(segment_bounds) && segment_intersects_shape(&segment, obstacle)
+            }) {
                 continue;
             }
             let length = edge_length(a, b);
@@ -279,4 +361,137 @@ pub fn build_visibility_graph(
         start,
         goal,
     })
+}
+
+pub fn build_visibility_graph(
+    board: &RoutingBoard,
+    start: PadId,
+    goal: PadId,
+    width: Nm,
+    clearance: Nm,
+) -> Result<SearchGraph, RouterError> {
+    build_visibility_graph_on_layer(board, start, goal, LayerId(0), width, clearance, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use humming_router_io::read_dsn;
+    use humming_router_types::{Keepout, OutlineSegment, Position, Via};
+
+    fn board() -> RoutingBoard {
+        read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap()
+    }
+
+    fn gnd_pads(board: &RoutingBoard) -> (NetId, PadId, PadId) {
+        let net = board.nets.iter().find(|net| net.name == "GND").unwrap();
+        (net.id, net.pads[0], net.pads[1])
+    }
+
+    #[test]
+    fn obstacle_margin_uses_the_stricter_net_clearance() {
+        let mut board = board();
+        let (net, start, goal) = gnd_pads(&board);
+        let vcc = board.nets.iter().find(|net| net.name == "VCC").unwrap().id;
+        let default_class = board
+            .nets
+            .iter()
+            .find(|candidate| candidate.id == net)
+            .unwrap()
+            .class
+            .unwrap();
+        let class_index = board
+            .classes
+            .iter()
+            .position(|class| class.id == default_class)
+            .unwrap();
+        let mut strict_class = board.classes[class_index].clone();
+        strict_class.id = humming_router_types::NetClassId(99);
+        strict_class.nets = vec![vcc];
+        strict_class.clearance.minimum = Nm::from_nm(800_000);
+        board.classes[class_index].nets.retain(|id| *id == net);
+        board.classes.push(strict_class);
+        board
+            .nets
+            .iter_mut()
+            .find(|candidate| candidate.id == vcc)
+            .unwrap()
+            .class = Some(humming_router_types::NetClassId(99));
+        board
+            .nets
+            .iter_mut()
+            .find(|candidate| candidate.id == net)
+            .unwrap()
+            .class = Some(default_class);
+        let obstacles = collect_obstacles(
+            &board,
+            start,
+            goal,
+            Nm::from_nm(300_000),
+            LayerId(0),
+            Some(net),
+        );
+        let point = Point::new(Nm::from_nm(10_000_000), Nm::from_nm(-5_800_000));
+        assert!(obstacles
+            .iter()
+            .any(|obstacle| point_in_shape(point, obstacle)));
+    }
+
+    #[test]
+    fn foreign_vias_only_block_layers_in_their_span() {
+        let mut board = board();
+        let (net, start, goal) = gnd_pads(&board);
+        let vcc = board.nets.iter().find(|net| net.name == "VCC").unwrap().id;
+        let position = Position {
+            x: Nm::from_nm(10_000_000),
+            y: Nm::from_nm(-5_000_000),
+        };
+        board.vias[0].span = vec![LayerId(1)];
+        board.existing_routes.push(RouteItem::Via(Via {
+            id: humming_router_types::CopperItemId(99),
+            net: vcc,
+            position,
+            stack: board.vias[0].id,
+            fixed: false,
+        }));
+        let front = collect_obstacles(&board, start, goal, Nm::ZERO, LayerId(0), Some(net));
+        assert!(!front.iter().any(|obstacle| matches!(
+            obstacle,
+            Shape::Circle(circle) if circle.center == Point::new(position.x, position.y)
+        )));
+        let back = collect_obstacles(&board, start, goal, Nm::ZERO, LayerId(1), Some(net));
+        assert!(back.iter().any(|obstacle| matches!(
+            obstacle,
+            Shape::Circle(circle) if circle.center == Point::new(position.x, position.y)
+        )));
+    }
+
+    #[test]
+    fn track_forbidden_keepouts_are_obstacles_even_when_vias_are_allowed() {
+        let mut board = board();
+        let (net, start, goal) = gnd_pads(&board);
+        board.keepouts.push(Keepout {
+            id: humming_router_types::CopperItemId(99),
+            layers: vec![LayerId(0)],
+            segments: vec![OutlineSegment {
+                start: Position {
+                    x: Nm::from_nm(9_000_000),
+                    y: Nm::from_nm(-6_000_000),
+                },
+                end: Position {
+                    x: Nm::from_nm(11_000_000),
+                    y: Nm::from_nm(-6_000_000),
+                },
+                arc_angle_millideg: None,
+            }],
+            allow_tracks: false,
+            allow_vias: true,
+            allow_copper_pour: false,
+        });
+        let obstacles = collect_obstacles(&board, start, goal, Nm::ZERO, LayerId(0), Some(net));
+        let point = Point::new(Nm::from_nm(10_000_000), Nm::from_nm(-6_000_000));
+        assert!(obstacles
+            .iter()
+            .any(|obstacle| point_in_shape(point, obstacle)));
+    }
 }
