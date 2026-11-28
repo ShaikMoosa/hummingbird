@@ -1,0 +1,12 @@
+[package]
+name = "humming-router-types"
+version = "0.1.0"
+edition = "2021"
+description = "Exact board, rule, configuration, and result types for the HummingPCB native router"
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

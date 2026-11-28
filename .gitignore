@@ -4,6 +4,7 @@ node_modules/
 dist/
 *.kicad_prl
 crates/engine/target/
+target/
 artifacts/reference-unrouted.*
 .venv-sch/
 artifacts/reference-schematic*

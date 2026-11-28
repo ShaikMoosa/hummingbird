@@ -1,0 +1,83 @@
+use serde::{Deserialize, Serialize};
+use crate::board::{CopperItemId, ConnectionId, NetId, RouteItem};
+use crate::units::Nm;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Severity {
+    Info,
+    Warning,
+    Error,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ViolationKind {
+    Short,
+    Clearance,
+    EdgeClearance,
+    Unconnected,
+    MaskBridge,
+    RuleViolation,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Violation {
+    pub kind: ViolationKind,
+    pub severity: Severity,
+    pub item: Option<CopperItemId>,
+    pub net: Option<NetId>,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoutingMetrics {
+    pub connections: u64,
+    pub routed: u64,
+    pub unrouted: u64,
+    pub passes: u32,
+    pub ripups: u64,
+    pub trace_length: Nm,
+    pub vias: u64,
+    pub bends: u64,
+    pub wall_ms: u64,
+    pub cpu_ms: u64,
+    pub peak_memory_bytes: u64,
+    pub allocations: u64,
+}
+
+impl Default for RoutingMetrics {
+    fn default() -> Self {
+        Self {
+            connections: 0,
+            routed: 0,
+            unrouted: 0,
+            passes: 0,
+            ripups: 0,
+            trace_length: Nm::ZERO,
+            vias: 0,
+            bends: 0,
+            wall_ms: 0,
+            cpu_ms: 0,
+            peak_memory_bytes: 0,
+            allocations: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reproducibility {
+    pub input_hash: String,
+    pub config_hash: String,
+    pub engine_version: String,
+    pub seed: u64,
+    pub output_hash: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoutingResult {
+    pub routes: Vec<RouteItem>,
+    pub unrouted: Vec<ConnectionId>,
+    pub violations: Vec<Violation>,
+    pub metrics: RoutingMetrics,
+    pub reproducibility: Reproducibility,
+}
