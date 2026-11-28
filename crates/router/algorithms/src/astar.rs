@@ -91,13 +91,12 @@ pub fn astar(
     for neighbors in adjacency.values_mut() {
         neighbors.sort_by_key(|(node, _)| *node);
     }
-    let position = |id: NodeId| {
-        graph
-            .nodes
-            .iter()
-            .find(|node| node.id == id)
-            .map(|node| node.position)
-    };
+    let positions = graph
+        .nodes
+        .iter()
+        .map(|node| (node.id, node.position))
+        .collect::<BTreeMap<_, _>>();
+    let position = |id: NodeId| positions[&id];
     let start_state = State {
         node: start,
         direction: 0,
@@ -124,7 +123,7 @@ pub fn astar(
         }
         let current_g = *g_score.get(&state).unwrap_or(&f64::INFINITY);
         for (next, length) in adjacency.get(&state.node).into_iter().flatten() {
-            let next_direction = direction(position(state.node).unwrap(), position(*next).unwrap());
+            let next_direction = direction(position(state.node), position(*next));
             let bend = state.direction != 0 && state.direction != next_direction;
             let tentative = current_g
                 + costs.length_weight * length.as_i64() as f64
@@ -136,7 +135,7 @@ pub fn astar(
             if tentative < *g_score.get(&next_state).unwrap_or(&f64::INFINITY) {
                 g_score.insert(next_state, tentative);
                 came_from.insert(next_state, state);
-                let h = heuristic(position(*next).unwrap(), position(goal).unwrap());
+                let h = heuristic(position(*next), position(goal));
                 open.push(QueueItem {
                     f: tentative + costs.length_weight * h,
                     state: next_state,

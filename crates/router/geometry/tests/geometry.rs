@@ -10,7 +10,10 @@ fn segment_rectangle_intersection_is_exact() {
     let segment = Segment::new(point(0, 0), point(10, 0));
     let rect = Rect::new(point(5, -1), point(6, 1));
     assert!(segment_intersects_shape(&segment, &Shape::Rect(rect)));
-    assert!(!segment_intersects_shape(&segment, &Shape::Rect(Rect::new(point(5, 1), point(6, 2)))));
+    assert!(!segment_intersects_shape(
+        &segment,
+        &Shape::Rect(Rect::new(point(5, 1), point(6, 2)))
+    ));
 }
 
 #[test]
@@ -28,13 +31,24 @@ fn spatial_queries_are_sorted_and_exact_at_the_envelope_boundary() {
     index.insert(2, Rect::new(point(0, 0), point(10, 10)));
     index.insert(5, Rect::new(point(10, 0), point(20, 10)));
 
-    assert_eq!(index.query_rect(Rect::new(point(0, 0), point(10, 10))), vec![2, 5]);
-    assert_eq!(index.query_rect(Rect::new(point(100, 100), point(101, 101))), Vec::<u64>::new());
+    assert_eq!(
+        index.query_rect(Rect::new(point(0, 0), point(10, 10))),
+        vec![2, 5]
+    );
+    assert_eq!(
+        index.query_rect(Rect::new(point(100, 100), point(101, 101))),
+        Vec::<u64>::new()
+    );
 }
 
 #[test]
 fn polygon_bounds_include_every_vertex() {
-    let polygon = Polygon::new(vec![point(10, 10), point(20, 10), point(20, 20), point(0, 20)]);
+    let polygon = Polygon::new(vec![
+        point(10, 10),
+        point(20, 10),
+        point(20, 20),
+        point(0, 20),
+    ]);
     assert_eq!(polygon.bounds(), Rect::new(point(0, 10), point(20, 20)));
     let shape = Shape::Polygon(polygon);
     assert!(point_in_shape(point(15, 15), &shape));
@@ -55,6 +69,9 @@ fn seeded_geometry_properties_are_symmetric() {
         let b = Shape::Rect(Rect::new(point(x + 150, y - 50), point(x + 350, y + 50)));
 
         assert_eq!(shapes_intersect(&a, &b), shapes_intersect(&b, &a));
-        assert_eq!(clearance_ok(&a, &b, Nm::from_nm(25)), clearance_ok(&b, &a, Nm::from_nm(25)));
+        assert_eq!(
+            clearance_ok(&a, &b, Nm::from_nm(25)),
+            clearance_ok(&b, &a, Nm::from_nm(25))
+        );
     }
 }

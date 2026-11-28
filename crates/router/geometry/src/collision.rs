@@ -1,6 +1,6 @@
-use humming_router_types::Nm;
-use crate::coord::{orientation, point_on_segment, Point, Rect, Segment, segments_intersect};
+use crate::coord::{orientation, point_on_segment, segments_intersect, Point, Rect, Segment};
 use crate::shape::{Circle, Polygon, Shape};
+use humming_router_types::Nm;
 
 fn polygon_contains(point: Point, polygon: &Polygon) -> bool {
     if polygon.vertices.len() < 3 {
@@ -28,7 +28,9 @@ fn polygon_contains(point: Point, polygon: &Polygon) -> bool {
 
 pub fn point_in_shape(point: Point, shape: &Shape) -> bool {
     match shape {
-        Shape::Circle(circle) => point.squared_distance(circle.center) <= square(circle.radius.as_i64() as i128),
+        Shape::Circle(circle) => {
+            point.squared_distance(circle.center) <= square(circle.radius.as_i64() as i128)
+        }
         Shape::Rect(rect) => rect.contains(point),
         Shape::Polygon(polygon) => polygon_contains(point, polygon),
         Shape::Segment(segment) => point_on_segment(point, *segment),
@@ -52,7 +54,12 @@ fn shape_edges(shape: &Shape) -> Option<Vec<Segment>> {
 fn shape_vertices(shape: &Shape) -> Vec<Point> {
     match shape {
         Shape::Circle(_) => Vec::new(),
-        Shape::Rect(rect) => vec![rect.min, Point::new(rect.max.x, rect.min.y), rect.max, Point::new(rect.min.x, rect.max.y)],
+        Shape::Rect(rect) => vec![
+            rect.min,
+            Point::new(rect.max.x, rect.min.y),
+            rect.max,
+            Point::new(rect.min.x, rect.max.y),
+        ],
         Shape::Polygon(polygon) => polygon.vertices.clone(),
         Shape::Segment(segment) => vec![segment.start, segment.end],
     }
@@ -86,7 +93,8 @@ pub fn segment_intersects_shape(segment: &Segment, shape: &Shape) -> bool {
             if point_in_shape(segment.start, shape) || point_in_shape(segment.end, shape) {
                 return true;
             }
-            shape_edges(shape).is_some_and(|edges| edges.iter().any(|edge| segments_intersect(*segment, *edge)))
+            shape_edges(shape)
+                .is_some_and(|edges| edges.iter().any(|edge| segments_intersect(*segment, *edge)))
         }
     }
 }
@@ -99,14 +107,25 @@ pub fn shapes_intersect(a: &Shape, b: &Shape) -> bool {
         }
         (Shape::Circle(circle), other) | (other, Shape::Circle(circle)) => {
             point_in_shape(circle.center, other)
-                || shape_edges(other).is_some_and(|edges| edges.iter().any(|edge| segment_circle_intersects(*edge, *circle)))
+                || shape_edges(other).is_some_and(|edges| {
+                    edges
+                        .iter()
+                        .any(|edge| segment_circle_intersects(*edge, *circle))
+                })
         }
         _ => {
             let a_edges = shape_edges(a).unwrap_or_default();
             let b_edges = shape_edges(b).unwrap_or_default();
-            a_edges.iter().any(|a_edge| b_edges.iter().any(|b_edge| segments_intersect(*a_edge, *b_edge)))
-                || shape_vertices(a).iter().any(|point| point_in_shape(*point, b))
-                || shape_vertices(b).iter().any(|point| point_in_shape(*point, a))
+            a_edges.iter().any(|a_edge| {
+                b_edges
+                    .iter()
+                    .any(|b_edge| segments_intersect(*a_edge, *b_edge))
+            }) || shape_vertices(a)
+                .iter()
+                .any(|point| point_in_shape(*point, b))
+                || shape_vertices(b)
+                    .iter()
+                    .any(|point| point_in_shape(*point, a))
         }
     }
 }
@@ -163,9 +182,11 @@ fn circle_shape_clearance_ok(circle: Circle, other: &Shape, clearance: Nm) -> bo
     if point_in_shape(circle.center, other) {
         return false;
     }
-    shape_edges(other).is_some_and(|edges| edges.iter().all(|edge| {
-        point_segment_clearance_ok(circle.center, *edge, Nm::from_nm(threshold as i64))
-    }))
+    shape_edges(other).is_some_and(|edges| {
+        edges.iter().all(|edge| {
+            point_segment_clearance_ok(circle.center, *edge, Nm::from_nm(threshold as i64))
+        })
+    })
 }
 
 pub fn clearance_ok(a: &Shape, b: &Shape, clearance: Nm) -> bool {
@@ -174,15 +195,22 @@ pub fn clearance_ok(a: &Shape, b: &Shape, clearance: Nm) -> bool {
     }
     match (a, b) {
         (Shape::Circle(a), Shape::Circle(b)) => {
-            let threshold = a.radius.as_i64() as i128 + b.radius.as_i64() as i128 + clearance.as_i64() as i128;
+            let threshold =
+                a.radius.as_i64() as i128 + b.radius.as_i64() as i128 + clearance.as_i64() as i128;
             a.center.squared_distance(b.center) >= square(threshold)
         }
-        (Shape::Circle(circle), other) | (other, Shape::Circle(circle)) => circle_shape_clearance_ok(*circle, other, clearance),
+        (Shape::Circle(circle), other) | (other, Shape::Circle(circle)) => {
+            circle_shape_clearance_ok(*circle, other, clearance)
+        }
         (Shape::Rect(a), Shape::Rect(b)) => rect_clearance_ok(*a, *b, clearance),
         _ => {
             let a_edges = shape_edges(a).unwrap_or_default();
             let b_edges = shape_edges(b).unwrap_or_default();
-            a_edges.iter().all(|a_edge| b_edges.iter().all(|b_edge| segments_clearance_ok(*a_edge, *b_edge, clearance)))
+            a_edges.iter().all(|a_edge| {
+                b_edges
+                    .iter()
+                    .all(|b_edge| segments_clearance_ok(*a_edge, *b_edge, clearance))
+            })
         }
     }
 }

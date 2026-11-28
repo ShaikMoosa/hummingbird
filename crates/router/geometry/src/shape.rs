@@ -1,6 +1,6 @@
+use crate::coord::{Point, Rect, Segment};
 use humming_router_types::Nm;
 use serde::{Deserialize, Serialize};
-use crate::coord::{Point, Rect, Segment};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Circle {
@@ -15,8 +15,14 @@ impl Circle {
 
     pub fn bounds(self) -> Rect {
         Rect::from_min_max(
-            Point::new(Nm::from_nm(self.center.x.as_i64().saturating_sub(self.radius.as_i64())), Nm::from_nm(self.center.y.as_i64().saturating_sub(self.radius.as_i64()))),
-            Point::new(Nm::from_nm(self.center.x.as_i64().saturating_add(self.radius.as_i64())), Nm::from_nm(self.center.y.as_i64().saturating_add(self.radius.as_i64()))),
+            Point::new(
+                Nm::from_nm(self.center.x.as_i64().saturating_sub(self.radius.as_i64())),
+                Nm::from_nm(self.center.y.as_i64().saturating_sub(self.radius.as_i64())),
+            ),
+            Point::new(
+                Nm::from_nm(self.center.x.as_i64().saturating_add(self.radius.as_i64())),
+                Nm::from_nm(self.center.y.as_i64().saturating_add(self.radius.as_i64())),
+            ),
         )
     }
 }
@@ -32,7 +38,11 @@ impl Polygon {
     }
 
     pub fn edges(&self) -> impl Iterator<Item = Segment> + '_ {
-        self.vertices.iter().copied().zip(self.vertices.iter().copied().cycle().skip(1)).map(|(start, end)| Segment::new(start, end))
+        self.vertices
+            .iter()
+            .copied()
+            .zip(self.vertices.iter().copied().cycle().skip(1))
+            .map(|(start, end)| Segment::new(start, end))
     }
 
     pub fn bounds(&self) -> Rect {

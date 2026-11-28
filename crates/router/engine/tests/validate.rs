@@ -1,10 +1,10 @@
 use humming_router_algorithms::astar::{astar, CostModel};
-use humming_router_algorithms::route_insert::{insert_route, insert_via};
+use humming_router_algorithms::route_insert::{conflicting_route_ids, insert_route, insert_via};
 use humming_router_algorithms::visibility::build_visibility_graph;
 use humming_router_engine::validate::validate_routes;
 use humming_router_geometry::Point;
 use humming_router_io::read_dsn;
-use humming_router_types::{LayerId, NetId, Nm, RouteItem, ViolationKind};
+use humming_router_types::{LayerId, NetId, Nm, RouteItem, RouterError, ViolationKind};
 
 fn board() -> humming_router_types::RoutingBoard {
     read_dsn(include_str!("../../../../fixtures/router/obstacles.dsn")).unwrap()
@@ -175,6 +175,207 @@ fn via_insertion_uses_the_declared_stack_and_validates_cleanly() {
     .unwrap();
     assert!(validate_routes(&board, &[via]).is_empty());
     assert_eq!(next_id, 2);
+}
+
+#[test]
+fn conflicting_route_ids_identify_foreign_copper() {
+    let board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    let gnd = board
+        .nets
+        .iter()
+        .find(|candidate| candidate.name == "GND")
+        .unwrap()
+        .id;
+    let start = board
+        .pads
+        .iter()
+        .find(|pad| pad.id == board.nets.iter().find(|net| net.id == gnd).unwrap().pads[0])
+        .unwrap();
+    let goal = board
+        .pads
+        .iter()
+        .find(|pad| pad.id == board.nets.iter().find(|net| net.id == gnd).unwrap().pads[1])
+        .unwrap();
+    let mut next_id = 3;
+    let candidate = insert_route(
+        &board,
+        &[
+            Point::new(start.position.x, start.position.y),
+            Point::new(goal.position.x, goal.position.y),
+        ],
+        gnd,
+        LayerId(0),
+        Nm::from_nm(200_000),
+        &mut next_id,
+    )
+    .unwrap();
+    let conflicts = conflicting_route_ids(&board, &candidate);
+    assert!(conflicts.contains(&humming_router_types::CopperItemId(1)));
+}
+
+#[test]
+fn route_near_board_edge_uses_kicad_default_clearance() {
+    let board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    let net = board
+        .nets
+        .iter()
+        .find(|candidate| candidate.name == "VCC")
+        .unwrap()
+        .id;
+    let start = board
+        .pads
+        .iter()
+        .find(|pad| {
+            pad.id
+                == board
+                    .nets
+                    .iter()
+                    .find(|candidate| candidate.id == net)
+                    .unwrap()
+                    .pads[0]
+        })
+        .unwrap();
+    let mut next_id = 3;
+    let routes = insert_route(
+        &board,
+        &[
+            Point::new(start.position.x, start.position.y),
+            Point::new(start.position.x, Nm::from_nm(-400_000)),
+        ],
+        net,
+        LayerId(0),
+        Nm::from_nm(200_000),
+        &mut next_id,
+    )
+    .unwrap();
+    assert!(validate_routes(&board, &routes)
+        .iter()
+        .any(|violation| violation.kind == ViolationKind::EdgeClearance));
+}
+
+#[test]
+fn copper_on_opposite_layers_does_not_conflict() {
+    let board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    let gnd = board
+        .nets
+        .iter()
+        .find(|candidate| candidate.name == "GND")
+        .unwrap()
+        .id;
+    let start = board
+        .pads
+        .iter()
+        .find(|pad| pad.id == board.nets.iter().find(|net| net.id == gnd).unwrap().pads[0])
+        .unwrap();
+    let goal = board
+        .pads
+        .iter()
+        .find(|pad| pad.id == board.nets.iter().find(|net| net.id == gnd).unwrap().pads[1])
+        .unwrap();
+    let mut next_id = 3;
+    let candidate = insert_route(
+        &board,
+        &[
+            Point::new(start.position.x, start.position.y),
+            Point::new(goal.position.x, goal.position.y),
+        ],
+        gnd,
+        LayerId(1),
+        Nm::from_nm(200_000),
+        &mut next_id,
+    )
+    .unwrap();
+    assert!(
+        !conflicting_route_ids(&board, &candidate).contains(&humming_router_types::CopperItemId(1))
+    );
+    let violations = validate_routes(&board, &candidate);
+    assert!(violations
+        .iter()
+        .all(|violation| !violation.description.contains("existing copper")));
+}
+
+#[test]
+fn empty_route_paths_are_rejected_without_panicking() {
+    let board = board();
+    let net = signal_net(&board);
+    let mut next_id = 1;
+    assert!(matches!(
+        insert_route(
+            &board,
+            &[],
+            net,
+            LayerId(0),
+            Nm::from_nm(200_000),
+            &mut next_id,
+        ),
+        Err(RouterError::Geometry(_))
+    ));
+}
+
+#[test]
+fn pairwise_clearance_uses_the_stricter_net_rule() {
+    let mut board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    let gnd = board
+        .nets
+        .iter()
+        .find(|candidate| candidate.name == "GND")
+        .unwrap()
+        .id;
+    let vcc = board
+        .nets
+        .iter()
+        .find(|candidate| candidate.name == "VCC")
+        .unwrap()
+        .id;
+    let default_class = board
+        .nets
+        .iter()
+        .find(|net| net.id == gnd)
+        .unwrap()
+        .class
+        .unwrap();
+    let class_index = board
+        .classes
+        .iter()
+        .position(|class| class.id == default_class)
+        .unwrap();
+    let mut strict_class = board.classes[class_index].clone();
+    strict_class.id = humming_router_types::NetClassId(99);
+    strict_class.nets = vec![vcc];
+    strict_class.clearance.minimum = Nm::from_nm(800_000);
+    board.classes[class_index].nets.retain(|id| *id == gnd);
+    board.classes.push(strict_class);
+    board
+        .nets
+        .iter_mut()
+        .find(|net| net.id == vcc)
+        .unwrap()
+        .class = Some(humming_router_types::NetClassId(99));
+    board
+        .nets
+        .iter_mut()
+        .find(|net| net.id == gnd)
+        .unwrap()
+        .class = Some(default_class);
+    let mut next_id = 3;
+    let candidate = insert_route(
+        &board,
+        &[
+            Point::new(Nm::from_nm(6_000_000), Nm::from_nm(-5_800_000)),
+            Point::new(Nm::from_nm(16_000_000), Nm::from_nm(-5_800_000)),
+        ],
+        gnd,
+        LayerId(0),
+        Nm::from_nm(200_000),
+        &mut next_id,
+    )
+    .unwrap();
+    assert!(
+        conflicting_route_ids(&board, &candidate).contains(&humming_router_types::CopperItemId(1))
+    );
+    assert!(validate_routes(&board, &candidate)
+        .iter()
+        .any(|violation| violation.kind == ViolationKind::Clearance));
 }
 
 #[test]

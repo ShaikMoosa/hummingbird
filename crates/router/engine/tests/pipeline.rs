@@ -1,7 +1,7 @@
 use humming_router_engine::pipeline::{route, route_and_publish};
 use humming_router_engine::progress::{RoutingCallbacks, RoutingProgress, RoutingStage};
 use humming_router_io::read_dsn;
-use humming_router_types::{RouterConfig, RouterError, RoutingBoard};
+use humming_router_types::{Nm, RouterConfig, RouterError, RoutingBoard};
 use std::path::{Path, PathBuf};
 
 #[derive(Default)]
@@ -60,6 +60,22 @@ fn routes_all_fixture_connections_and_reports_metrics() {
         );
         assert!(!callbacks.progress.is_empty(), "{name}");
     }
+}
+
+#[test]
+fn invalid_rules_are_not_published_as_unrouted_results() {
+    let mut board = fixture("ratsnest");
+    let class_id = board.nets[0].class.unwrap();
+    board
+        .classes
+        .iter_mut()
+        .find(|class| class.id == class_id)
+        .unwrap()
+        .width
+        .preferred = Nm::ZERO;
+    let result = route(&board, &RouterConfig::default(), &mut Recorder::default());
+    let is_invalid = matches!(&result, Err(RouterError::InvalidRules(_)));
+    assert!(is_invalid, "{result:?}");
 }
 
 #[test]

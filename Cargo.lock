@@ -175,6 +175,7 @@ name = "humming-router-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "humming-router-engine",
  "humming-router-io",
  "humming-router-types",
  "serde",

@@ -7,6 +7,7 @@ description = "CLI and benchmark harness for the HummingPCB native router"
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 humming-router-io = { path = "../io" }
+humming-router-engine = { path = "../engine" }
 humming-router-types = { path = "../types" }
 serde.workspace = true
 serde_json.workspace = true

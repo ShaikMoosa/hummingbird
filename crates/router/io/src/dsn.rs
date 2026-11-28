@@ -354,7 +354,9 @@ fn parse_placements(items: List<'_>, scale: i64) -> Result<Vec<ComponentPlacemen
             return Err(unsupported(head(form).unwrap_or("placement form")));
         }
         let image = atom(form, 1)?.to_string();
-        placements.push(parse_place(child(form, "place")?, &image, scale)?);
+        for place in children(form, "place") {
+            placements.push(parse_place(place, &image, scale)?);
+        }
     }
     Ok(placements)
 }
@@ -776,11 +778,6 @@ pub fn read_dsn(input: &str) -> Result<RoutingBoard, RouterError> {
             Some(other) => return Err(unsupported(other)),
             None => return Err(RouterError::InvalidBoard("DSN form has no head".into())),
         }
-    }
-    if board.pads.iter().any(|pad| pad.net.is_none()) {
-        return Err(RouterError::InvalidBoard(
-            "one or more pads have no net".into(),
-        ));
     }
     Ok(board)
 }

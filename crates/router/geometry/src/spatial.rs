@@ -1,5 +1,5 @@
-use rstar::{AABB, RTree, RTreeObject};
 use crate::coord::Rect;
+use rstar::{RTree, RTreeObject, AABB};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndexedItem {
@@ -12,8 +12,14 @@ impl RTreeObject for IndexedItem {
 
     fn envelope(&self) -> Self::Envelope {
         AABB::from_corners(
-            [self.bounds.min.x.as_i64() as f64, self.bounds.min.y.as_i64() as f64],
-            [self.bounds.max.x.as_i64() as f64, self.bounds.max.y.as_i64() as f64],
+            [
+                self.bounds.min.x.as_i64() as f64,
+                self.bounds.min.y.as_i64() as f64,
+            ],
+            [
+                self.bounds.max.x.as_i64() as f64,
+                self.bounds.max.y.as_i64() as f64,
+            ],
         )
     }
 }
@@ -37,7 +43,8 @@ impl SpatialIndex {
             [bounds.min.x.as_i64() as f64, bounds.min.y.as_i64() as f64],
             [bounds.max.x.as_i64() as f64, bounds.max.y.as_i64() as f64],
         );
-        let mut ids = self.tree
+        let mut ids = self
+            .tree
             .locate_in_envelope_intersecting(&envelope)
             .map(|item| item.id)
             .collect::<Vec<_>>();

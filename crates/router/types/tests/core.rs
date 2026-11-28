@@ -8,6 +8,14 @@ fn nanometres_are_exact_and_serialize_as_integers() {
 }
 
 #[test]
+fn severity_serializes_for_the_engine_api() {
+    assert_eq!(
+        serde_json::to_string(&Severity::Error).unwrap(),
+        "\"error\""
+    );
+}
+
+#[test]
 fn board_ids_are_stable_and_distinct() {
     let a = PadId(1);
     let b = PadId(2);

@@ -9,11 +9,12 @@
   "description": "AI-native, KiCad-native PCB design platform (engine proof-of-concept).",
   "scripts": {
     "engine:build": "cargo build --release --manifest-path crates/engine/Cargo.toml",
+    "router:build": "cargo build --release --manifest-path crates/router/cli/Cargo.toml",
     "schematic:setup": "node scripts/setup-schematic.mjs",
     "web:dev": "npm --prefix apps/web run dev",
     "web:build": "npm --prefix apps/web run build",
     "web:test": "vitest run",
-    "test": "cargo test --manifest-path crates/engine/Cargo.toml && npm run engine:build && node --test --experimental-strip-types tests/*.test.ts",
+    "test": "cargo test --manifest-path crates/engine/Cargo.toml && npm run engine:build && npm run router:build && node --test --experimental-strip-types tests/*.test.ts",
     "test:all": "npm test && npm run web:test",
     "test:watch": "node --test --watch --experimental-strip-types tests/*.test.ts"
   },

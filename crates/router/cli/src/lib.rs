@@ -1,4 +1,7 @@
+use humming_router_engine::pipeline::route_and_publish;
+use humming_router_engine::progress::{RoutingCallbacks, RoutingProgress, RoutingStage};
 use humming_router_io::read_dsn;
+use humming_router_types::{RouterConfig, RoutingBoard, RoutingResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::error::Error;
@@ -101,4 +104,25 @@ pub fn run_bench(cases_path: &Path, out_path: &Path) -> Result<(), Box<dyn Error
         serde_json::to_string_pretty(&BenchReport { cases })?,
     )?;
     Ok(())
+}
+
+struct SilentCallbacks;
+
+impl RoutingCallbacks for SilentCallbacks {
+    fn on_stage(&mut self, _stage: RoutingStage) {}
+    fn on_progress(&mut self, _progress: RoutingProgress) {}
+    fn should_cancel(&self) -> bool {
+        false
+    }
+}
+
+pub fn run_route_native(dsn_path: &Path, out_dir: &Path) -> Result<RoutingResult, Box<dyn Error>> {
+    let board: RoutingBoard = read_dsn(&fs::read_to_string(dsn_path)?)?;
+    route_and_publish(
+        &board,
+        &RouterConfig::default(),
+        &mut SilentCallbacks,
+        out_dir,
+    )
+    .map_err(Into::into)
 }
