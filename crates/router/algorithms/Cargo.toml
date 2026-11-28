@@ -1,0 +1,12 @@
+[package]
+name = "humming-router-algorithms"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic routing algorithms for the HummingPCB native router"
+
+[dependencies]
+delaunator = "1"
+humming-router-types = { path = "../types" }
+
+[dev-dependencies]
+humming-router-io = { path = "../io" }
