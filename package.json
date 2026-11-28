@@ -3,12 +3,27 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "apps/web"
+  ],
   "description": "AI-native, KiCad-native PCB design platform (engine proof-of-concept).",
   "scripts": {
     "engine:build": "cargo build --release --manifest-path crates/engine/Cargo.toml",
     "schematic:setup": "node scripts/setup-schematic.mjs",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:build": "npm --prefix apps/web run build",
+    "web:test": "vitest run",
     "test": "npm run engine:build && node --test --experimental-strip-types tests/*.test.ts",
+    "test:all": "npm test && npm run web:test",
     "test:watch": "node --test --watch --experimental-strip-types tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^26.0.0",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"
