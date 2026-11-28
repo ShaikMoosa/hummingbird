@@ -1,0 +1,191 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.625rem;
+  --background: 240 9% 4%;
+  --foreground: 240 5% 96%;
+  --card: 240 11% 8%;
+  --card-foreground: 240 5% 96%;
+  --popover: 240 11% 11%;
+  --popover-foreground: 240 5% 96%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 240 9% 4%;
+  --secondary: 240 9% 13%;
+  --secondary-foreground: 240 5% 96%;
+  --muted: 240 9% 13%;
+  --muted-foreground: 240 5% 65%;
+  --accent: 240 9% 14%;
+  --accent-foreground: 240 5% 96%;
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 240 9% 4%;
+  --border: 240 7% 16%;
+  --input: 240 6% 26%;
+  --ring: 240 5% 46%;
+  --chart-1: 217 91% 60%;
+  --chart-2: 258 90% 76%;
+  --chart-3: 142 76% 63%;
+  --chart-4: 47 96% 53%;
+  --chart-5: 0 91% 71%;
+  --sidebar: 240 11% 8%;
+  --sidebar-foreground: 240 5% 96%;
+  --sidebar-primary: 258 90% 76%;
+  --sidebar-primary-foreground: 240 9% 4%;
+  --sidebar-accent: 240 9% 14%;
+  --sidebar-accent-foreground: 240 5% 96%;
+  --sidebar-border: 240 7% 16%;
+  --sidebar-ring: 240 5% 46%;
+
+  --panel: 240 9% 5%;
+  --elevated: 240 11% 11%;
+  --composer: 240 9% 13%;
+  --border-strong: 240 6% 26%;
+  --text-dim: 240 5% 46%;
+  --chat-prose: 240 4% 77%;
+  --link: 217 91% 65%;
+  --inky: 258 90% 76%;
+  --ask: 142 76% 63%;
+  --comment: 219 100% 77%;
+  --plan: 47 96% 53%;
+  --debug: 0 91% 71%;
+  --success: 142 76% 63%;
+  --warning: 47 96% 53%;
+  --danger: 0 91% 71%;
+  --armed: 292 100% 71%;
+  --stage-schematic: 60 100% 95%;
+  --stage-pcb: 0 0% 0%;
+  --stage-3d: 220 15% 15%;
+  --stage-3d-rim: 220 16% 8%;
+  --net-power: 27 96% 61%;
+  --net-ground: 240 5% 84%;
+  --net-switch: 329 86% 70%;
+  --net-sense: 172 66% 50%;
+  --net-diff: 258 90% 76%;
+  --net-clock: 189 94% 55%;
+  --net-analog: 83 78% 55%;
+  --net-signal: 215 20% 65%;
+}
+
+.light {
+  --background: 0 0% 100%;
+  --foreground: 240 9% 4%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 9% 4%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 9% 4%;
+  --primary: 240 9% 4%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 5% 96%;
+  --secondary-foreground: 240 9% 4%;
+  --muted: 240 5% 96%;
+  --muted-foreground: 240 5% 46%;
+  --accent: 240 5% 96%;
+  --accent-foreground: 240 9% 4%;
+  --border: 240 6% 90%;
+  --input: 240 6% 90%;
+  --panel: 240 5% 98%;
+  --elevated: 0 0% 100%;
+  --composer: 240 5% 96%;
+  --chat-prose: 240 5% 26%;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-panel: var(--panel);
+  --color-elevated: var(--elevated);
+  --color-composer: var(--composer);
+  --color-border-strong: var(--border-strong);
+  --color-text-dim: var(--text-dim);
+  --color-chat-prose: var(--chat-prose);
+  --color-link: var(--link);
+  --color-inky: var(--inky);
+  --color-ask: var(--ask);
+  --color-comment: var(--comment);
+  --color-plan: var(--plan);
+  --color-debug: var(--debug);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-armed: var(--armed);
+  --color-stage-schematic: var(--stage-schematic);
+  --color-stage-pcb: var(--stage-pcb);
+  --color-stage-3d: var(--stage-3d);
+  --color-stage-3d-rim: var(--stage-3d-rim);
+  --color-net-power: var(--net-power);
+  --color-net-ground: var(--net-ground);
+  --color-net-switch: var(--net-switch);
+  --color-net-sense: var(--net-sense);
+  --color-net-diff: var(--net-diff);
+  --color-net-clock: var(--net-clock);
+  --color-net-analog: var(--net-analog);
+  --color-net-signal: var(--net-signal);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  button,
+  [role='button'] {
+    @apply cursor-pointer;
+  }
+  button:disabled {
+    @apply cursor-not-allowed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -7,3 +7,7 @@ crates/engine/target/
 artifacts/reference-unrouted.*
 .venv-sch/
 artifacts/reference-schematic*
+.next/
+out/
+apps/web/next-env.d.ts
+*.tsbuildinfo
