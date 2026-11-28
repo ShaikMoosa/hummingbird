@@ -163,6 +163,9 @@ dependencies = [
 [[package]]
 name = "humming-router-io"
 version = "0.1.0"
+dependencies = [
+ "humming-router-types",
+]
 
 [[package]]
 name = "humming-router-types"

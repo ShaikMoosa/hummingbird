@@ -5,3 +5,4 @@ edition = "2021"
 description = "Specctra and KiCad file compatibility for the HummingPCB native router"
 
 [dependencies]
+humming-router-types = { path = "../types" }

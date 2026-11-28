@@ -1,0 +1,786 @@
+use crate::sexpr::{parse_sexpr, ParseError, SExpr};
+use humming_router_types::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) type List<'a> = &'a [SExpr];
+
+pub(crate) fn list(value: &SExpr) -> Result<List<'_>, RouterError> {
+    match value {
+        SExpr::List(items) => Ok(items),
+        SExpr::Atom(value) => Err(RouterError::InvalidBoard(format!(
+            "expected list, found atom {value}"
+        ))),
+    }
+}
+
+pub(crate) fn head(items: List<'_>) -> Option<&str> {
+    items.first().and_then(|value| match value {
+        SExpr::Atom(atom) => Some(atom.as_str()),
+        SExpr::List(_) => None,
+    })
+}
+
+pub(crate) fn atom(items: List<'_>, index: usize) -> Result<&str, RouterError> {
+    items
+        .get(index)
+        .and_then(|value| match value {
+            SExpr::Atom(atom) => Some(atom.as_str()),
+            SExpr::List(_) => None,
+        })
+        .ok_or_else(|| RouterError::InvalidBoard(format!("missing atom at index {index}")))
+}
+
+pub(crate) fn children<'a>(items: List<'a>, name: &str) -> Vec<List<'a>> {
+    items
+        .iter()
+        .filter_map(|value| match value {
+            SExpr::List(child) if head(child) == Some(name) => Some(child.as_slice()),
+            _ => None,
+        })
+        .collect()
+}
+
+pub(crate) fn child<'a>(items: List<'a>, name: &str) -> Result<List<'a>, RouterError> {
+    children(items, name)
+        .into_iter()
+        .next()
+        .ok_or_else(|| RouterError::InvalidBoard(format!("missing {name} form")))
+}
+
+fn unsupported(name: &str) -> RouterError {
+    RouterError::UnsupportedDialect {
+        construct: name.to_string(),
+        location: "DSN".into(),
+    }
+}
+
+fn parse_error(error: ParseError) -> RouterError {
+    RouterError::Parse {
+        location: format!("line {}, column {}", error.line, error.column),
+        message: error.message,
+    }
+}
+
+pub(crate) fn parse_scaled(value: &str, scale: i64) -> Result<Nm, RouterError> {
+    let negative = value.starts_with('-');
+    let unsigned = value.strip_prefix(['-', '+']).unwrap_or(value);
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    if whole.is_empty()
+        || !whole.bytes().all(|byte| byte.is_ascii_digit())
+        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return Err(RouterError::InvalidBoard(format!("invalid number {value}")));
+    }
+    if fraction.len() > 19 {
+        return Err(RouterError::InvalidBoard(format!(
+            "number precision too high: {value}"
+        )));
+    }
+    let whole = whole
+        .parse::<i128>()
+        .map_err(|_| RouterError::InvalidBoard(format!("invalid number {value}")))?;
+    let fraction_value = fraction.parse::<i128>().unwrap_or(0);
+    let scale = scale as i128;
+    let mut result = whole * scale + fraction_value * scale / 10_i128.pow(fraction.len() as u32);
+    if negative {
+        result = -result;
+    }
+    Ok(Nm::from_nm(i64::try_from(result).map_err(|_| {
+        RouterError::InvalidBoard("coordinate overflow".into())
+    })?))
+}
+
+pub(crate) fn format_scaled(value: Nm, scale: i64) -> String {
+    let raw = value.as_i64();
+    if scale == 1 || raw % scale == 0 {
+        return (raw / scale).to_string();
+    }
+    let whole = raw / scale;
+    let remainder = raw % scale;
+    let digits = format!("{scale}").len().saturating_sub(1);
+    format!("{whole}.{:0width$}", remainder.abs(), width = digits)
+}
+
+pub(crate) fn quote(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+#[derive(Debug, Clone)]
+struct PinDef {
+    stack: String,
+    number: String,
+    x: Nm,
+    y: Nm,
+}
+
+#[derive(Debug, Clone)]
+struct ImageDef {
+    name: String,
+    pins: Vec<PinDef>,
+}
+
+#[derive(Debug, Clone)]
+struct PadstackDef {
+    name: String,
+    shape: PadShape,
+    size: Size,
+    drill: Option<Nm>,
+    attribute: PadAttribute,
+    layers: Vec<LayerId>,
+}
+
+type PadLookup = BTreeMap<(String, String), PadId>;
+type BuiltPads = (Vec<Pad>, PadLookup);
+type StructureData = (
+    Vec<Layer>,
+    BoardOutline,
+    Vec<ViaStack>,
+    RuleWidth,
+    RuleClearance,
+);
+
+fn unit_scale(unit: &str) -> Result<i64, RouterError> {
+    match unit {
+        "nm" => Ok(1),
+        "um" => Ok(1000),
+        "mm" => Ok(1_000_000),
+        "inch" => Ok(25_400_000),
+        _ => Err(unsupported(&format!("unit {unit}"))),
+    }
+}
+
+fn parse_layer(items: List<'_>) -> Result<Layer, RouterError> {
+    let name = atom(items, 1)?.to_string();
+    let kind = match child(items, "type")
+        .ok()
+        .and_then(|form| atom(form, 1).ok())
+    {
+        Some("signal") => LayerKind::Signal,
+        Some("power") => LayerKind::Power,
+        Some("mixed") => LayerKind::Mixed,
+        Some("non_signal") => LayerKind::NonSignal,
+        Some(other) => return Err(unsupported(&format!("layer type {other}"))),
+        None => LayerKind::Signal,
+    };
+    let index = child(items, "property")
+        .ok()
+        .and_then(|form| child(form, "index").ok())
+        .and_then(|form| atom(form, 1).ok())
+        .and_then(|value| value.parse::<u16>().ok())
+        .ok_or_else(|| RouterError::InvalidBoard(format!("layer {name} has no index")))?;
+    Ok(Layer {
+        id: LayerId(index),
+        name,
+        kind,
+        index,
+    })
+}
+
+fn parse_path(items: List<'_>, scale: i64) -> Result<Vec<Position>, RouterError> {
+    if head(items) != Some("path") {
+        return Err(RouterError::InvalidBoard("expected path".into()));
+    }
+    let start = 3;
+    if !(items.len() - start).is_multiple_of(2) {
+        return Err(RouterError::InvalidBoard(
+            "path has an odd coordinate count".into(),
+        ));
+    }
+    let mut points = Vec::new();
+    for pair in items[start..].as_chunks::<2>().0 {
+        points.push(Position {
+            x: parse_scaled(atom(pair, 0)?, scale)?,
+            y: parse_scaled(atom(pair, 1)?, scale)?,
+        });
+    }
+    if points.len() < 2 {
+        return Err(RouterError::InvalidBoard(
+            "path has fewer than two points".into(),
+        ));
+    }
+    Ok(points)
+}
+
+fn closed_segments(points: Vec<Position>) -> Vec<OutlineSegment> {
+    points
+        .iter()
+        .copied()
+        .zip(points.iter().copied().cycle().skip(1))
+        .map(|(start, end)| OutlineSegment {
+            start,
+            end,
+            arc_angle_millideg: None,
+        })
+        .collect()
+}
+
+fn parse_rule(items: List<'_>, scale: i64) -> Result<(RuleWidth, RuleClearance), RouterError> {
+    let width = child(items, "width")?;
+    let clearance = child(items, "clearance")?;
+    let value = parse_scaled(atom(width, 1)?, scale)?;
+    let clear = parse_scaled(atom(clearance, 1)?, scale)?;
+    Ok((
+        RuleWidth {
+            minimum: value,
+            preferred: value,
+            maximum: None,
+        },
+        RuleClearance {
+            minimum: clear,
+            preferred: clear,
+        },
+    ))
+}
+
+fn parse_via_name(name: &str) -> Result<(Vec<u16>, Nm, Nm), RouterError> {
+    let open = name
+        .find('[')
+        .ok_or_else(|| RouterError::InvalidBoard(format!("invalid via name {name}")))?;
+    let close = name[open + 1..]
+        .find(']')
+        .map(|offset| open + 1 + offset)
+        .ok_or_else(|| RouterError::InvalidBoard(format!("invalid via name {name}")))?;
+    let span = &name[open + 1..close];
+    let mut layers = Vec::new();
+    for part in span.split(['-', ',']) {
+        layers.push(
+            part.parse::<u16>()
+                .map_err(|_| RouterError::InvalidBoard(format!("invalid via span {name}")))?,
+        );
+    }
+    let sizes = &name[close + 2..];
+    let sizes = sizes.split('_').next().unwrap_or(sizes);
+    let mut values = sizes.split(':');
+    let diameter = parse_scaled(values.next().unwrap_or("0"), 1000)?;
+    let drill = parse_scaled(values.next().unwrap_or("0"), 1000)?;
+    Ok((layers, diameter, drill))
+}
+
+fn parse_structure(items: List<'_>, scale: i64) -> Result<StructureData, RouterError> {
+    let mut layers = Vec::new();
+    let mut outline = None;
+    let mut vias = Vec::new();
+    let mut rule = None;
+    for form in items.iter().skip(1) {
+        let form = list(form)?;
+        match head(form) {
+            Some("layer") => layers.push(parse_layer(form)?),
+            Some("boundary") => {
+                let path = child(form, "path")?;
+                outline = Some(BoardOutline {
+                    segments: closed_segments(parse_path(path, scale)?),
+                });
+            }
+            Some("via") => {
+                let name = atom(form, 1)?.to_string();
+                let (span, diameter, drill) = parse_via_name(&name)?;
+                vias.push(ViaStack {
+                    id: ViaStackId(vias.len() as u32 + 1),
+                    name,
+                    diameter,
+                    drill,
+                    span: span.into_iter().map(LayerId).collect(),
+                });
+            }
+            Some("rule") => rule = Some(parse_rule(form, scale)?),
+            Some(other) => return Err(unsupported(other)),
+            None => {
+                return Err(RouterError::InvalidBoard(
+                    "structure form has no head".into(),
+                ))
+            }
+        }
+    }
+    layers.sort_by_key(|layer| layer.index);
+    let fallback = Nm::from_nm(200 * scale);
+    let (width, clearance) = rule.unwrap_or((
+        RuleWidth {
+            minimum: fallback,
+            preferred: fallback,
+            maximum: None,
+        },
+        RuleClearance {
+            minimum: fallback,
+            preferred: fallback,
+        },
+    ));
+    Ok((
+        layers,
+        outline.unwrap_or(BoardOutline {
+            segments: Vec::new(),
+        }),
+        vias,
+        width,
+        clearance,
+    ))
+}
+
+fn parse_place(
+    items: List<'_>,
+    image: &str,
+    scale: i64,
+) -> Result<ComponentPlacement, RouterError> {
+    let reference = atom(items, 1)?.to_string();
+    let position = Position {
+        x: parse_scaled(atom(items, 2)?, scale)?,
+        y: parse_scaled(atom(items, 3)?, scale)?,
+    };
+    let side = match atom(items, 4)? {
+        "front" => BoardSide::Front,
+        "back" => BoardSide::Back,
+        other => return Err(unsupported(&format!("placement side {other}"))),
+    };
+    let angle = atom(items, 5)?
+        .parse::<i64>()
+        .map_err(|_| RouterError::InvalidBoard("invalid placement angle".into()))?;
+    if angle % 90 != 0 {
+        return Err(unsupported("non-right-angle placement"));
+    }
+    Ok(ComponentPlacement {
+        image: image.to_string(),
+        reference,
+        position,
+        rotation_millideg: i32::try_from(angle * 1000)
+            .map_err(|_| RouterError::InvalidBoard("angle overflow".into()))?,
+        side,
+    })
+}
+
+fn parse_placements(items: List<'_>, scale: i64) -> Result<Vec<ComponentPlacement>, RouterError> {
+    let mut placements = Vec::new();
+    for form in items.iter().skip(1) {
+        let form = list(form)?;
+        if head(form) != Some("component") {
+            return Err(unsupported(head(form).unwrap_or("placement form")));
+        }
+        let image = atom(form, 1)?.to_string();
+        placements.push(parse_place(child(form, "place")?, &image, scale)?);
+    }
+    Ok(placements)
+}
+
+fn parse_padstack_shape(
+    form: List<'_>,
+    layers: &[Layer],
+    scale: i64,
+) -> Result<(PadShape, Size, Vec<LayerId>), RouterError> {
+    let shape_form = list(
+        form.get(1)
+            .ok_or_else(|| RouterError::InvalidBoard("missing pad shape".into()))?,
+    )?;
+    let layer_name = atom(shape_form, 1)?;
+    let layer = layers
+        .iter()
+        .find(|layer| layer.name == layer_name)
+        .ok_or_else(|| RouterError::InvalidBoard(format!("unknown layer {layer_name}")))?;
+    match head(shape_form) {
+        Some("circle") => {
+            let diameter = parse_scaled(atom(shape_form, 2)?, scale)?;
+            Ok((
+                PadShape::Circle,
+                Size {
+                    width: diameter,
+                    height: diameter,
+                },
+                vec![layer.id],
+            ))
+        }
+        Some("rect") => {
+            let x1 = parse_scaled(atom(shape_form, 2)?, scale)?;
+            let y1 = parse_scaled(atom(shape_form, 3)?, scale)?;
+            let x2 = parse_scaled(atom(shape_form, 4)?, scale)?;
+            let y2 = parse_scaled(atom(shape_form, 5)?, scale)?;
+            Ok((
+                PadShape::Rect,
+                Size {
+                    width: Nm::from_nm((x2.as_i64() - x1.as_i64()).abs()),
+                    height: Nm::from_nm((y2.as_i64() - y1.as_i64()).abs()),
+                },
+                vec![layer.id],
+            ))
+        }
+        Some(other) => Err(unsupported(&format!("pad shape {other}"))),
+        None => Err(RouterError::InvalidBoard("pad shape has no head".into())),
+    }
+}
+
+fn parse_padstack(
+    form: List<'_>,
+    layers: &[Layer],
+    scale: i64,
+) -> Result<PadstackDef, RouterError> {
+    let name = atom(form, 1)?.to_string();
+    let mut shape = None;
+    let mut size = None;
+    let mut layer_set = BTreeSet::new();
+    for child_form in form.iter().skip(2) {
+        let child_form = list(child_form)?;
+        if head(child_form) != Some("shape") {
+            continue;
+        }
+        let (child_shape, child_size, child_layers) =
+            parse_padstack_shape(child_form, layers, scale)?;
+        shape.get_or_insert(child_shape);
+        size.get_or_insert(child_size);
+        layer_set.extend(child_layers);
+    }
+    let drill = name
+        .split_once(':')
+        .map(|(_, value)| value.split('_').next().unwrap_or(value))
+        .and_then(|value| parse_scaled(value, 1000).ok());
+    Ok(PadstackDef {
+        attribute: if name.contains("[T]") || name.contains("[A]") {
+            PadAttribute::ThroughHole
+        } else {
+            PadAttribute::Smd
+        },
+        name,
+        shape: shape.ok_or_else(|| RouterError::InvalidBoard("padstack has no shape".into()))?,
+        size: size.ok_or_else(|| RouterError::InvalidBoard("padstack has no size".into()))?,
+        drill,
+        layers: layer_set.into_iter().collect(),
+    })
+}
+
+fn parse_library(
+    items: List<'_>,
+    layers: &[Layer],
+    scale: i64,
+) -> Result<(Vec<ImageDef>, Vec<PadstackDef>), RouterError> {
+    let mut images = Vec::new();
+    let mut padstacks = Vec::new();
+    for form in items.iter().skip(1) {
+        let form = list(form)?;
+        match head(form) {
+            Some("image") => {
+                let name = atom(form, 1)?.to_string();
+                let mut pins = Vec::new();
+                for pin in children(form, "pin") {
+                    pins.push(PinDef {
+                        stack: atom(pin, 1)?.to_string(),
+                        number: atom(pin, 2)?.to_string(),
+                        x: parse_scaled(atom(pin, 3)?, scale)?,
+                        y: parse_scaled(atom(pin, 4)?, scale)?,
+                    });
+                }
+                images.push(ImageDef { name, pins });
+            }
+            Some("padstack") => padstacks.push(parse_padstack(form, layers, scale)?),
+            Some(other) => return Err(unsupported(other)),
+            None => return Err(RouterError::InvalidBoard("library form has no head".into())),
+        }
+    }
+    Ok((images, padstacks))
+}
+
+fn rotate_offset(x: Nm, y: Nm, rotation_millideg: i32) -> Result<Position, RouterError> {
+    let degrees = rotation_millideg / 1000;
+    let (rx, ry) = match degrees.rem_euclid(360) {
+        0 => (x.as_i64(), y.as_i64()),
+        90 => (-y.as_i64(), x.as_i64()),
+        180 => (-x.as_i64(), -y.as_i64()),
+        270 => (y.as_i64(), -x.as_i64()),
+        _ => return Err(unsupported("non-right-angle pad rotation")),
+    };
+    Ok(Position {
+        x: Nm::from_nm(rx),
+        y: Nm::from_nm(ry),
+    })
+}
+
+fn build_pads(
+    placements: &[ComponentPlacement],
+    images: &[ImageDef],
+    padstacks: &[PadstackDef],
+) -> Result<BuiltPads, RouterError> {
+    let mut pads = Vec::new();
+    let mut lookup = BTreeMap::new();
+    for instance in placements {
+        let image = images
+            .iter()
+            .find(|image| image.name == instance.image)
+            .ok_or_else(|| {
+                RouterError::InvalidBoard(format!("unknown image {}", instance.image))
+            })?;
+        for pin in &image.pins {
+            let stack = padstacks
+                .iter()
+                .find(|stack| stack.name == pin.stack)
+                .ok_or_else(|| {
+                    RouterError::InvalidBoard(format!("unknown padstack {}", pin.stack))
+                })?;
+            let offset = rotate_offset(pin.x, pin.y, instance.rotation_millideg)?;
+            let id = PadId(pads.len() as u64 + 1);
+            lookup.insert((instance.reference.clone(), pin.number.clone()), id);
+            pads.push(Pad {
+                id,
+                number: pin.number.clone(),
+                net: None,
+                position: Position {
+                    x: Nm::from_nm(instance.position.x.as_i64() + offset.x.as_i64()),
+                    y: Nm::from_nm(instance.position.y.as_i64() + offset.y.as_i64()),
+                },
+                size: stack.size,
+                shape: stack.shape,
+                rotation_millideg: instance.rotation_millideg,
+                drill: stack.drill,
+                attribute: stack.attribute,
+                layers: stack.layers.clone(),
+            });
+        }
+    }
+    Ok((pads, lookup))
+}
+
+fn parse_network(
+    items: List<'_>,
+    board: &mut RoutingBoard,
+    pad_lookup: &BTreeMap<(String, String), PadId>,
+    scale: i64,
+) -> Result<(), RouterError> {
+    for form in children(items, "net") {
+        let name = atom(form, 1)?.to_string();
+        let id = NetId(board.nets.len() as u32 + 1);
+        let mut net = Net {
+            id,
+            name,
+            pads: Vec::new(),
+            class: None,
+        };
+        for pin in children(form, "pins") {
+            for pin_value in pin.iter().skip(1) {
+                let pin_value = match pin_value {
+                    SExpr::Atom(value) => value,
+                    _ => return Err(RouterError::InvalidBoard("pin is not an atom".into())),
+                };
+                let (reference, number) = pin_value
+                    .rsplit_once('-')
+                    .ok_or_else(|| RouterError::InvalidBoard(format!("invalid pin {pin_value}")))?;
+                let pad_id = pad_lookup
+                    .get(&(reference.to_string(), number.to_string()))
+                    .copied()
+                    .ok_or_else(|| RouterError::InvalidBoard(format!("unknown pin {pin_value}")))?;
+                if let Some(pad) = board.pads.iter_mut().find(|pad| pad.id == pad_id) {
+                    pad.net = Some(id);
+                }
+                net.pads.push(pad_id);
+            }
+        }
+        board.nets.push(net);
+    }
+
+    let default_rule = board
+        .classes
+        .first()
+        .map(|class| (class.width, class.clearance));
+    for form in children(items, "class") {
+        let name = atom(form, 1)?.to_string();
+        let id = NetClassId(board.classes.len() as u32 + 1);
+        let mut nets = Vec::new();
+        for value in form.iter().skip(2) {
+            let SExpr::Atom(value) = value else { continue };
+            let net = board
+                .nets
+                .iter()
+                .find(|net| net.name == *value)
+                .ok_or_else(|| RouterError::InvalidBoard(format!("unknown net {value}")))?;
+            nets.push(net.id);
+        }
+        let (width, clearance) = child(form, "rule")
+            .ok()
+            .and_then(|rule| parse_rule(rule, scale).ok())
+            .or(default_rule)
+            .unwrap_or((
+                RuleWidth {
+                    minimum: Nm::ZERO,
+                    preferred: Nm::ZERO,
+                    maximum: None,
+                },
+                RuleClearance {
+                    minimum: Nm::ZERO,
+                    preferred: Nm::ZERO,
+                },
+            ));
+        let via = child(form, "circuit")
+            .ok()
+            .and_then(|circuit| child(circuit, "use_via").ok())
+            .and_then(|via| atom(via, 1).ok())
+            .and_then(|name| {
+                board
+                    .vias
+                    .iter()
+                    .find(|stack| stack.name == name)
+                    .map(|stack| stack.id)
+            });
+        board.classes.push(NetClass {
+            id,
+            name,
+            nets: nets.clone(),
+            width,
+            clearance,
+            via,
+            attributes: BTreeMap::new(),
+        });
+        for net_id in nets {
+            if let Some(net) = board.nets.iter_mut().find(|net| net.id == net_id) {
+                net.class = Some(id);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn layer_id(board: &RoutingBoard, name: &str) -> Result<LayerId, RouterError> {
+    board
+        .layers
+        .iter()
+        .find(|layer| layer.name == name)
+        .map(|layer| layer.id)
+        .ok_or_else(|| RouterError::InvalidBoard(format!("unknown layer {name}")))
+}
+
+fn net_id(board: &RoutingBoard, name: &str) -> Result<NetId, RouterError> {
+    board
+        .nets
+        .iter()
+        .find(|net| net.name == name)
+        .map(|net| net.id)
+        .ok_or_else(|| RouterError::InvalidBoard(format!("unknown net {name}")))
+}
+
+fn parse_wiring(items: List<'_>, board: &mut RoutingBoard, scale: i64) -> Result<(), RouterError> {
+    let mut next_id = board.existing_routes.len() as u64 + 1;
+    for form in items.iter().skip(1) {
+        let form = list(form)?;
+        match head(form) {
+            Some("wire") => {
+                let path = child(form, "path")?;
+                let layer = layer_id(board, atom(path, 1)?)?;
+                let width = parse_scaled(atom(path, 2)?, scale)?;
+                let points = parse_path(path, scale)?;
+                let net = net_id(board, atom(child(form, "net")?, 1)?)?;
+                let fixed =
+                    child(form, "type").ok().and_then(|form| atom(form, 1).ok()) == Some("protect");
+                for (start, end) in points.iter().copied().zip(points.iter().copied().skip(1)) {
+                    board.existing_routes.push(RouteItem::Track(Track {
+                        id: CopperItemId(next_id),
+                        net,
+                        layer,
+                        start,
+                        end,
+                        width,
+                        fixed,
+                    }));
+                    next_id += 1;
+                }
+            }
+            Some("via") => {
+                let stack_name = atom(form, 1)?;
+                let stack = board
+                    .vias
+                    .iter()
+                    .find(|stack| stack.name == stack_name)
+                    .ok_or_else(|| {
+                        RouterError::InvalidBoard(format!("unknown via stack {stack_name}"))
+                    })?;
+                let net = net_id(board, atom(child(form, "net")?, 1)?)?;
+                let fixed =
+                    child(form, "type").ok().and_then(|form| atom(form, 1).ok()) == Some("protect");
+                board.existing_routes.push(RouteItem::Via(Via {
+                    id: CopperItemId(next_id),
+                    net,
+                    position: Position {
+                        x: parse_scaled(atom(form, 2)?, scale)?,
+                        y: parse_scaled(atom(form, 3)?, scale)?,
+                    },
+                    stack: stack.id,
+                    fixed,
+                }));
+                next_id += 1;
+            }
+            Some(other) => return Err(unsupported(other)),
+            None => return Err(RouterError::InvalidBoard("wiring form has no head".into())),
+        }
+    }
+    Ok(())
+}
+
+pub fn read_dsn(input: &str) -> Result<RoutingBoard, RouterError> {
+    let normalized = input.replace("(string_quote \")", "(string_quote \"\\\"\")");
+    let forms = parse_sexpr(&normalized).map_err(parse_error)?;
+    let pcb = list(
+        forms
+            .first()
+            .ok_or_else(|| RouterError::InvalidBoard("empty DSN".into()))?,
+    )?;
+    if head(pcb) != Some("pcb") {
+        return Err(RouterError::InvalidBoard("DSN root is not pcb".into()));
+    }
+    let unit = child(pcb, "unit")
+        .ok()
+        .and_then(|form| atom(form, 1).ok())
+        .unwrap_or("um");
+    let scale = unit_scale(unit)?;
+    let mut board = RoutingBoard {
+        units: match unit {
+            "nm" => Units::Nanometre,
+            "mm" => Units::Millimetre,
+            "inch" => Units::Inch,
+            _ => Units::Micrometre,
+        },
+        layers: Vec::new(),
+        outline: BoardOutline {
+            segments: Vec::new(),
+        },
+        placements: Vec::new(),
+        pads: Vec::new(),
+        nets: Vec::new(),
+        classes: Vec::new(),
+        vias: Vec::new(),
+        keepouts: Vec::new(),
+        fixed_copper: Vec::new(),
+        existing_routes: Vec::new(),
+    };
+    let mut pad_lookup = BTreeMap::new();
+    let form_start = if matches!(pcb.get(1), Some(SExpr::Atom(_))) {
+        2
+    } else {
+        1
+    };
+    for form in pcb.iter().skip(form_start) {
+        let form = list(form)?;
+        match head(form) {
+            Some("parser" | "resolution" | "unit") => {}
+            Some("structure") => {
+                let (layers, outline, vias, width, clearance) = parse_structure(form, scale)?;
+                board.layers = layers;
+                board.outline = outline;
+                board.vias = vias;
+                board.classes.push(NetClass {
+                    id: NetClassId(1),
+                    name: "default".into(),
+                    nets: Vec::new(),
+                    width,
+                    clearance,
+                    via: board.vias.first().map(|stack| stack.id),
+                    attributes: BTreeMap::new(),
+                });
+            }
+            Some("placement") => board.placements = parse_placements(form, scale)?,
+            Some("library") => {
+                let (images, padstacks) = parse_library(form, &board.layers, scale)?;
+                (board.pads, pad_lookup) = build_pads(&board.placements, &images, &padstacks)?;
+            }
+            Some("network") => parse_network(form, &mut board, &pad_lookup, scale)?,
+            Some("wiring") => parse_wiring(form, &mut board, scale)?,
+            Some(other) => return Err(unsupported(other)),
+            None => return Err(RouterError::InvalidBoard("DSN form has no head".into())),
+        }
+    }
+    if board.pads.iter().any(|pad| pad.net.is_none()) {
+        return Err(RouterError::InvalidBoard(
+            "one or more pads have no net".into(),
+        ));
+    }
+    Ok(board)
+}
