@@ -52,4 +52,6 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Freerouting autoroute integration (KiCad Python Specctra bridge, 0 unconnected)
 - [x] Parts catalog (LCSC ATtiny85 / WS2812B / USB-C / ISP / passives)
 - [x] Plan-driven KiCad board builder (19 components / 17 nets)
-- [ ] Full reference pipeline (build → route → DRC → export)
+- [x] Full reference pipeline (build → route → DRC → export): **0 unconnected, 0 DRC errors**
+- [ ] Schematic generation from the plan
+- [ ] LLM agent replacing the scripted plan
