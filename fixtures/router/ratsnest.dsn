@@ -1,0 +1,36 @@
+(pcb "ratsnest"
+  (parser
+    (string_quote "\"")
+    (space_in_quoted_tokens on)
+  )
+  (resolution um 10)
+  (unit um)
+  (structure
+    (layer F.Cu (type signal) (property (index 0)))
+    (layer B.Cu (type signal) (property (index 1)))
+    (boundary (path pcb 0 20000 -20000 0 -20000 0 0 20000 0 20000 -20000))
+    (rule (width 200) (clearance 200))
+  )
+  (placement
+    (component humming:FourPin
+      (place J1 10000 -10000 front 0 (PN "4-pin header"))
+    )
+  )
+  (library
+    (image humming:FourPin
+      (pin Round[T]Pad_1000.000000um 1 -3000 -3000)
+      (pin Round[T]Pad_1000.000000um 2 3000 -3000)
+      (pin Round[T]Pad_1000.000000um 3 3000 3000)
+      (pin Round[T]Pad_1000.000000um 4 -3000 3000)
+    )
+    (padstack Round[T]Pad_1000.000000um
+      (shape (circle F.Cu 1000))
+      (shape (circle B.Cu 1000))
+      (attach off)
+    )
+  )
+  (network
+    (net BUS (pins J1-1 J1-2 J1-3 J1-4))
+    (class default BUS (rule (width 200) (clearance 200)))
+  )
+)
