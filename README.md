@@ -50,5 +50,6 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] KiCad engine wrapper (version / DRC / Gerber export)
 - [x] KiCad installed → tests green
 - [x] Freerouting autoroute integration (KiCad Python Specctra bridge, 0 unconnected)
-- [ ] Parts sourcing
-- [ ] Thin agent loop driving the reference brief
+- [x] Parts catalog (LCSC ATtiny85 / WS2812B / USB-C / ISP / passives)
+- [x] Plan-driven KiCad board builder (19 components / 17 nets)
+- [ ] Full reference pipeline (build → route → DRC → export)
