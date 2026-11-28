@@ -3,8 +3,13 @@
 import { cn } from '@/lib/utils'
 import { CanvasStage } from './canvas-stage'
 import { CommandPalette } from './command-palette'
+import { DownloadDialog } from './dialogs/download-dialog'
+import { HistoryDialog } from './dialogs/history-dialog'
+import { ShareDialog } from './dialogs/share-dialog'
+import { ShortcutsDialog } from './dialogs/shortcuts-dialog'
 import { EditorProvider, useEditor } from './editor-provider'
 import { InkyPanel } from './inky-panel'
+import { InspectorPanel } from './inspector-panel'
 import { StatusBar } from './status-bar'
 import { TopBar } from './top-bar'
 
@@ -31,11 +36,17 @@ function ShellContent() {
           <CanvasStage />
         </main>
         {state.inspectorVisible && (
-          <aside role="complementary" aria-label="Inspector" className="min-h-0 border-l border-border bg-panel" />
+          <aside role="complementary" aria-label="Inspector" className="min-h-0 border-l border-border bg-panel">
+            <InspectorPanel />
+          </aside>
         )}
       </div>
       <StatusBar />
       <CommandPalette />
+      <ShareDialog />
+      <DownloadDialog />
+      <HistoryDialog />
+      <ShortcutsDialog />
     </div>
   )
 }
