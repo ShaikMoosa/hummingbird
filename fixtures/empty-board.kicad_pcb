@@ -71,4 +71,15 @@
 		)
 	)
 	(net 0 "")
+	(gr_rect
+		(start 0 0)
+		(end 40 20)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(fill none)
+		(layer "Edge.Cuts")
+		(uuid "00000000-0000-0000-0000-000000000001")
+	)
 )
