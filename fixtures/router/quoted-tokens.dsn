@@ -1,0 +1,13 @@
+; Specctra parser fixture
+(pcb "quoted board name"
+  (parser
+    (string_quote "\"")
+    (space_in_quoted_tokens on)
+  )
+  (resolution um 10)
+  (unit um)
+  (structure
+    (layer F.Cu (type signal) (property (index 0)))
+    (boundary (path pcb 0 40000 -20000 0 -20000 0 0 40000 0 40000 -20000))
+  )
+)
