@@ -8,3 +8,4 @@ pub mod ratsnest;
 pub mod ripup;
 pub mod route_insert;
 pub mod visibility;
+pub mod zones;

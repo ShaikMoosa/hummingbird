@@ -3,7 +3,7 @@ use humming_router_algorithms::fanout::{
 };
 use humming_router_algorithms::route_insert::validate_routes;
 use humming_router_io::read_dsn;
-use humming_router_types::{LayerId, Nm, RouterError, RoutingBoard, ViaStackId};
+use humming_router_types::{LayerId, Nm, RouterError, RoutingBoard, ViaKind, ViaStackId};
 use std::collections::BTreeSet;
 
 fn bga_board() -> RoutingBoard {
@@ -207,6 +207,57 @@ fn fanout_chooses_a_reachable_target_for_bottom_side_pads() {
         .assignments
         .iter()
         .all(|assignment| assignment.target_layer == LayerId(2)));
+}
+
+#[test]
+fn fanout_tries_a_farther_target_when_the_nearest_layer_has_no_stack() {
+    let mut board = bga_board();
+    board.vias[0].span = vec![LayerId(0), LayerId(2)];
+
+    let plan = plan_fanout(&board, &FanoutConfig::default()).unwrap();
+
+    assert!(plan
+        .assignments
+        .iter()
+        .all(|assignment| assignment.target_layer == LayerId(2)));
+}
+
+#[test]
+fn explicit_fanout_stack_still_tries_farther_compatible_targets() {
+    let mut board = bga_board();
+    board.vias[0].span = vec![LayerId(0), LayerId(2)];
+    let config = FanoutConfig {
+        via_stack: Some(board.vias[0].id),
+        ..FanoutConfig::default()
+    };
+
+    let plan = plan_fanout(&board, &config).unwrap();
+
+    assert!(plan
+        .assignments
+        .iter()
+        .all(|assignment| assignment.target_layer == LayerId(2)));
+}
+
+#[test]
+fn fanout_requires_microvia_rules() {
+    let mut board = bga_board();
+    board.vias[0].kind = ViaKind::Microvia;
+    board.vias[0].span = vec![LayerId(0), LayerId(1)];
+    board
+        .microvia_rules
+        .push(humming_router_types::MicroviaRule {
+            stack: board.vias[0].id,
+            from: LayerId(0),
+            to: LayerId(1),
+        });
+    assert!(plan_fanout(&board, &FanoutConfig::default()).is_ok());
+
+    board.microvia_rules.clear();
+    assert!(matches!(
+        plan_fanout(&board, &FanoutConfig::default()),
+        Err(RouterError::InvalidRules(_))
+    ));
 }
 
 #[test]

@@ -181,6 +181,9 @@ fn parse_path(items: List<'_>, scale: i64) -> Result<Vec<Position>, RouterError>
         return Err(RouterError::InvalidBoard("expected path".into()));
     }
     let start = 3;
+    if items.len() < start {
+        return Err(RouterError::InvalidBoard("path has no coordinates".into()));
+    }
     if !(items.len() - start).is_multiple_of(2) {
         return Err(RouterError::InvalidBoard(
             "path has an odd coordinate count".into(),
@@ -212,6 +215,30 @@ fn closed_segments(points: Vec<Position>) -> Vec<OutlineSegment> {
             arc_angle_millideg: None,
         })
         .collect()
+}
+
+fn position_key(position: Position) -> (i64, i64) {
+    (position.x.as_i64(), position.y.as_i64())
+}
+
+fn canonical_contour(mut points: Vec<Position>) -> Result<Vec<Position>, RouterError> {
+    if points.len() < 3 {
+        return Err(RouterError::InvalidBoard(
+            "zone contour has too few vertices".into(),
+        ));
+    }
+    let start = points
+        .iter()
+        .copied()
+        .enumerate()
+        .min_by_key(|(_, position)| position_key(*position))
+        .map(|(index, _)| index)
+        .unwrap();
+    points.rotate_left(start);
+    if position_key(points[points.len() - 1]) > position_key(points[1]) {
+        points[1..].reverse();
+    }
+    Ok(points)
 }
 
 fn parse_rule(items: List<'_>, scale: i64) -> Result<(RuleWidth, RuleClearance), RouterError> {
@@ -310,6 +337,7 @@ fn parse_structure(items: List<'_>, scale: i64) -> Result<StructureData, RouterE
                     diameter,
                     drill,
                     span: span.into_iter().map(LayerId).collect(),
+                    kind: humming_router_types::ViaKind::BlindBuried,
                 });
             }
             Some("rule") => rule = Some(parse_rule(form, scale)?),
@@ -322,6 +350,13 @@ fn parse_structure(items: List<'_>, scale: i64) -> Result<StructureData, RouterE
         }
     }
     layers.sort_by_key(|layer| layer.index);
+    for via in &mut vias {
+        via.kind = if via.span.len() == layers.len() {
+            humming_router_types::ViaKind::Through
+        } else {
+            humming_router_types::ViaKind::BlindBuried
+        };
+    }
     vias.sort_by(|a, b| {
         b.diameter
             .cmp(&a.diameter)
@@ -836,6 +871,177 @@ fn parse_wiring(items: List<'_>, board: &mut RoutingBoard, scale: i64) -> Result
     Ok(())
 }
 
+fn parse_connect(value: &str) -> Result<bool, RouterError> {
+    match value {
+        "yes" | "true" | "on" => Ok(true),
+        "no" | "false" | "off" => Ok(false),
+        _ => Err(RouterError::InvalidBoard(format!(
+            "invalid plane connection value {value}"
+        ))),
+    }
+}
+
+fn parse_zones(
+    board: &mut RoutingBoard,
+    zone_forms: &[List<'_>],
+    plane_forms: &[List<'_>],
+    microvia_forms: &[List<'_>],
+    scale: i64,
+) -> Result<(), RouterError> {
+    let mut zones = zone_forms
+        .iter()
+        .map(|form| Ok((atom(form, 1)?.to_string(), *form)))
+        .collect::<Result<Vec<_>, RouterError>>()?;
+    zones.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut zone_names = BTreeMap::new();
+    for (name, form) in zones {
+        if zone_names.contains_key(&name) {
+            return Err(RouterError::InvalidBoard(format!("duplicate zone {name}")));
+        }
+        let net = child(form, "net")
+            .ok()
+            .map(|net| net_id(board, atom(net, 1)?))
+            .transpose()?;
+        let mut layers = children(form, "layers")
+            .into_iter()
+            .flat_map(|layers| layers.iter().skip(1))
+            .map(|layer| match layer {
+                SExpr::Atom(layer) => layer_id(board, layer),
+                _ => Err(RouterError::InvalidBoard(
+                    "zone layer is not an atom".into(),
+                )),
+            })
+            .collect::<Result<Vec<_>, RouterError>>()?;
+        layers.sort_by_key(|layer| layer.0);
+        layers.dedup();
+        if layers.is_empty() {
+            return Err(RouterError::InvalidBoard(format!(
+                "zone {name} has no layers"
+            )));
+        }
+        let mut contours = Vec::new();
+        for path in children(form, "path") {
+            let mut points = parse_path(path, scale)?;
+            if points.first() != points.last() {
+                return Err(RouterError::InvalidBoard(format!(
+                    "zone {name} path is not closed"
+                )));
+            }
+            points.pop();
+            contours.push(canonical_contour(points)?);
+        }
+        if contours.is_empty() {
+            return Err(RouterError::InvalidBoard(format!(
+                "zone {name} has no path"
+            )));
+        }
+        contours.sort_by(|a, b| {
+            a.iter()
+                .map(|position| position_key(*position))
+                .cmp(b.iter().map(|position| position_key(*position)))
+        });
+        let mut segments = Vec::new();
+        for contour in contours {
+            segments.extend(closed_segments(contour));
+        }
+        let id = CopperItemId(board.zones.len() as u64 + 1);
+        zone_names.insert(name.clone(), id);
+        board.zones.push(Zone {
+            id,
+            net,
+            layers,
+            segments,
+        });
+    }
+
+    let mut planes = plane_forms
+        .iter()
+        .map(|form| Ok((atom(form, 1)?.to_string(), *form)))
+        .collect::<Result<Vec<_>, RouterError>>()?;
+    planes.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut plane_zones = BTreeSet::new();
+    for (name, form) in planes {
+        let zone = zone_names
+            .get(&name)
+            .copied()
+            .ok_or_else(|| RouterError::InvalidBoard(format!("unknown zone {name}")))?;
+        if !plane_zones.insert(zone) {
+            return Err(RouterError::InvalidBoard(format!(
+                "duplicate plane rule for zone {name}"
+            )));
+        }
+        let connect = parse_connect(atom(child(form, "connect")?, 1)?)?;
+        let clearance = parse_scaled(atom(child(form, "clearance")?, 1)?, scale)?;
+        if clearance.as_i64() < 0 {
+            return Err(RouterError::InvalidRules(
+                "plane clearance must be non-negative".into(),
+            ));
+        }
+        board.plane_rules.push(PlaneRule {
+            zone,
+            connect,
+            clearance,
+        });
+    }
+
+    let mut microvias = microvia_forms
+        .iter()
+        .map(|form| Ok((atom(form, 1)?.to_string(), *form)))
+        .collect::<Result<Vec<_>, RouterError>>()?;
+    microvias.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut microvia_keys = BTreeSet::new();
+    for (name, form) in microvias {
+        let stack = board
+            .vias
+            .iter()
+            .find(|stack| stack.name == name)
+            .ok_or_else(|| RouterError::InvalidBoard(format!("unknown via stack {name}")))?
+            .id;
+        let from = layer_id(board, atom(child(form, "from")?, 1)?)?;
+        let to = layer_id(board, atom(child(form, "to")?, 1)?)?;
+        let mut layers = board.layers.iter().collect::<Vec<_>>();
+        layers.sort_by_key(|layer| layer.index);
+        let adjacent = layers
+            .iter()
+            .position(|layer| layer.id == from)
+            .zip(layers.iter().position(|layer| layer.id == to))
+            .is_some_and(|(from, to)| from.abs_diff(to) == 1);
+        if from == to
+            || !adjacent
+            || board
+                .vias
+                .iter()
+                .find(|candidate| candidate.id == stack)
+                .is_none_or(|stack| {
+                    stack.span.len() != 2
+                        || !stack.span.contains(&from)
+                        || !stack.span.contains(&to)
+                })
+        {
+            return Err(RouterError::InvalidRules(format!(
+                "microvia stack {name} must span adjacent layers {from:?} and {to:?}"
+            )));
+        }
+        if let Some(stack) = board
+            .vias
+            .iter_mut()
+            .find(|candidate| candidate.id == stack)
+        {
+            stack.kind = humming_router_types::ViaKind::Microvia;
+        }
+        if !microvia_keys.insert((stack, from, to)) {
+            return Err(RouterError::InvalidRules(format!(
+                "duplicate microvia rule for stack {name}"
+            )));
+        }
+        board.microvia_rules.push(MicroviaRule { stack, from, to });
+    }
+    board
+        .microvia_rules
+        .sort_by_key(|rule| (rule.from, rule.to, rule.stack));
+    Ok(())
+}
+
 pub fn read_dsn(input: &str) -> Result<RoutingBoard, RouterError> {
     let normalized = input.replace("(string_quote \")", "(string_quote \"\\\"\")");
     let forms = parse_sexpr(&normalized).map_err(parse_error)?;
@@ -869,10 +1075,16 @@ pub fn read_dsn(input: &str) -> Result<RoutingBoard, RouterError> {
         classes: Vec::new(),
         vias: Vec::new(),
         keepouts: Vec::new(),
+        zones: Vec::new(),
+        plane_rules: Vec::new(),
+        microvia_rules: Vec::new(),
         fixed_copper: Vec::new(),
         existing_routes: Vec::new(),
     };
     let mut pad_lookup = BTreeMap::new();
+    let mut zone_forms = Vec::new();
+    let mut plane_forms = Vec::new();
+    let mut microvia_forms = Vec::new();
     let form_start = if matches!(pcb.get(1), Some(SExpr::Atom(_))) {
         2
     } else {
@@ -904,9 +1116,19 @@ pub fn read_dsn(input: &str) -> Result<RoutingBoard, RouterError> {
             }
             Some("network") => parse_network(form, &mut board, &pad_lookup, scale)?,
             Some("wiring") => parse_wiring(form, &mut board, scale)?,
+            Some("zone") => zone_forms.push(form),
+            Some("plane") => plane_forms.push(form),
+            Some("microvia") => microvia_forms.push(form),
             Some(other) => return Err(unsupported(other)),
             None => return Err(RouterError::InvalidBoard("DSN form has no head".into())),
         }
     }
+    parse_zones(
+        &mut board,
+        &zone_forms,
+        &plane_forms,
+        &microvia_forms,
+        scale,
+    )?;
     Ok(board)
 }

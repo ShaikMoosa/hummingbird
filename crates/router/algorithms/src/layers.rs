@@ -1,7 +1,7 @@
 use humming_router_geometry::Point;
 use humming_router_types::{
-    LayerId, NetClass, NetId, Nm, Position, RouteItem, RouterError, RoutingBoard, Via, ViaStack,
-    ViaStackId,
+    LayerId, NetClass, NetId, Nm, Position, RouteItem, RouterError, RoutingBoard, Via, ViaKind,
+    ViaStack, ViaStackId,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -184,6 +184,46 @@ fn stack_is_valid(board: &RoutingBoard, stack: &ViaStack, required_layers: &[Lay
             .all(|layer| stack.span.contains(layer))
 }
 
+pub fn microvia_rule_allows(
+    board: &RoutingBoard,
+    stack: &ViaStack,
+    required_layers: &[LayerId],
+) -> bool {
+    if stack.kind != ViaKind::Microvia {
+        return true;
+    }
+    if stack.span.len() != 2 || required_layers.len() != 2 {
+        return false;
+    }
+    let mut layers = board
+        .layers
+        .iter()
+        .map(|layer| (layer.index, layer.id))
+        .collect::<Vec<_>>();
+    layers.sort_by_key(|(index, _)| *index);
+    let Some(first) = layers
+        .iter()
+        .position(|(_, layer)| *layer == required_layers[0])
+    else {
+        return false;
+    };
+    let Some(second) = layers
+        .iter()
+        .position(|(_, layer)| *layer == required_layers[1])
+    else {
+        return false;
+    };
+    if first.abs_diff(second) != 1 {
+        return false;
+    }
+    board.microvia_rules.iter().any(|rule| {
+        rule.stack == stack.id
+            && rule.from != rule.to
+            && required_layers.contains(&rule.from)
+            && required_layers.contains(&rule.to)
+    })
+}
+
 fn choose_via_with_layers(
     board: &RoutingBoard,
     position: Point,
@@ -221,7 +261,9 @@ fn choose_via_with_layers(
                 stack.id.0
             )));
         }
-        if !stack_is_valid(board, stack, required_layers) {
+        if !stack_is_valid(board, stack, required_layers)
+            || !microvia_rule_allows(board, stack, required_layers)
+        {
             continue;
         }
         if !pads.is_empty()

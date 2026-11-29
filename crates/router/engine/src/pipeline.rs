@@ -78,7 +78,9 @@ fn via_stacks_for(
         return Vec::new();
     };
     let compatible = |stack: &humming_router_types::ViaStack| {
-        stack.span.contains(&target) && stack.span.iter().any(|layer| pad.layers.contains(layer))
+        stack.span.contains(&target)
+            && stack.span.iter().any(|layer| pad.layers.contains(layer))
+            && humming_router_algorithms::layers::microvia_rule_allows(board, stack, &stack.span)
     };
     let class_via = board
         .nets
@@ -1067,6 +1069,27 @@ mod tests {
     }
 
     #[test]
+    fn route_plan_requires_microvia_rules() {
+        let mut board = read_dsn(include_str!(
+            "../../../../fixtures/router/zone-microvia.dsn"
+        ))
+        .unwrap();
+        board.vias.retain(|via| via.name.starts_with("MicroVia"));
+        for class in &mut board.classes {
+            class.via = None;
+        }
+        let sig = board.nets.iter().find(|net| net.name == "SIG").unwrap();
+        let pad = sig.pads[0];
+
+        assert_eq!(
+            via_stack_for(&board, sig.id, pad, LayerId(1)),
+            Some(board.vias[0].id)
+        );
+        board.microvia_rules.clear();
+        assert!(via_stack_for(&board, sig.id, pad, LayerId(1)).is_none());
+    }
+
+    #[test]
     fn route_plan_chooses_the_shortest_valid_layer() {
         let mut board =
             read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
@@ -1210,8 +1233,8 @@ mod negotiation_tests {
     };
     use humming_router_io::read_dsn;
     use humming_router_types::{
-        BoardOutline, Net, OutlineSegment, Pad, PadAttribute, PadShape, Position, RouterConfig,
-        RouterError, Track,
+        BoardOutline, Net, OutlineSegment, Pad, PadAttribute, PadShape, PlaneRule, Position,
+        RouterConfig, RouterError, Track, Zone,
     };
     use std::cell::Cell;
     use std::collections::{BTreeMap, BTreeSet};
@@ -1825,5 +1848,59 @@ mod negotiation_tests {
             .iter()
             .all(|route| { matches!(route, RouteItem::Track(track) if track.net != NetId(1)) }));
         assert!(result.violations.is_empty(), "{:?}", result.violations);
+    }
+
+    #[test]
+    fn connected_plane_completes_its_net_without_inserted_routes() {
+        let mut board =
+            read_dsn(include_str!("../../../../fixtures/router/four-layer.dsn")).unwrap();
+        let sig = board.nets.iter().find(|net| net.name == "SIG").unwrap().id;
+        let corners = [
+            Position {
+                x: Nm::from_nm(6_000_000),
+                y: Nm::from_nm(-14_000_000),
+            },
+            Position {
+                x: Nm::from_nm(14_000_000),
+                y: Nm::from_nm(-14_000_000),
+            },
+            Position {
+                x: Nm::from_nm(14_000_000),
+                y: Nm::from_nm(-6_000_000),
+            },
+            Position {
+                x: Nm::from_nm(6_000_000),
+                y: Nm::from_nm(-6_000_000),
+            },
+        ];
+        let zone = Zone {
+            id: humming_router_types::CopperItemId(100),
+            net: Some(sig),
+            layers: vec![LayerId(0)],
+            segments: corners
+                .iter()
+                .copied()
+                .zip(corners.iter().copied().cycle().skip(1))
+                .map(|(start, end)| OutlineSegment {
+                    start,
+                    end,
+                    arc_angle_millideg: None,
+                })
+                .collect(),
+        };
+        board.plane_rules.push(PlaneRule {
+            zone: zone.id,
+            connect: true,
+            clearance: Nm::from_nm(300_000),
+        });
+        board.zones.push(zone);
+
+        let result = route(&board, &RouterConfig::default(), &mut Noop).unwrap();
+
+        assert!(result.routes.is_empty());
+        assert!(result.unrouted.is_empty());
+        assert!(result.violations.is_empty());
+        assert_eq!(result.metrics.connections, 0);
+        assert_eq!(result.metrics.routed_percentage, 100);
     }
 }

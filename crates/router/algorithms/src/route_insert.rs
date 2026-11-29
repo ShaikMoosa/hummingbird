@@ -3,7 +3,8 @@ use humming_router_geometry::{
 };
 use humming_router_types::{
     CopperItem, CopperItemId, LayerId, NetId, Nm, Pad, PadShape, Position, RouteItem, RouterError,
-    RoutingBoard, Severity, Track, Via, Violation, ViolationKind, DEFAULT_EDGE_CLEARANCE,
+    RoutingBoard, Severity, Track, Via, ViaKind, ViaStack, Violation, ViolationKind,
+    DEFAULT_EDGE_CLEARANCE,
 };
 use std::collections::BTreeSet;
 
@@ -11,7 +12,7 @@ fn point(position: Position) -> Point {
     Point::new(position.x, position.y)
 }
 
-fn pad_shape(pad: &Pad) -> Shape {
+pub(crate) fn pad_shape(pad: &Pad) -> Shape {
     match pad.shape {
         PadShape::Circle => Shape::Circle(Circle::new(
             point(pad.position),
@@ -246,6 +247,60 @@ pub fn insert_route(
     Ok(routes)
 }
 
+pub(crate) fn validate_via_stack(
+    board: &RoutingBoard,
+    stack: &ViaStack,
+) -> Result<(), RouterError> {
+    let mut span = BTreeSet::new();
+    if stack.span.len() < 2
+        || !stack.span.iter().all(|layer| {
+            board.layers.iter().any(|candidate| candidate.id == *layer) && span.insert(*layer)
+        })
+        || stack.diameter.as_i64() <= 0
+        || stack.drill.as_i64() <= 0
+        || stack.drill >= stack.diameter
+    {
+        return Err(RouterError::InvalidRules(format!(
+            "via stack {} has an invalid span, drill, or diameter",
+            stack.id.0
+        )));
+    }
+    if stack.kind == ViaKind::Microvia {
+        if stack.span.len() != 2 {
+            return Err(RouterError::InvalidRules(format!(
+                "microvia stack {} must span exactly two layers",
+                stack.id.0
+            )));
+        }
+        let mut layers = board
+            .layers
+            .iter()
+            .map(|layer| (layer.index, layer.id))
+            .collect::<Vec<_>>();
+        layers.sort_by_key(|(index, _)| *index);
+        let first = layers.iter().position(|(_, layer)| *layer == stack.span[0]);
+        let second = layers.iter().position(|(_, layer)| *layer == stack.span[1]);
+        if !first.is_some_and(|first| second.is_some_and(|second| first.abs_diff(second) == 1)) {
+            return Err(RouterError::InvalidRules(format!(
+                "microvia stack {} must span adjacent layers",
+                stack.id.0
+            )));
+        }
+        if !board.microvia_rules.iter().any(|rule| {
+            rule.stack == stack.id
+                && rule.from != rule.to
+                && stack.span.contains(&rule.from)
+                && stack.span.contains(&rule.to)
+        }) {
+            return Err(RouterError::InvalidRules(format!(
+                "microvia stack {} requires a matching microvia rule",
+                stack.id.0
+            )));
+        }
+    }
+    Ok(())
+}
+
 pub fn insert_via(
     board: &RoutingBoard,
     position: Position,
@@ -253,12 +308,12 @@ pub fn insert_via(
     stack: humming_router_types::ViaStackId,
     next_id: &mut u64,
 ) -> Result<RouteItem, RouterError> {
-    if !board.vias.iter().any(|candidate| candidate.id == stack) {
-        return Err(RouterError::InvalidBoard(format!(
-            "unknown via stack {}",
-            stack.0
-        )));
-    }
+    let candidate = board
+        .vias
+        .iter()
+        .find(|candidate| candidate.id == stack)
+        .ok_or_else(|| RouterError::InvalidBoard(format!("unknown via stack {}", stack.0)))?;
+    validate_via_stack(board, candidate)?;
     let route = RouteItem::Via(Via {
         id: CopperItemId(*next_id),
         net,
@@ -358,6 +413,19 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             ));
             continue;
         };
+        if let RouteItem::Via(via) = route {
+            if let Some(stack) = board.vias.iter().find(|stack| stack.id == via.stack) {
+                if let Err(error) = validate_via_stack(board, stack) {
+                    violations.push(violation(
+                        ViolationKind::RuleViolation,
+                        item,
+                        net,
+                        error.to_string(),
+                    ));
+                    continue;
+                }
+            }
+        }
         let class = net_class(board, net);
         let clearance = class
             .map(|class| class.clearance.minimum)
@@ -416,6 +484,40 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
                     net,
                     "route enters a keepout".into(),
                 ));
+            }
+        }
+
+        for layer in &layers {
+            let zone_obstacles =
+                crate::zones::zone_obstacles(board, net, *layer, Nm::ZERO, clearance);
+            let zone_obstacles = match zone_obstacles {
+                Ok(obstacles) => obstacles,
+                Err(error) => {
+                    violations.push(violation(
+                        ViolationKind::RuleViolation,
+                        item,
+                        net,
+                        format!("invalid zone configuration: {error}"),
+                    ));
+                    continue;
+                }
+            };
+            for obstacle in zone_obstacles {
+                if shapes_intersect(&shape, &obstacle.original) {
+                    violations.push(violation(
+                        ViolationKind::RuleViolation,
+                        item,
+                        net,
+                        format!("route enters a blocking zone on layer {layer:?}"),
+                    ));
+                } else if !clearance_ok(&shape, &obstacle.original, obstacle.clearance) {
+                    violations.push(violation(
+                        ViolationKind::Clearance,
+                        item,
+                        net,
+                        format!("route violates plane clearance on layer {layer:?}"),
+                    ));
+                }
             }
         }
 
