@@ -156,6 +156,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "humming-router-engine",
+ "humming-router-io",
+ "humming-router-types",
  "serde",
  "serde_json",
 ]

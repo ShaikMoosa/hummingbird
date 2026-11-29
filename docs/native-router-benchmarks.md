@@ -44,7 +44,7 @@ Baseline updates are refused when any case fails to parse/route, has unrouted co
 
 The corpus contains project-original synthetic boards only. No third-party board files or license notices are published. Public PCBench candidates were evaluated but excluded from the checked-in corpus.
 
-No Java/Freerouting output baseline is stored yet: the available catalog reference metrics are not a license-cleared, semantics-matched routed-output baseline. Native quality baselines are therefore the gate source of truth; a Java comparison may be added only with corresponding license-cleared artifacts and metric normalization.
+No Java/Freerouting output baseline is stored, and the product no longer ships or invokes that runtime. The available catalog reference metrics are not a license-cleared, semantics-matched routed-output baseline. Native quality baselines are therefore the gate source of truth.
 
 ## Stored Tier-A quality baseline
 

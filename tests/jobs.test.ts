@@ -61,11 +61,11 @@ test('concurrent starts reuse the active job and completed jobs release the proj
 test('build job failures retain a bounded useful error', async () => {
   const job = startBuildJob('reference', async (_project: ProjectWorkspace, setStage) => {
     setStage('building');
-    throw new Error(`Freerouting failed: ${'detail '.repeat(500)}`);
+    throw new Error(`Native routing failed: ${'detail '.repeat(500)}`);
   });
   const failed = await waitForStage(job.id, ['failed']);
   assert.equal(failed.stage, 'failed');
-  assert.match(failed.error ?? '', /Freerouting failed/);
+  assert.match(failed.error ?? '', /Native routing failed/);
   assert.ok((failed.error?.length ?? 0) <= 2000);
 });
 

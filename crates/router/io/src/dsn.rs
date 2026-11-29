@@ -490,6 +490,49 @@ fn parse_padstack_shape(
                 vec![layer.id],
             ))
         }
+        Some("path") => {
+            let diameter = parse_scaled(atom(shape_form, 2)?, scale)?;
+            if diameter.as_i64() <= 0 {
+                return Err(RouterError::InvalidBoard(
+                    "pad path width must be positive".into(),
+                ));
+            }
+            let coordinates = &shape_form[3..];
+            if coordinates.is_empty() || !coordinates.len().is_multiple_of(2) {
+                return Err(RouterError::InvalidBoard(
+                    "pad path has an invalid coordinate count".into(),
+                ));
+            }
+            let mut points = Vec::new();
+            for pair in coordinates.as_chunks::<2>().0 {
+                points.push(Position {
+                    x: parse_scaled(atom(pair, 0)?, scale)?,
+                    y: parse_scaled(atom(pair, 1)?, scale)?,
+                });
+            }
+            let min_x = points.iter().map(|point| point.x).min().unwrap();
+            let max_x = points.iter().map(|point| point.x).max().unwrap();
+            let min_y = points.iter().map(|point| point.y).min().unwrap();
+            let max_y = points.iter().map(|point| point.y).max().unwrap();
+            if min_x.as_i64() == 0
+                && min_y.as_i64() == 0
+                && max_x.as_i64() == 0
+                && max_y.as_i64() == 0
+            {
+                return Ok((
+                    PadShape::Circle,
+                    Size {
+                        width: diameter,
+                        height: diameter,
+                    },
+                    vec![layer.id],
+                ));
+            }
+            Err(RouterError::UnsupportedDialect {
+                construct: "pad shape path".into(),
+                location: "DSN: non-degenerate or offset capsule paths are not supported".into(),
+            })
+        }
         Some("rect") => {
             let x1 = parse_scaled(atom(shape_form, 2)?, scale)?;
             let y1 = parse_scaled(atom(shape_form, 3)?, scale)?;

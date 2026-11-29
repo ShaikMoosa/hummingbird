@@ -20,13 +20,13 @@ The engine worker is **Rust** (`crates/engine`, binary `humming-engine`). The Ty
 ```
 crates/engine/src/
   kicad.rs       KiCad worker — wraps kicad-cli (version, DRC, Gerber/drill export)
-  autoroute.rs   Deterministic Freerouting integration via Specctra DSN/SES
+  autoroute.rs   Native Rust routing via Specctra DSN/SES
   parts.rs       LCSC parts catalog
   builder.rs     Plan-driven KiCad board builder (pcbnew Python)
   schematic.rs   Plan-driven KiCad schematic + ERC + PDF/SVG export
   pipeline.rs    spec → parts → schematic → build → route → verify → export
   process.rs     subprocess + temp-dir helpers
-  paths.rs       KiCad/Python/Java/Freerouting discovery
+  paths.rs       KiCad/Python discovery
 src/engine/
   client.ts      spawns humming-engine and parses JSON
   *.ts           same public API as before (test adapters)
@@ -44,7 +44,7 @@ tests/           acceptance, engine API, export, job, and web tests
 fixtures/        KiCad board + parts + reference plan
 ```
 
-**Licence boundary:** GPL tools (KiCad, Freerouting) run as separate processes behind a CLI/file boundary; the application talks to them over that boundary.
+**Licence boundary:** KiCad runs as a separate process behind a CLI/file boundary; routing is implemented natively in Rust and embedded in the product engine.
 
 ## Editor engine integration
 
@@ -63,7 +63,6 @@ Long-running work runs in an HMR-safe in-process job store and is polled by the 
 - Rust 1.85+ (Cargo; tested with Rust 1.100)
 - Node.js ≥ 22 (native TypeScript stripping + `node --test`)
 - KiCad 10 (`kicad-cli` on PATH, or set `KICAD_CLI`; verified with 10.0.8)
-- Java 17 (Freerouting 1.9.0)
 - KiCad's bundled Python (`KICAD_PYTHON` optional; auto-detected)
 - Schematic Python environment: `npm run schematic:setup` (isolated `.venv-sch`, installs `kicad-sch-api`)
 
@@ -76,7 +75,7 @@ npm run web:build
 npm audit --omit=dev
 ```
 
-`npm test` runs the Rust unit tests, builds the worker in release mode, and runs the Node acceptance/integration tests. Freerouting uses one thread and sequential selection to avoid nondeterministic routing regressions. The opt-in real job test can be run with:
+`npm test` runs the Rust unit tests, builds the worker in release mode, and runs the Node acceptance/integration tests. Routing is deterministic and runs natively without Java or Freerouting. The opt-in real job test can be run with:
 
 ```bash
 HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
@@ -98,7 +97,7 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Scaffold + acceptance tests (red)
 - [x] KiCad engine wrapper (version / DRC / Gerber + drill export)
 - [x] KiCad installed → tests green
-- [x] Freerouting autoroute integration (KiCad Python Specctra bridge, 0 unconnected)
+- [x] Native Rust autoroute integration (KiCad Python Specctra bridge, 0 unconnected, no Java)
 - [x] Parts catalog (LCSC ATtiny85 / WS2812B / USB-C / ISP / passives)
 - [x] Plan-driven KiCad board builder (19 components / 17 nets)
 - [x] Full reference pipeline (build → route → DRC → export): **0 unconnected, 0 DRC errors**

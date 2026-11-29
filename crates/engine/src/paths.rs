@@ -80,16 +80,6 @@ pub fn schematic_python() -> Result<PathBuf> {
     bail!("schematic Python venv not found. Run npm run schematic:setup.");
 }
 
-pub fn freerouting_jar() -> Result<PathBuf> {
-    let jar = std::env::var("FREEROUTING_JAR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| repo_root().join("tools").join("freerouting-1.9.0.jar"));
-    if !jar.exists() {
-        bail!("Freerouting jar not found at {}", jar.display());
-    }
-    Ok(jar)
-}
-
 pub fn script(name: &str) -> PathBuf {
     repo_root().join("scripts").join(name)
 }

@@ -18,6 +18,7 @@ pub struct PipelineResult {
     pub parts: usize,
     pub schematic: SchematicPipelineResult,
     pub build: BuildResult,
+    pub route: crate::autoroute::RouteResult,
     pub drc: DrcResult,
     pub export: GerberResult,
 }
@@ -51,7 +52,7 @@ impl DesignPipeline {
         let unrouted = out.join("unrouted.kicad_pcb");
         let build = BoardBuilder::new().build(plan, &unrouted)?;
         let routed = out.join("routed.kicad_pcb");
-        Autorouter::new().route(&unrouted, &routed)?;
+        let route = Autorouter::new().route(&unrouted, &routed)?;
         let mut engine = KicadEngine::new();
         let drc = engine.drc(&routed)?;
         let export = engine.export_gerbers(&routed, &out.join("gerbers"))?;
@@ -62,6 +63,7 @@ impl DesignPipeline {
                 erc: schematic_erc,
             },
             build,
+            route,
             drc,
             export,
         })
