@@ -1,5 +1,6 @@
 pub mod astar;
 pub mod expansion;
+pub mod fanout;
 pub mod layers;
 pub mod optimizer;
 pub mod ratsnest;
