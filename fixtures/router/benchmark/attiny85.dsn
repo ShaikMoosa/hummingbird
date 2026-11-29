@@ -1,0 +1,211 @@
+(pcb "attiny85"
+  (parser
+    (string_quote ")
+    (space_in_quoted_tokens on)
+    (host_cad "KiCad's Pcbnew")
+    (host_version "10.0.8")
+  )
+  (resolution um 10)
+  (unit um)
+  (structure
+    (layer F.Cu
+      (type signal)
+      (property
+        (index 0)
+      )
+    )
+    (layer B.Cu
+      (type signal)
+      (property
+        (index 1)
+      )
+    )
+    (boundary
+      (path pcb 0  40000 -20000  0 -20000  0 0  40000 0  40000 -20000)
+    )
+    (via "Via[0-1]_600:300_um")
+    (rule
+      (width 200)
+      (clearance 200)
+      (clearance 50 (type smd_smd))
+    )
+  )
+  (placement
+    (component humming:R_0603_1608Metric
+      (place R2 6000 -8000 front 0 (PN 5.1k))
+      (place C5 16000 -13000 front 0 (PN 100nF))
+      (place C1 21000 -13000 front 0 (PN 100nF))
+      (place R1 6000 -6000 front 0 (PN 5.1k))
+      (place R3 14000 -12000 front 0 (PN 10k))
+      (place C2 25000 -13000 front 0 (PN 100nF))
+      (place R5 10000 -13500 front 0 (PN 10k))
+      (place R4 17000 -7500 front 0 (PN 330R))
+      (place C4 22000 -7000 front 0 (PN 100nF))
+      (place C3 29000 -13000 front 0 (PN 100nF))
+    )
+    (component humming:LED_PLCC5050P4N
+      (place D2 19000 -5500 front 0 (PN "WS2812B-B/T"))
+      (place D1 13000 -5500 front 0 (PN "WS2812B-B/T"))
+      (place D4 31000 -5500 front 0 (PN "WS2812B-B/T"))
+      (place D3 25000 -5500 front 0 (PN "WS2812B-B/T"))
+    )
+    (component "humming:SW_Push_1P1T_XKB_TS-1187A"
+      (place SW1 10000 -16000 front 0 (PN "Push button"))
+    )
+    (component humming:PinHeader_2x03_P2.54mm_Vertical
+      (place J2 32000 -16000 front 0 (PN "AVR ISP"))
+    )
+    (component "humming:SOIC-8_5.3x5.3mm_P1.27mm"
+      (place U1 20000 -10000 front 0 (PN "ATtiny85-20SU"))
+    )
+    (component humming:C_0805_2012Metric
+      (place C6 7000 -10000 front 0 (PN 10uF))
+    )
+    (component "humming:USB_C_Receptacle_HRO_TYPE-C-31-M-12"
+      (place J1 3000 -10000 front 0 (PN "USB-C"))
+    )
+  )
+  (library
+    (image humming:R_0603_1608Metric
+      (pin Rect[T]Pad_800.000000x500.000000_um 1 -700 0)
+      (pin Rect[T]Pad_800.000000x500.000000_um 2 700 0)
+    )
+    (image humming:LED_PLCC5050P4N
+      (pin Rect[T]Pad_1200.000000x800.000000_um 1 -900 900)
+      (pin Rect[T]Pad_1200.000000x800.000000_um 2 900 900)
+      (pin Rect[T]Pad_1200.000000x800.000000_um 3 900 -900)
+      (pin Rect[T]Pad_1200.000000x800.000000_um 4 -900 -900)
+    )
+    (image "humming:SW_Push_1P1T_XKB_TS-1187A"
+      (pin Round[A]Pad_1600.000000_um 1 0 0)
+      (pin Round[A]Pad_1600.000000_um 2 3000 0)
+    )
+    (image humming:PinHeader_2x03_P2.54mm_Vertical
+      (pin Round[A]Pad_1600.000000_um 1 0 0)
+      (pin Round[A]Pad_1600.000000_um 2 0 -2540)
+      (pin Round[A]Pad_1600.000000_um 3 2540 0)
+      (pin Round[A]Pad_1600.000000_um 4 2540 -2540)
+      (pin Round[A]Pad_1600.000000_um 5 5080 0)
+      (pin Round[A]Pad_1600.000000_um 6 5080 -2540)
+    )
+    (image "humming:SOIC-8_5.3x5.3mm_P1.27mm"
+      (pin Rect[T]Pad_1200.000000x500.000000_um 1 0 -2000)
+      (pin Rect[T]Pad_1200.000000x500.000000_um 2 0 -750)
+      (pin Rect[T]Pad_1200.000000x500.000000_um 3 0 500)
+      (pin Rect[T]Pad_1200.000000x500.000000_um 4 0 1750)
+      (pin Rect[T]Pad_1200.000000x500.000000_um 5 5000 -2000)
+      (pin Rect[T]Pad_1200.000000x500.000000_um 6 5000 -750)
+      (pin Rect[T]Pad_1200.000000x500.000000_um 7 5000 500)
+      (pin Rect[T]Pad_1200.000000x500.000000_um 8 5000 1750)
+    )
+    (image humming:C_0805_2012Metric
+      (pin Rect[T]Pad_1000.000000x700.000000_um 1 -850 0)
+      (pin Rect[T]Pad_1000.000000x700.000000_um 2 850 0)
+    )
+    (image "humming:USB_C_Receptacle_HRO_TYPE-C-31-M-12"
+      (pin Round[A]Pad_1000.000000_um 1 0 3500)
+      (pin Round[A]Pad_1000.000000_um 2 0 2100)
+      (pin Round[A]Pad_1000.000000_um 3 0 700)
+      (pin Round[A]Pad_1000.000000_um 4 0 -700)
+      (pin Round[A]Pad_1000.000000_um 5 0 -2100)
+      (pin Round[A]Pad_1000.000000_um 6 0 -3500)
+    )
+    (padstack Round[A]Pad_1000.000000_um
+      (shape (circle F.Cu 1000))
+      (shape (circle B.Cu 1000))
+      (attach off)
+    )
+    (padstack Round[A]Pad_1600.000000_um
+      (shape (circle F.Cu 1600))
+      (shape (circle B.Cu 1600))
+      (attach off)
+    )
+    (padstack Rect[T]Pad_800.000000x500.000000_um
+      (shape (rect F.Cu -400 -250 400 250))
+      (attach off)
+    )
+    (padstack Rect[T]Pad_1000.000000x700.000000_um
+      (shape (rect F.Cu -500 -350 500 350))
+      (attach off)
+    )
+    (padstack Rect[T]Pad_1200.000000x500.000000_um
+      (shape (rect F.Cu -600 -250 600 250))
+      (attach off)
+    )
+    (padstack Rect[T]Pad_1200.000000x800.000000_um
+      (shape (rect F.Cu -600 -400 600 400))
+      (attach off)
+    )
+    (padstack "Via[0-1]_600:300_um"
+      (shape (circle F.Cu 600))
+      (shape (circle B.Cu 600))
+      (attach off)
+    )
+  )
+  (network
+    (net CC2
+      (pins R2-1 J1-6)
+    )
+    (net GND
+      (pins R2-2 D2-3 C5-2 C1-2 R1-2 SW1-2 C2-2 D1-3 J2-6 D4-3 U1-4 D3-3 C4-2 C6-2
+        C3-2 J1-2)
+    )
+    (net VCC
+      (pins D2-1 C5-1 C1-1 C2-1 D1-1 J2-2 D4-1 U1-5 D3-1 C4-1 C3-1)
+    )
+    (net LED_2_TO_3
+      (pins D2-2 D3-4)
+    )
+    (net LED_1_TO_2
+      (pins D2-4 D1-2)
+    )
+    (net CC1
+      (pins R1-1 J1-5)
+    )
+    (net RESET
+      (pins R3-1 J2-5 U1-1)
+    )
+    (net VBUS
+      (pins R3-2 R5-2 C6-1 J1-1)
+    )
+    (net BUTTON_N
+      (pins SW1-1 R5-1 U1-8)
+    )
+    (net LED_MCU
+      (pins D1-4 R4-1 U1-2)
+    )
+    (net MISO
+      (pins J2-1 U1-3)
+    )
+    (net SCK
+      (pins J2-3 U1-7)
+    )
+    (net MOSI
+      (pins J2-4 U1-6)
+    )
+    (net LED_3_TO_4
+      (pins D4-4 D3-2)
+    )
+    (net LED_DATA
+      (pins R4-2)
+    )
+    (net D_PLUS
+      (pins J1-3)
+    )
+    (net D_MINUS
+      (pins J1-4)
+    )
+    (class kicad_default BUTTON_N CC1 CC2 D_MINUS D_PLUS GND LED_1_TO_2 LED_2_TO_3
+      LED_3_TO_4 LED_DATA LED_MCU MISO MOSI RESET SCK VBUS VCC
+      (circuit
+        (use_via "Via[0-1]_600:300_um")
+      )
+      (rule
+        (width 200)
+        (clearance 200)
+      )
+    )
+  )
+  (wiring
+  )
+)

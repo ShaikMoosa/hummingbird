@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "cases": {
+    "four-layer": {
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 4000000,
+      "vias": 0,
+      "bends": 0,
+      "score": 4000000
+    },
+    "multilayer-2": {
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 4802000,
+      "vias": 2,
+      "bends": 2,
+      "score": 7002000
+    },
+    "obstacles": {
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 2000000,
+      "vias": 0,
+      "bends": 0,
+      "score": 2000000
+    },
+    "ratsnest": {
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 18000000,
+      "vias": 0,
+      "bends": 2,
+      "score": 18200000
+    },
+    "tier-a-crossing": {
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 18000000,
+      "vias": 0,
+      "bends": 0,
+      "score": 18000000
+    },
+    "two-layer": {
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 23204000,
+      "vias": 0,
+      "bends": 4,
+      "score": 23604000
+    }
+  }
+}

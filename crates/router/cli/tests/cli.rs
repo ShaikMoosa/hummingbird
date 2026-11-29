@@ -50,12 +50,12 @@ fn inspect_emits_stable_board_counts() {
 }
 
 #[test]
-fn benchmark_report_marks_routing_not_implemented() {
+fn benchmark_report_emits_complete_metrics_and_passing_gates() {
     let out = temp_path("bench.json");
     let output = run(&[
         "bench",
         "--cases",
-        "fixtures/router/bench-cases.json",
+        "fixtures/router/benchmark/cases.json",
         "--out",
         out.to_str().unwrap(),
     ]);
@@ -66,11 +66,27 @@ fn benchmark_report_marks_routing_not_implemented() {
     let report: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
     let cases = report["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 2);
-    assert!(cases.iter().all(|case| case["status"] == "not_implemented"));
-    assert!(cases.iter().all(|case| case["metrics"].is_null()));
-    assert!(cases
-        .iter()
-        .all(|case| case["error"].as_str().unwrap().contains("not implemented")));
+    assert_eq!(cases.len(), 12);
+    assert!(cases.iter().all(|case| case["status"] == "passed"));
+    assert!(cases.iter().all(|case| case["board"].is_object()));
+    for field in [
+        "connections",
+        "routed",
+        "unrouted",
+        "routedPercentage",
+        "drcErrors",
+        "traceLengthNm",
+        "vias",
+        "bends",
+        "score",
+        "wallMs",
+        "cpuMs",
+        "peakMemoryBytes",
+        "allocations",
+    ] {
+        assert!(cases.iter().all(|case| case[field].is_number()), "{field}");
+    }
+    assert!(cases.iter().all(|case| case["deterministic"] == true));
+    assert_eq!(report["gates"]["all"], true);
     let _ = std::fs::remove_file(out);
 }

@@ -20,6 +20,8 @@ enum Command {
         cases: PathBuf,
         #[arg(long)]
         out: PathBuf,
+        #[arg(long)]
+        update_baseline: bool,
     },
     RouteNative {
         #[arg(long)]
@@ -37,7 +39,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                 serde_json::to_string(&humming_router_cli::run_inspect(&dsn)?)?
             );
         }
-        Command::Bench { cases, out } => humming_router_cli::run_bench(&cases, &out)?,
+        Command::Bench {
+            cases,
+            out,
+            update_baseline,
+        } => humming_router_cli::run_bench(&cases, &out, update_baseline)?,
         Command::RouteNative { dsn, out } => {
             humming_router_cli::run_route_native(&dsn, &out)?;
         }
