@@ -322,6 +322,15 @@ fn parse_structure(items: List<'_>, scale: i64) -> Result<StructureData, RouterE
         }
     }
     layers.sort_by_key(|layer| layer.index);
+    vias.sort_by(|a, b| {
+        b.diameter
+            .cmp(&a.diameter)
+            .then_with(|| b.drill.cmp(&a.drill))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    for (index, via) in vias.iter_mut().enumerate() {
+        via.id = ViaStackId(index as u32 + 1);
+    }
     for via in &vias {
         if via.span.len() < 2 {
             return Err(RouterError::InvalidBoard(format!(
@@ -412,6 +421,11 @@ fn parse_placements(items: List<'_>, scale: i64) -> Result<Vec<ComponentPlacemen
             placements.push(parse_place(place, &image, scale)?);
         }
     }
+    placements.sort_by(|a, b| {
+        a.reference
+            .cmp(&b.reference)
+            .then_with(|| a.image.cmp(&b.image))
+    });
     Ok(placements)
 }
 
@@ -526,6 +540,17 @@ fn parse_library(
             None => return Err(RouterError::InvalidBoard("library form has no head".into())),
         }
     }
+    images.sort_by(|a, b| a.name.cmp(&b.name));
+    for image in &mut images {
+        image.pins.sort_by(|a, b| {
+            a.number
+                .cmp(&b.number)
+                .then_with(|| a.stack.cmp(&b.stack))
+                .then_with(|| a.x.as_i64().cmp(&b.x.as_i64()))
+                .then_with(|| a.y.as_i64().cmp(&b.y.as_i64()))
+        });
+    }
+    padstacks.sort_by(|a, b| a.name.cmp(&b.name));
     Ok((images, padstacks))
 }
 
@@ -594,8 +619,12 @@ fn parse_network(
     pad_lookup: &BTreeMap<(String, String), PadId>,
     scale: i64,
 ) -> Result<(), RouterError> {
-    for form in children(items, "net") {
-        let name = atom(form, 1)?.to_string();
+    let mut net_forms = children(items, "net")
+        .into_iter()
+        .map(|form| Ok((atom(form, 1)?.to_string(), form)))
+        .collect::<Result<Vec<_>, RouterError>>()?;
+    net_forms.sort_by(|a, b| a.0.cmp(&b.0));
+    for (name, form) in net_forms {
         let id = NetId(board.nets.len() as u32 + 1);
         let mut net = Net {
             id,
@@ -603,24 +632,29 @@ fn parse_network(
             pads: Vec::new(),
             class: None,
         };
+        let mut pin_values = Vec::new();
         for pin in children(form, "pins") {
             for pin_value in pin.iter().skip(1) {
                 let pin_value = match pin_value {
                     SExpr::Atom(value) => value,
                     _ => return Err(RouterError::InvalidBoard("pin is not an atom".into())),
                 };
-                let (reference, number) = pin_value
-                    .rsplit_once('-')
-                    .ok_or_else(|| RouterError::InvalidBoard(format!("invalid pin {pin_value}")))?;
-                let pad_id = pad_lookup
-                    .get(&(reference.to_string(), number.to_string()))
-                    .copied()
-                    .ok_or_else(|| RouterError::InvalidBoard(format!("unknown pin {pin_value}")))?;
-                if let Some(pad) = board.pads.iter_mut().find(|pad| pad.id == pad_id) {
-                    pad.net = Some(id);
-                }
-                net.pads.push(pad_id);
+                pin_values.push(pin_value.as_str());
             }
+        }
+        pin_values.sort_unstable();
+        for pin_value in pin_values {
+            let (reference, number) = pin_value
+                .rsplit_once('-')
+                .ok_or_else(|| RouterError::InvalidBoard(format!("invalid pin {pin_value}")))?;
+            let pad_id = pad_lookup
+                .get(&(reference.to_string(), number.to_string()))
+                .copied()
+                .ok_or_else(|| RouterError::InvalidBoard(format!("unknown pin {pin_value}")))?;
+            if let Some(pad) = board.pads.iter_mut().find(|pad| pad.id == pad_id) {
+                pad.net = Some(id);
+            }
+            net.pads.push(pad_id);
         }
         board.nets.push(net);
     }
@@ -629,12 +663,24 @@ fn parse_network(
         .classes
         .first()
         .map(|class| (class.width, class.clearance));
-    for form in children(items, "class") {
-        let name = atom(form, 1)?.to_string();
+    let mut class_forms = children(items, "class")
+        .into_iter()
+        .map(|form| Ok((atom(form, 1)?.to_string(), form)))
+        .collect::<Result<Vec<_>, RouterError>>()?;
+    class_forms.sort_by(|a, b| a.0.cmp(&b.0));
+    for (name, form) in class_forms {
         let id = NetClassId(board.classes.len() as u32 + 1);
+        let mut net_names = form
+            .iter()
+            .skip(2)
+            .filter_map(|value| match value {
+                SExpr::Atom(value) => Some(value.as_str()),
+                SExpr::List(_) => None,
+            })
+            .collect::<Vec<_>>();
+        net_names.sort_unstable();
         let mut nets = Vec::new();
-        for value in form.iter().skip(2) {
-            let SExpr::Atom(value) = value else { continue };
+        for value in net_names {
             let net = board
                 .nets
                 .iter()
@@ -705,7 +751,6 @@ fn net_id(board: &RoutingBoard, name: &str) -> Result<NetId, RouterError> {
 }
 
 fn parse_wiring(items: List<'_>, board: &mut RoutingBoard, scale: i64) -> Result<(), RouterError> {
-    let mut next_id = board.existing_routes.len() as u64 + 1;
     for form in items.iter().skip(1) {
         let form = list(form)?;
         match head(form) {
@@ -719,7 +764,7 @@ fn parse_wiring(items: List<'_>, board: &mut RoutingBoard, scale: i64) -> Result
                     child(form, "type").ok().and_then(|form| atom(form, 1).ok()) == Some("protect");
                 for (start, end) in points.iter().copied().zip(points.iter().copied().skip(1)) {
                     board.existing_routes.push(RouteItem::Track(Track {
-                        id: CopperItemId(next_id),
+                        id: CopperItemId(0),
                         net,
                         layer,
                         start,
@@ -727,7 +772,6 @@ fn parse_wiring(items: List<'_>, board: &mut RoutingBoard, scale: i64) -> Result
                         width,
                         fixed,
                     }));
-                    next_id += 1;
                 }
             }
             Some("via") => {
@@ -743,7 +787,7 @@ fn parse_wiring(items: List<'_>, board: &mut RoutingBoard, scale: i64) -> Result
                 let fixed =
                     child(form, "type").ok().and_then(|form| atom(form, 1).ok()) == Some("protect");
                 board.existing_routes.push(RouteItem::Via(Via {
-                    id: CopperItemId(next_id),
+                    id: CopperItemId(0),
                     net,
                     position: Position {
                         x: parse_scaled(atom(form, 2)?, scale)?,
@@ -752,10 +796,41 @@ fn parse_wiring(items: List<'_>, board: &mut RoutingBoard, scale: i64) -> Result
                     stack: stack.id,
                     fixed,
                 }));
-                next_id += 1;
             }
             Some(other) => return Err(unsupported(other)),
             None => return Err(RouterError::InvalidBoard("wiring form has no head".into())),
+        }
+    }
+    let wiring_key = |route: &RouteItem| match route {
+        RouteItem::Track(track) => (
+            0_u8,
+            track.layer.0 as u32,
+            track.net.0,
+            track.start.x.as_i64(),
+            track.start.y.as_i64(),
+            track.end.x.as_i64(),
+            track.end.y.as_i64(),
+            track.width.as_i64(),
+            track.fixed,
+        ),
+        RouteItem::Via(via) => (
+            1_u8,
+            via.stack.0,
+            via.net.0,
+            via.position.x.as_i64(),
+            via.position.y.as_i64(),
+            0,
+            0,
+            0,
+            via.fixed,
+        ),
+    };
+    board.existing_routes.sort_by_key(wiring_key);
+    for (index, route) in board.existing_routes.iter_mut().enumerate() {
+        let id = CopperItemId(index as u64 + 1);
+        match route {
+            RouteItem::Track(track) => track.id = id,
+            RouteItem::Via(via) => via.id = id,
         }
     }
     Ok(())
@@ -818,7 +893,7 @@ pub fn read_dsn(input: &str) -> Result<RoutingBoard, RouterError> {
                     nets: Vec::new(),
                     width,
                     clearance,
-                    via: board.vias.first().map(|stack| stack.id),
+                    via: None,
                     attributes: BTreeMap::new(),
                 });
             }

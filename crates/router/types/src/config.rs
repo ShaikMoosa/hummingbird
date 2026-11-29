@@ -19,6 +19,15 @@ pub struct OptimizerConfig {
     pub max_passes: u32,
 }
 
+impl Default for OptimizerConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            max_passes: 2,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RouterConfig {
     pub passes: u32,
