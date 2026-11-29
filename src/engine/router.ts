@@ -24,6 +24,7 @@ export interface NativeRoutingResult {
     connections: number;
     routed: number;
     unrouted: number;
+    routedPercentage: number;
     passes: number;
     ripups: number;
     traceLength: number;

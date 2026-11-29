@@ -131,6 +131,14 @@ fn next_route_id(board: &RoutingBoard) -> u64 {
         + 1
 }
 
+fn routed_percentage(routed: usize, total: usize) -> u64 {
+    if total == 0 {
+        100
+    } else {
+        ((routed as u128) * 100 / total as u128) as u64
+    }
+}
+
 fn trace_length(routes: &[RouteItem]) -> Nm {
     let mut total = 0_i128;
     for route in routes {
@@ -675,10 +683,12 @@ pub fn route(
         .iter()
         .filter(|route| matches!(route, RouteItem::Via(_)))
         .count() as u64;
+    let routed = total - unrouted.len();
     let metrics = RoutingMetrics {
         connections: total as u64,
-        routed: (total - unrouted.len()) as u64,
+        routed: routed as u64,
         unrouted: unrouted.len() as u64,
+        routed_percentage: routed_percentage(routed, total),
         passes: passes_used,
         ripups,
         trace_length: trace_length(&routes),
@@ -724,10 +734,18 @@ pub fn route_and_publish(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_ratsnest, find_route_plan, net_rules, optimize_pass, select_negotiation_candidate,
-        via_stack_for, LayerId, Nm, PassResult, RouteItem,
+        build_ratsnest, find_route_plan, net_rules, optimize_pass, routed_percentage,
+        select_negotiation_candidate, via_stack_for, LayerId, Nm, PassResult, RouteItem,
     };
     use humming_router_io::read_dsn;
+
+    #[test]
+    fn routed_percentage_handles_empty_partial_and_complete_results() {
+        assert_eq!(routed_percentage(0, 0), 100);
+        assert_eq!(routed_percentage(0, 3), 0);
+        assert_eq!(routed_percentage(2, 3), 66);
+        assert_eq!(routed_percentage(3, 3), 100);
+    }
 
     #[test]
     fn net_rules_reads_the_assigned_class() {

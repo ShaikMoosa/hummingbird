@@ -35,6 +35,8 @@ pub struct RoutingMetrics {
     pub connections: u64,
     pub routed: u64,
     pub unrouted: u64,
+    #[serde(rename = "routedPercentage")]
+    pub routed_percentage: u64,
     pub passes: u32,
     pub ripups: u64,
     #[serde(rename = "traceLength")]
@@ -56,6 +58,7 @@ impl Default for RoutingMetrics {
             connections: 0,
             routed: 0,
             unrouted: 0,
+            routed_percentage: 100,
             passes: 0,
             ripups: 0,
             trace_length: Nm::ZERO,

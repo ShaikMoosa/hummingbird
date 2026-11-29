@@ -24,6 +24,11 @@ fn board_ids_are_stable_and_distinct() {
 }
 
 #[test]
+fn empty_routing_metrics_report_complete_percentage() {
+    assert_eq!(RoutingMetrics::default().routed_percentage, 100);
+}
+
+#[test]
 fn default_config_is_deterministic_and_bounded() {
     let config = RouterConfig::default();
     assert_eq!(config.seed, 0);
