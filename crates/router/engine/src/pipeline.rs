@@ -1,6 +1,9 @@
 use crate::progress::{RoutingCallbacks, RoutingProgress, RoutingStage};
 use crate::publish::{publish_staged, write_staged_result};
 use humming_router_algorithms::astar::{astar, CostModel};
+use humming_router_algorithms::fanout::{
+    fanout_required, insert_fanout, plan_fanout, FanoutConfig,
+};
 use humming_router_algorithms::optimizer::{count_bends, optimize_routes_with_cancel};
 use humming_router_algorithms::ratsnest::build_ratsnest;
 use humming_router_algorithms::ripup::{
@@ -600,6 +603,22 @@ pub fn route(
     callbacks.on_stage(RoutingStage::Ratsnest);
     let connections = build_ratsnest(board)?;
     let total = connections.len();
+    let mut initial_seed = None;
+    if fanout_required(board) {
+        let plan = plan_fanout(board, &FanoutConfig::default())?;
+        let mut next_id = next_route_id(board);
+        let routes = insert_fanout(board, &plan, &mut next_id)?;
+        let mut seeded_board = board.clone();
+        seeded_board.existing_routes.extend(routes.clone());
+        initial_seed = Some(BoardSnapshot {
+            board: seeded_board,
+            routes,
+            route_owners: BTreeMap::new(),
+            routed: BTreeSet::new(),
+            next_id,
+            ripups: 0,
+        });
+    }
     let mut best: Option<PassResult> = None;
     let mut best_history = None;
     let mut history = BoardHistory::default();
@@ -624,9 +643,10 @@ pub fn route(
                     .then_with(|| left.id.cmp(&right.id)),
             }
         });
-        let seed = best_history
-            .map(|snapshot| restore_history(&history, snapshot))
-            .transpose()?;
+        let seed = match best_history {
+            Some(snapshot) => Some(restore_history(&history, snapshot)?),
+            None => initial_seed.take(),
+        };
         let (result, snapshot) = route_pass(
             board,
             &connections,

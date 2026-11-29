@@ -63,6 +63,32 @@ fn routes_all_fixture_connections_and_reports_metrics() {
 }
 
 #[test]
+fn dense_bga_runs_fanout_before_general_routing() {
+    let board = fixture("bga-escape");
+    let mut callbacks = Recorder::default();
+
+    let result = route(&board, &RouterConfig::default(), &mut callbacks).unwrap();
+
+    assert_eq!(result.metrics.connections, 6);
+    assert!(result.metrics.vias >= board.pads.len() as u64);
+    assert!(result.routes.len() > board.pads.len() * 2);
+    let fixed = result
+        .routes
+        .iter()
+        .filter(|route| match route {
+            humming_router_types::RouteItem::Track(track) => track.fixed,
+            humming_router_types::RouteItem::Via(via) => via.fixed,
+        })
+        .count();
+    assert_eq!(fixed, board.pads.len() * 2);
+    assert!(result.routes.iter().any(|route| match route {
+        humming_router_types::RouteItem::Track(track) => !track.fixed,
+        humming_router_types::RouteItem::Via(via) => !via.fixed,
+    }));
+    assert!(result.violations.is_empty(), "{:?}", result.violations);
+}
+
+#[test]
 fn invalid_rules_are_not_published_as_unrouted_results() {
     let mut board = fixture("ratsnest");
     let class_id = board.nets[0].class.unwrap();

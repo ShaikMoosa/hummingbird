@@ -1,0 +1,61 @@
+(pcb "bga-escape"
+  (parser
+    (string_quote ")
+    (space_in_quoted_tokens on)
+  )
+  (resolution um 10)
+  (unit um)
+  (structure
+    (layer F.Cu (type signal) (property (index 0)))
+    (layer In1.Cu (type signal) (property (index 1)))
+    (layer In2.Cu (type signal) (property (index 2)))
+    (layer B.Cu (type signal) (property (index 3)))
+    (boundary (path pcb 0 20000 -20000 0 -20000 0 0 20000 0 20000 -20000))
+    (via "Via[0-3]_300:150_um")
+    (rule (width 100) (clearance 150))
+  )
+  (placement
+    (component humming:BGA16
+      (place U1 10000 -10000 front 0)
+    )
+  )
+  (library
+    (image humming:BGA16
+      (pin Round[S]Pad_250.000000um 1 -750 -750)
+      (pin Round[S]Pad_250.000000um 2 -250 -750)
+      (pin Round[S]Pad_250.000000um 3 250 -750)
+      (pin Round[S]Pad_250.000000um 4 750 -750)
+      (pin Round[S]Pad_250.000000um 5 -750 -250)
+      (pin Round[S]Pad_250.000000um 8 750 -250)
+      (pin Round[S]Pad_250.000000um 9 -750 250)
+      (pin Round[S]Pad_250.000000um 12 750 250)
+      (pin Round[S]Pad_250.000000um 13 -750 750)
+      (pin Round[S]Pad_250.000000um 14 -250 750)
+      (pin Round[S]Pad_250.000000um 15 250 750)
+      (pin Round[S]Pad_250.000000um 16 750 750)
+    )
+    (padstack Round[S]Pad_250.000000um
+      (shape (circle F.Cu 250))
+      (attach off)
+    )
+    (padstack "Via[0-3]_300:150_um"
+      (shape (circle F.Cu 300))
+      (shape (circle In1.Cu 300))
+      (shape (circle In2.Cu 300))
+      (shape (circle B.Cu 300))
+      (attach off)
+    )
+  )
+  (network
+    (net N01 (pins U1-1 U1-2))
+    (net N02 (pins U1-3 U1-4))
+    (net N03 (pins U1-5 U1-8))
+    (net N04 (pins U1-9 U1-12))
+    (net N05 (pins U1-13 U1-14))
+    (net N06 (pins U1-15 U1-16))
+    (class default N01 N02 N03 N04 N05 N06
+      (circuit (use_via "Via[0-3]_300:150_um"))
+      (rule (width 100) (clearance 150))
+    )
+  )
+)
