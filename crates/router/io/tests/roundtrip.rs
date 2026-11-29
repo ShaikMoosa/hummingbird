@@ -1,5 +1,5 @@
 use humming_router_io::{read_dsn, read_ses, write_ses, KicadBridge};
-use humming_router_types::{PadAttribute, RouteItem, RouterError, Units};
+use humming_router_types::{LayerId, PadAttribute, RouteItem, RouterError, Units};
 use std::path::Path;
 
 #[test]
@@ -17,6 +17,59 @@ fn dsn_imports_layers_pads_nets_and_existing_routes() {
         .all(|pad| pad.attribute == PadAttribute::ThroughHole));
     assert!(board.pads.iter().all(|pad| pad.net.is_some()));
     assert_eq!(board.pads[0].size.width.as_i64(), 1_000_000);
+}
+
+#[test]
+fn dsn_expands_via_layer_ranges() {
+    let board = read_dsn(include_str!("../../../../fixtures/router/four-layer.dsn")).unwrap();
+    assert_eq!(
+        board.vias[0].span,
+        vec![LayerId(0), LayerId(1), LayerId(2), LayerId(3)]
+    );
+    assert_eq!(board.vias[1].span, vec![LayerId(0), LayerId(1)]);
+}
+
+#[test]
+fn dsn_via_ranges_validate_mixed_and_invalid_spans() {
+    let source = include_str!("../../../../fixtures/router/four-layer.dsn");
+    for (name, expected) in [
+        (
+            "Via[0,2-3]_600:300_um",
+            vec![LayerId(0), LayerId(2), LayerId(3)],
+        ),
+        (
+            "Via[0-1,3]_400:200_um",
+            vec![LayerId(0), LayerId(1), LayerId(3)],
+        ),
+    ] {
+        let board = read_dsn(&source.replace("Via[0-3]_600:300_um", name)).unwrap();
+        assert_eq!(board.vias[0].span, expected);
+    }
+    for name in [
+        "Via[3-0]_600:300_um",
+        "Via[0--3]_600:300_um",
+        "Via[0]_600:300_um",
+        "Via[0-4]_600:300_um",
+        "Via[0-2,1-3]_600:300_um",
+    ] {
+        assert!(matches!(
+            read_dsn(&source.replace("Via[0-3]_600:300_um", name)),
+            Err(RouterError::InvalidBoard(_))
+        ));
+    }
+}
+
+#[test]
+fn malformed_via_names_return_errors_without_panicking() {
+    let source = include_str!("../../../../fixtures/router/four-layer.dsn");
+    for name in ["Via[0-3]", "Via[0-3]600:300_um", "Via[0-3]é_600:300_um"] {
+        let parsed =
+            std::panic::catch_unwind(|| read_dsn(&source.replace("Via[0-3]_600:300_um", name)));
+        assert!(
+            matches!(parsed, Ok(Err(RouterError::InvalidBoard(_)))),
+            "via name {name:?} should return InvalidBoard"
+        );
+    }
 }
 
 #[test]
