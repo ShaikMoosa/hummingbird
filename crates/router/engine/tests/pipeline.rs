@@ -100,6 +100,50 @@ fn routing_is_deterministic() {
 }
 
 #[test]
+fn routing_runs_a_second_pass_then_stops_on_stagnation() {
+    let mut board = fixture("ratsnest");
+    let corners = [
+        humming_router_types::Position {
+            x: Nm::ZERO,
+            y: Nm::ZERO,
+        },
+        humming_router_types::Position {
+            x: Nm::from_nm(1_000_000),
+            y: Nm::ZERO,
+        },
+        humming_router_types::Position {
+            x: Nm::from_nm(1_000_000),
+            y: Nm::from_nm(1_000_000),
+        },
+        humming_router_types::Position {
+            x: Nm::ZERO,
+            y: Nm::from_nm(1_000_000),
+        },
+    ];
+    board.outline.segments = corners
+        .iter()
+        .copied()
+        .zip(corners.iter().copied().cycle().skip(1))
+        .map(|(start, end)| humming_router_types::OutlineSegment {
+            start,
+            end,
+            arc_angle_millideg: None,
+        })
+        .collect();
+    let config = RouterConfig {
+        passes: 5,
+        ..RouterConfig::default()
+    };
+    let mut callbacks = Recorder::default();
+
+    let result = route(&board, &config, &mut callbacks).unwrap();
+
+    assert_eq!(result.metrics.routed, 0);
+    assert_eq!(result.metrics.passes, 3);
+    assert!(callbacks.progress.iter().any(|progress| progress.pass == 2));
+}
+
+#[test]
 fn immediate_cancellation_leaves_no_published_directory() {
     let board = fixture("obstacles");
     let final_dir = temp_dir("cancelled");

@@ -2,6 +2,10 @@ use crate::progress::{RoutingCallbacks, RoutingProgress, RoutingStage};
 use crate::publish::{publish_staged, write_staged_result};
 use humming_router_algorithms::astar::{astar, CostModel};
 use humming_router_algorithms::ratsnest::build_ratsnest;
+use humming_router_algorithms::ripup::{
+    apply_ripups, price_conflicts, restore_history, ripup_budget, select_ripups, BoardHistory,
+    BoardSnapshot, RipupConflict, RipupMemory,
+};
 use humming_router_algorithms::route_insert::{
     conflicting_route_ids, insert_route, insert_via, validate_routes,
 };
@@ -167,6 +171,12 @@ struct PassResult {
     ripups: u64,
 }
 
+struct PassSetup {
+    pass: u32,
+    seed: Option<BoardSnapshot>,
+    budget: u32,
+}
+
 fn find_route_plan(
     board: &RoutingBoard,
     connection: &humming_router_algorithms::ratsnest::Connection,
@@ -271,16 +281,33 @@ fn route_pass(
     connections: &[humming_router_algorithms::ratsnest::Connection],
     layers: &[LayerId],
     order: &[usize],
-    pass: u32,
+    setup: PassSetup,
+    memory: &mut RipupMemory,
     callbacks: &mut dyn RoutingCallbacks,
-) -> Result<PassResult, RouterError> {
+) -> Result<(PassResult, BoardSnapshot), RouterError> {
+    let PassSetup { pass, seed, budget } = setup;
     let total = connections.len();
-    let mut working = board.clone();
-    let mut routes = Vec::new();
-    let mut routed_ids = BTreeSet::<ConnectionId>::new();
-    let mut route_owners: BTreeMap<CopperItemId, usize> = BTreeMap::new();
-    let mut ripups = 0_u64;
-    let mut next_id = next_route_id(board);
+    memory.begin_pass();
+    let seed = seed.unwrap_or_else(|| BoardSnapshot {
+        board: board.clone(),
+        routes: Vec::new(),
+        route_owners: BTreeMap::new(),
+        routed: BTreeSet::new(),
+        next_id: next_route_id(board),
+        ripups: 0,
+    });
+    let mut working = seed.board;
+    let mut routes = seed.routes;
+    let mut routed_ids = seed.routed;
+    let mut route_owners = seed.route_owners;
+    let mut ripups = seed.ripups;
+    let mut next_id = seed.next_id;
+    let mut remaining_budget = budget;
+    let connection_indices = connections
+        .iter()
+        .enumerate()
+        .map(|(index, connection)| (connection.id, index))
+        .collect::<BTreeMap<_, _>>();
     let mut queue = VecDeque::from(order.to_vec());
     let mut steps = 0_usize;
     callbacks.on_stage(RoutingStage::Routing);
@@ -304,39 +331,87 @@ fn route_pass(
             if let Some((candidate, _, _)) =
                 find_route_plan(&relaxed, connection, layers, width, clearance, next_id)?
             {
-                let conflict_ids = conflicting_route_ids(&working, &candidate);
-                let mut removed_owners = conflict_ids
-                    .iter()
-                    .filter_map(|item| route_owners.get(item).copied())
-                    .filter(|owner| connections[*owner].net != connection.net)
-                    .collect::<BTreeSet<_>>();
-                if !removed_owners.is_empty() {
-                    let mut removed = removed_owners.iter().next().copied().unwrap();
-                    let mut selected_score = i128::MAX;
-                    for owner in removed_owners.iter().copied() {
-                        let score = connections[owner].length.as_i64() as i128;
-                        if score < selected_score {
-                            selected_score = score;
-                            removed = owner;
+                let conflicts_for = |candidate: &[RouteItem],
+                                     blocked: &humming_router_algorithms::ratsnest::Connection| {
+                    conflicting_route_ids(&working, candidate)
+                        .iter()
+                        .filter_map(|item| route_owners.get(item).map(|owner| (*item, *owner)))
+                        .filter_map(|(item, owner)| {
+                            connection_indices
+                                .get(&owner)
+                                .map(|index| (item, *index))
+                        })
+                        .filter(|(_, owner)| connections[*owner].net != blocked.net)
+                        .map(|(item, owner)| RipupConflict {
+                            unrouted: blocked.id,
+                            blocker: connections[owner].id,
+                            blocker_net: connections[owner].net,
+                            item,
+                        })
+                        .collect::<Vec<_>>()
+                };
+                let mut conflicts = conflicts_for(&candidate, connection);
+                if !conflicts.is_empty() {
+                    let current_blockers = conflicts
+                        .iter()
+                        .map(|conflict| conflict.blocker)
+                        .collect::<BTreeSet<_>>();
+                    let mut retry = BTreeSet::from([index]);
+                    for (other_index, other) in connections.iter().enumerate() {
+                        check_cancelled(callbacks)?;
+                        if other_index == index || routed_ids.contains(&other.id) {
+                            continue;
+                        }
+                        let (other_width, other_clearance) = net_rules(&relaxed, other.net);
+                        let Some((other_candidate, _, _)) = find_route_plan(
+                            &relaxed,
+                            other,
+                            layers,
+                            other_width,
+                            other_clearance,
+                            next_id,
+                        )?
+                        else {
+                            continue;
+                        };
+                        let other_conflicts = conflicts_for(&other_candidate, other);
+                        if !other_conflicts.is_empty() {
+                            conflicts.extend(other_conflicts);
                         }
                     }
-                    removed_owners = BTreeSet::from([removed]);
-                    let removed_items = route_owners
-                        .iter()
-                        .filter(|(_, owner)| removed_owners.contains(owner))
-                        .map(|(item, _)| *item)
-                        .collect::<BTreeSet<_>>();
-                    route_owners.retain(|_, owner| !removed_owners.contains(owner));
-                    routes.retain(|route| !removed_items.contains(&route_item_id(route)));
-                    for owner in &removed_owners {
-                        routed_ids.remove(&connections[*owner].id);
-                        queue.push_back(*owner);
+                    let mut decisions = price_conflicts(&working, &conflicts, memory)?;
+                    decisions.retain(|decision| current_blockers.contains(&decision.blocker));
+                    let selected = select_ripups(decisions, remaining_budget);
+                    let removed = apply_ripups(&selected, &mut routes, &mut route_owners);
+                    if !removed.is_empty() {
+                        for owner in &removed {
+                            let owner = connection_indices[owner];
+                            let removed_connection = &connections[owner];
+                            memory.record(removed_connection.net, removed_connection.id);
+                            routed_ids.remove(&removed_connection.id);
+                            retry.insert(owner);
+                        }
+                        working.existing_routes = board.existing_routes.clone();
+                        working.existing_routes.extend(routes.iter().cloned());
+                        ripups += removed.len() as u64;
+                        remaining_budget = remaining_budget.saturating_sub(removed.len() as u32);
+                        queue.retain(|queued| !retry.contains(queued));
+                        queue.push_front(index);
+                        retry.remove(&index);
+                        let ordered_retry = order
+                            .iter()
+                            .copied()
+                            .filter(|item| retry.contains(item))
+                            .collect::<Vec<_>>();
+                        for queued in ordered_retry {
+                            queue.push_back(queued);
+                            retry.remove(&queued);
+                        }
+                        for queued in retry {
+                            queue.push_back(queued);
+                        }
+                        continue;
                     }
-                    working.existing_routes = board.existing_routes.clone();
-                    working.existing_routes.extend(routes.iter().cloned());
-                    ripups += removed_owners.len() as u64;
-                    queue.push_front(index);
-                    continue;
                 }
             }
             callbacks.on_progress(RoutingProgress {
@@ -351,7 +426,7 @@ fn route_pass(
         };
         next_id = accepted_next;
         for route in &candidate {
-            route_owners.insert(route_item_id(route), index);
+            route_owners.insert(route_item_id(route), connections[index].id);
         }
         working.existing_routes.extend(candidate.iter().cloned());
         routes.extend(candidate);
@@ -381,13 +456,24 @@ fn route_pass(
         error_count,
         trace_length(&routes).as_i64() as i128,
     );
-    Ok(PassResult {
-        routes,
-        unrouted,
-        violations,
-        score,
+    let snapshot = BoardSnapshot {
+        board: working,
+        routes: routes.clone(),
+        route_owners,
+        routed: routed_ids,
+        next_id,
         ripups,
-    })
+    };
+    Ok((
+        PassResult {
+            routes,
+            unrouted,
+            violations,
+            score,
+            ripups,
+        },
+        snapshot,
+    ))
 }
 
 pub fn route(
@@ -411,6 +497,10 @@ pub fn route(
     let connections = build_ratsnest(board)?;
     let total = connections.len();
     let mut best: Option<PassResult> = None;
+    let mut best_history = None;
+    let mut history = BoardHistory::default();
+    let mut memory = RipupMemory::default();
+    let mut stagnant_passes = 0_u32;
     let mut passes_used = 0;
 
     for pass in 1..=config.passes.max(1) {
@@ -430,20 +520,43 @@ pub fn route(
                     .then_with(|| left.id.cmp(&right.id)),
             }
         });
-        let result = route_pass(board, &connections, &layers, &order, pass, callbacks)?;
+        let seed = best_history
+            .map(|snapshot| restore_history(&history, snapshot))
+            .transpose()?;
+        let (result, snapshot) = route_pass(
+            board,
+            &connections,
+            &layers,
+            &order,
+            PassSetup {
+                pass,
+                seed,
+                budget: ripup_budget(&config.ripup_budget, pass),
+            },
+            &mut memory,
+            callbacks,
+        )?;
         passes_used = pass;
         let replace = best
             .as_ref()
             .map(|current| result.score < current.score)
             .unwrap_or(true);
         if replace {
+            history = BoardHistory::default();
+            best_history = Some(history.push(snapshot));
             best = Some(result);
+            stagnant_passes = 0;
+        } else {
+            stagnant_passes = stagnant_passes.saturating_add(1);
         }
         if best
             .as_ref()
             .map(|result| result.unrouted.is_empty() && result.score.1 == 0)
             .unwrap_or(false)
         {
+            break;
+        }
+        if stagnant_passes >= 2 {
             break;
         }
     }
@@ -664,5 +777,631 @@ mod tests {
         )
         .unwrap();
         assert!(plan.is_some());
+    }
+}
+
+#[cfg(test)]
+mod negotiation_tests {
+    use super::{
+        build_ratsnest, route, route_pass, BoardSnapshot, CopperItemId, LayerId, NetId, Nm,
+        PassSetup, RipupMemory, RouteItem, RoutingBoard, RoutingCallbacks,
+    };
+    use humming_router_io::read_dsn;
+    use humming_router_types::{
+        BoardOutline, Net, OutlineSegment, Pad, PadAttribute, PadShape, Position, RouterConfig,
+        RouterError, Track,
+    };
+    use std::cell::Cell;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    struct Noop;
+
+    impl RoutingCallbacks for Noop {
+        fn on_stage(&mut self, _: crate::progress::RoutingStage) {}
+
+        fn on_progress(&mut self, _: crate::progress::RoutingProgress) {}
+
+        fn should_cancel(&self) -> bool {
+            false
+        }
+    }
+
+    struct CancelAfter {
+        checks: Cell<usize>,
+        limit: usize,
+    }
+
+    impl RoutingCallbacks for CancelAfter {
+        fn on_stage(&mut self, _: crate::progress::RoutingStage) {}
+
+        fn on_progress(&mut self, _: crate::progress::RoutingProgress) {}
+
+        fn should_cancel(&self) -> bool {
+            let checks = self.checks.get() + 1;
+            self.checks.set(checks);
+            checks >= self.limit
+        }
+    }
+
+    fn negotiation_board() -> RoutingBoard {
+        let mut board = read_dsn(include_str!("../../../../fixtures/router/ratsnest.dsn")).unwrap();
+        board.layers.truncate(1);
+        board.vias.clear();
+        board.keepouts.clear();
+        board.fixed_copper.clear();
+        board.existing_routes.clear();
+        let corners = [
+            Position {
+                x: Nm::ZERO,
+                y: Nm::from_nm(-600_000),
+            },
+            Position {
+                x: Nm::from_nm(2_200_000),
+                y: Nm::from_nm(-600_000),
+            },
+            Position {
+                x: Nm::from_nm(2_200_000),
+                y: Nm::from_nm(600_000),
+            },
+            Position {
+                x: Nm::ZERO,
+                y: Nm::from_nm(600_000),
+            },
+        ];
+        board.outline = BoardOutline {
+            segments: corners
+                .iter()
+                .copied()
+                .zip(corners.iter().copied().cycle().skip(1))
+                .map(|(start, end)| OutlineSegment {
+                    start,
+                    end,
+                    arc_angle_millideg: None,
+                })
+                .collect(),
+        };
+        let a = NetId(1);
+        let b = NetId(2);
+        let class_id = board.classes[0].id;
+        board.classes[0].nets = vec![a, b];
+        board.classes[0].width.minimum = Nm::from_nm(20_000);
+        board.classes[0].width.preferred = Nm::from_nm(20_000);
+        board.classes[0].clearance.minimum = Nm::from_nm(200_000);
+        board.classes[0].clearance.preferred = Nm::from_nm(200_000);
+        board.classes[0].via = None;
+        board.nets = vec![
+            Net {
+                id: a,
+                name: "A".into(),
+                pads: vec![
+                    humming_router_types::PadId(1),
+                    humming_router_types::PadId(2),
+                ],
+                class: Some(class_id),
+            },
+            Net {
+                id: b,
+                name: "B".into(),
+                pads: vec![
+                    humming_router_types::PadId(3),
+                    humming_router_types::PadId(4),
+                ],
+                class: Some(class_id),
+            },
+        ];
+        board.pads = [
+            (1, a, 600_000, -50_000),
+            (2, a, 1_600_000, -50_000),
+            (3, b, 900_000, 50_000),
+            (4, b, 1_300_000, 50_000),
+        ]
+        .into_iter()
+        .map(|(id, net, x, y)| Pad {
+            id: humming_router_types::PadId(id),
+            number: id.to_string(),
+            net: Some(net),
+            position: Position {
+                x: Nm::from_nm(x),
+                y: Nm::from_nm(y),
+            },
+            size: humming_router_types::Size {
+                width: Nm::from_nm(20_000),
+                height: Nm::from_nm(20_000),
+            },
+            shape: PadShape::Circle,
+            rotation_millideg: 0,
+            drill: None,
+            attribute: PadAttribute::Smd,
+            layers: vec![LayerId(0)],
+        })
+        .collect();
+        board
+    }
+
+    fn crossing_board(include_c: bool) -> RoutingBoard {
+        let mut board = read_dsn(include_str!("../../../../fixtures/router/ratsnest.dsn")).unwrap();
+        board.layers.truncate(1);
+        board.vias.clear();
+        board.keepouts.clear();
+        board.fixed_copper.clear();
+        board.existing_routes.clear();
+        let corners = [
+            Position {
+                x: Nm::ZERO,
+                y: Nm::from_nm(-1_100_000),
+            },
+            Position {
+                x: Nm::from_nm(2_200_000),
+                y: Nm::from_nm(-1_100_000),
+            },
+            Position {
+                x: Nm::from_nm(2_200_000),
+                y: Nm::from_nm(1_100_000),
+            },
+            Position {
+                x: Nm::ZERO,
+                y: Nm::from_nm(1_100_000),
+            },
+        ];
+        board.outline = BoardOutline {
+            segments: corners
+                .iter()
+                .copied()
+                .zip(corners.iter().copied().cycle().skip(1))
+                .map(|(start, end)| OutlineSegment {
+                    start,
+                    end,
+                    arc_angle_millideg: None,
+                })
+                .collect(),
+        };
+        let a = NetId(1);
+        let b = NetId(2);
+        let c = NetId(3);
+        let class_id = board.classes[0].id;
+        let mut nets = vec![
+            Net {
+                id: a,
+                name: "A".into(),
+                pads: vec![
+                    humming_router_types::PadId(1),
+                    humming_router_types::PadId(2),
+                ],
+                class: Some(class_id),
+            },
+            Net {
+                id: b,
+                name: "B".into(),
+                pads: vec![
+                    humming_router_types::PadId(3),
+                    humming_router_types::PadId(4),
+                ],
+                class: Some(class_id),
+            },
+        ];
+        let mut pads = vec![
+            (1, a, 600_000, 0),
+            (2, a, 1_600_000, 0),
+            (3, b, 1_000_000, -550_000),
+            (4, b, 1_000_000, 550_000),
+        ];
+        if include_c {
+            nets.push(Net {
+                id: c,
+                name: "C".into(),
+                pads: vec![
+                    humming_router_types::PadId(5),
+                    humming_router_types::PadId(6),
+                ],
+                class: Some(class_id),
+            });
+            pads.extend([(5, c, 1_300_000, -550_000), (6, c, 1_300_000, 550_000)]);
+        }
+        board.classes[0].nets = nets.iter().map(|net| net.id).collect();
+        board.classes[0].width.minimum = Nm::from_nm(20_000);
+        board.classes[0].width.preferred = Nm::from_nm(20_000);
+        board.classes[0].clearance.minimum = Nm::from_nm(200_000);
+        board.classes[0].clearance.preferred = Nm::from_nm(200_000);
+        board.classes[0].via = None;
+        board.nets = nets;
+        board.pads = pads
+            .into_iter()
+            .map(|(id, net, x, y)| Pad {
+                id: humming_router_types::PadId(id),
+                number: id.to_string(),
+                net: Some(net),
+                position: Position {
+                    x: Nm::from_nm(x),
+                    y: Nm::from_nm(y),
+                },
+                size: humming_router_types::Size {
+                    width: Nm::from_nm(20_000),
+                    height: Nm::from_nm(20_000),
+                },
+                shape: PadShape::Circle,
+                rotation_millideg: 0,
+                drill: None,
+                attribute: PadAttribute::Smd,
+                layers: vec![LayerId(0)],
+            })
+            .collect();
+        board
+    }
+
+    fn pricing_board() -> RoutingBoard {
+        let mut board = crossing_board(true);
+        for pad in &mut board.pads {
+            let (x, y) = match pad.id.0 {
+                1 => (800_000, -550_000),
+                2 => (800_000, 550_000),
+                3 => (550_000, 0),
+                4 => (1_650_000, 0),
+                5 => (550_000, 300_000),
+                6 => (1_650_000, 300_000),
+                _ => continue,
+            };
+            pad.position = Position {
+                x: Nm::from_nm(x),
+                y: Nm::from_nm(y),
+            };
+        }
+        board.nets.push(Net {
+            id: NetId(4),
+            name: "D".into(),
+            pads: vec![
+                humming_router_types::PadId(7),
+                humming_router_types::PadId(8),
+            ],
+            class: board.nets[0].class,
+        });
+        board.classes[0].nets.push(NetId(4));
+        board.pads.extend([
+            Pad {
+                id: humming_router_types::PadId(7),
+                number: "7".into(),
+                net: Some(NetId(4)),
+                position: Position {
+                    x: Nm::from_nm(1_100_000),
+                    y: Nm::from_nm(-550_000),
+                },
+                size: humming_router_types::Size {
+                    width: Nm::from_nm(20_000),
+                    height: Nm::from_nm(20_000),
+                },
+                shape: PadShape::Circle,
+                rotation_millideg: 0,
+                drill: None,
+                attribute: PadAttribute::Smd,
+                layers: vec![LayerId(0)],
+            },
+            Pad {
+                id: humming_router_types::PadId(8),
+                number: "8".into(),
+                net: Some(NetId(4)),
+                position: Position {
+                    x: Nm::from_nm(1_100_000),
+                    y: Nm::from_nm(550_000),
+                },
+                size: humming_router_types::Size {
+                    width: Nm::from_nm(20_000),
+                    height: Nm::from_nm(20_000),
+                },
+                shape: PadShape::Circle,
+                rotation_millideg: 0,
+                drill: None,
+                attribute: PadAttribute::Smd,
+                layers: vec![LayerId(0)],
+            },
+        ]);
+        board
+    }
+
+    fn seeded_track(id: u64, net: NetId, start: (i64, i64), end: (i64, i64)) -> RouteItem {
+        RouteItem::Track(Track {
+            id: CopperItemId(id),
+            net,
+            layer: LayerId(0),
+            start: Position {
+                x: Nm::from_nm(start.0),
+                y: Nm::from_nm(start.1),
+            },
+            end: Position {
+                x: Nm::from_nm(end.0),
+                y: Nm::from_nm(end.1),
+            },
+            width: Nm::from_nm(20_000),
+            fixed: false,
+        })
+    }
+
+    #[test]
+    fn negotiated_pass_rips_up_a_blocker_within_budget() {
+        let board = negotiation_board();
+        let connections = build_ratsnest(&board).unwrap();
+        let a = connections
+            .iter()
+            .find(|connection| connection.net == NetId(1))
+            .unwrap();
+        let b_index = connections
+            .iter()
+            .position(|connection| connection.net == NetId(2))
+            .unwrap();
+        let blocker = RouteItem::Track(Track {
+            id: CopperItemId(1),
+            net: a.net,
+            layer: LayerId(0),
+            start: Position {
+                x: Nm::from_nm(600_000),
+                y: Nm::from_nm(-50_000),
+            },
+            end: Position {
+                x: Nm::from_nm(1_600_000),
+                y: Nm::from_nm(-50_000),
+            },
+            width: Nm::from_nm(20_000),
+            fixed: false,
+        });
+        let mut seed_board = board.clone();
+        seed_board.existing_routes = vec![blocker.clone()];
+        let seed = BoardSnapshot {
+            board: seed_board,
+            routes: vec![blocker],
+            route_owners: BTreeMap::from([(CopperItemId(1), a.id)]),
+            routed: BTreeSet::from([a.id]),
+            next_id: 2,
+            ripups: 0,
+        };
+        let mut memory = RipupMemory::default();
+
+        let (result, snapshot) = route_pass(
+            &board,
+            &connections,
+            &[LayerId(0)],
+            &[b_index],
+            PassSetup {
+                pass: 2,
+                seed: Some(seed),
+                budget: 1,
+            },
+            &mut memory,
+            &mut Noop,
+        )
+        .unwrap();
+
+        assert_eq!(result.ripups, 1);
+        assert_eq!(snapshot.ripups, 1);
+        assert_eq!(memory.connection_count(a.net, a.id), 1);
+        assert_eq!(
+            result.unrouted,
+            vec![a.id],
+            "routes={:?} violations={:?}",
+            result.routes,
+            result.violations
+        );
+        assert!(!result.routes.is_empty());
+        assert!(result
+            .routes
+            .iter()
+            .all(|route| matches!(route, RouteItem::Track(track) if track.net == NetId(2))));
+        assert!(result.violations.is_empty(), "{:?}", result.violations);
+    }
+
+    #[test]
+    fn congestion_pricing_accounts_for_all_unrouted_connections() {
+        let board = pricing_board();
+        let connections = build_ratsnest(&board).unwrap();
+        let connection = |net| {
+            connections
+                .iter()
+                .find(|connection| connection.net == net)
+                .unwrap()
+                .clone()
+        };
+        let a = connection(NetId(1));
+        let b = connection(NetId(2));
+        let c = connection(NetId(3));
+        let d = connection(NetId(4));
+        let b_index = connections.iter().position(|item| item.id == b.id).unwrap();
+        let c_index = connections.iter().position(|item| item.id == c.id).unwrap();
+        let routes = vec![
+            seeded_track(1, a.net, (800_000, -550_000), (800_000, 550_000)),
+            seeded_track(2, d.net, (1_100_000, -50_000), (1_100_000, 50_000)),
+            seeded_track(3, d.net, (1_250_000, -50_000), (1_250_000, 50_000)),
+            seeded_track(4, d.net, (1_400_000, -50_000), (1_400_000, 50_000)),
+        ];
+        let mut seed_board = board.clone();
+        seed_board.existing_routes = routes.clone();
+        let seed = BoardSnapshot {
+            board: seed_board,
+            routes,
+            route_owners: BTreeMap::from([
+                (CopperItemId(1), a.id),
+                (CopperItemId(2), d.id),
+                (CopperItemId(3), d.id),
+                (CopperItemId(4), d.id),
+            ]),
+            routed: BTreeSet::from([a.id, d.id]),
+            next_id: 5,
+            ripups: 0,
+        };
+        let mut memory = RipupMemory::default();
+
+        let (result, _) = route_pass(
+            &board,
+            &connections,
+            &[LayerId(0)],
+            &[b_index, c_index],
+            PassSetup {
+                pass: 2,
+                seed: Some(seed),
+                budget: 1,
+            },
+            &mut memory,
+            &mut Noop,
+        )
+        .unwrap();
+
+        assert_eq!(result.ripups, 1);
+        assert_eq!(memory.connection_count(a.net, a.id), 1);
+        assert_eq!(memory.connection_count(d.net, d.id), 0);
+    }
+
+    #[test]
+    fn congestion_aggregation_checks_cancellation_between_connections() {
+        let board = pricing_board();
+        let connections = build_ratsnest(&board).unwrap();
+        let connection = |net| {
+            connections
+                .iter()
+                .find(|connection| connection.net == net)
+                .unwrap()
+                .clone()
+        };
+        let a = connection(NetId(1));
+        let b = connection(NetId(2));
+        let c = connection(NetId(3));
+        let d = connection(NetId(4));
+        let b_index = connections.iter().position(|item| item.id == b.id).unwrap();
+        let c_index = connections.iter().position(|item| item.id == c.id).unwrap();
+        let routes = vec![
+            seeded_track(1, a.net, (800_000, -550_000), (800_000, 550_000)),
+            seeded_track(2, d.net, (1_100_000, -50_000), (1_100_000, 50_000)),
+            seeded_track(3, d.net, (1_250_000, -50_000), (1_250_000, 50_000)),
+            seeded_track(4, d.net, (1_400_000, -50_000), (1_400_000, 50_000)),
+        ];
+        let mut seed_board = board.clone();
+        seed_board.existing_routes = routes.clone();
+        let seed = BoardSnapshot {
+            board: seed_board,
+            routes,
+            route_owners: BTreeMap::from([
+                (CopperItemId(1), a.id),
+                (CopperItemId(2), d.id),
+                (CopperItemId(3), d.id),
+                (CopperItemId(4), d.id),
+            ]),
+            routed: BTreeSet::from([a.id, d.id]),
+            next_id: 5,
+            ripups: 0,
+        };
+        let mut memory = RipupMemory::default();
+        let mut callbacks = CancelAfter {
+            checks: Cell::new(0),
+            limit: 2,
+        };
+
+        let result = route_pass(
+            &board,
+            &connections,
+            &[LayerId(0)],
+            &[b_index, c_index],
+            PassSetup {
+                pass: 2,
+                seed: Some(seed),
+                budget: 1,
+            },
+            &mut memory,
+            &mut callbacks,
+        );
+
+        assert!(matches!(result, Err(RouterError::Cancelled)));
+        assert_eq!(memory.connection_count(a.net, a.id), 0);
+    }
+
+    #[test]
+    fn repeated_ping_pong_is_bounded() {
+        let board = crossing_board(false);
+        let connections = build_ratsnest(&board).unwrap();
+        let a = connections
+            .iter()
+            .find(|connection| connection.net == NetId(1))
+            .unwrap();
+        let b = connections
+            .iter()
+            .find(|connection| connection.net == NetId(2))
+            .unwrap();
+        let b_index = connections
+            .iter()
+            .position(|connection| connection.id == b.id)
+            .unwrap();
+        let blocker = RouteItem::Track(Track {
+            id: CopperItemId(1),
+            net: a.net,
+            layer: LayerId(0),
+            start: Position {
+                x: Nm::from_nm(600_000),
+                y: Nm::ZERO,
+            },
+            end: Position {
+                x: Nm::from_nm(1_600_000),
+                y: Nm::ZERO,
+            },
+            width: Nm::from_nm(20_000),
+            fixed: false,
+        });
+        let mut seed_board = board.clone();
+        seed_board.existing_routes = vec![blocker.clone()];
+        let seed = BoardSnapshot {
+            board: seed_board,
+            routes: vec![blocker],
+            route_owners: BTreeMap::from([(CopperItemId(1), a.id)]),
+            routed: BTreeSet::from([a.id]),
+            next_id: 2,
+            ripups: 0,
+        };
+        let mut memory = RipupMemory::default();
+
+        let (result, _) = route_pass(
+            &board,
+            &connections,
+            &[LayerId(0)],
+            &[b_index],
+            PassSetup {
+                pass: 2,
+                seed: Some(seed),
+                budget: 10,
+            },
+            &mut memory,
+            &mut Noop,
+        )
+        .unwrap();
+
+        assert_eq!(result.ripups, 6);
+        assert_eq!(memory.connection_count(a.net, a.id), 3);
+        assert_eq!(memory.connection_count(b.net, b.id), 3);
+        assert_eq!(result.unrouted, vec![b.id]);
+        assert!(!result.routes.is_empty());
+        assert!(result
+            .routes
+            .iter()
+            .all(|route| matches!(route, RouteItem::Track(track) if track.net == a.net)));
+        assert!(result.violations.is_empty(), "{:?}", result.violations);
+    }
+
+    #[test]
+    fn second_pass_restores_best_snapshot_and_uses_the_growing_budget() {
+        let board = crossing_board(true);
+        let config = RouterConfig {
+            passes: 2,
+            ripup_budget: humming_router_types::RipupBudget {
+                initial: 0,
+                per_pass: 1,
+                maximum: 1,
+            },
+            ..RouterConfig::default()
+        };
+
+        let result = route(&board, &config, &mut Noop).unwrap();
+
+        assert_eq!(result.metrics.passes, 2);
+        assert_eq!(result.metrics.routed, 2);
+        assert_eq!(result.metrics.unrouted, 1);
+        assert_eq!(result.metrics.ripups, 1);
+        assert!(!result.routes.is_empty());
+        assert!(result
+            .routes
+            .iter()
+            .all(|route| { matches!(route, RouteItem::Track(track) if track.net != NetId(1)) }));
+        assert!(result.violations.is_empty(), "{:?}", result.violations);
     }
 }
