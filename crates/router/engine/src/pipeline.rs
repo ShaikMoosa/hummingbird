@@ -1,6 +1,7 @@
 use crate::progress::{RoutingCallbacks, RoutingProgress, RoutingStage};
 use crate::publish::{publish_staged, write_staged_result};
 use humming_router_algorithms::astar::{astar, CostModel};
+use humming_router_algorithms::optimizer::{count_bends, optimize_routes_with_cancel};
 use humming_router_algorithms::ratsnest::build_ratsnest;
 use humming_router_algorithms::ripup::{
     apply_ripups, price_conflicts, restore_history, ripup_budget, select_ripups, BoardHistory,
@@ -64,13 +65,18 @@ fn signal_layers(board: &RoutingBoard) -> Vec<LayerId> {
     layers
 }
 
-fn via_stack_for(
+fn via_stacks_for(
     board: &RoutingBoard,
     net: NetId,
     pad_id: humming_router_types::PadId,
     target: LayerId,
-) -> Option<ViaStackId> {
-    let pad = board.pads.iter().find(|pad| pad.id == pad_id)?;
+) -> Vec<ViaStackId> {
+    let Some(pad) = board.pads.iter().find(|pad| pad.id == pad_id) else {
+        return Vec::new();
+    };
+    let compatible = |stack: &humming_router_types::ViaStack| {
+        stack.span.contains(&target) && stack.span.iter().any(|layer| pad.layers.contains(layer))
+    };
     let class_via = board
         .nets
         .iter()
@@ -78,24 +84,34 @@ fn via_stack_for(
         .and_then(|net| net.class)
         .and_then(|class| board.classes.iter().find(|candidate| candidate.id == class))
         .and_then(|class| class.via);
-    class_via
-        .filter(|id| {
-            board.vias.iter().any(|stack| {
-                stack.id == *id
-                    && stack.span.contains(&target)
-                    && stack.span.iter().any(|layer| pad.layers.contains(layer))
-            })
-        })
-        .or_else(|| {
-            board
-                .vias
-                .iter()
-                .find(|stack| {
-                    stack.span.contains(&target)
-                        && stack.span.iter().any(|layer| pad.layers.contains(layer))
-                })
-                .map(|stack| stack.id)
-        })
+    let mut stacks = Vec::new();
+    if let Some(id) = class_via {
+        if let Some(stack) = board
+            .vias
+            .iter()
+            .find(|stack| stack.id == id && compatible(stack))
+        {
+            stacks.push(stack.id);
+        }
+    }
+    for stack in &board.vias {
+        if compatible(stack) && !stacks.contains(&stack.id) {
+            stacks.push(stack.id);
+        }
+    }
+    stacks
+}
+
+#[cfg(test)]
+fn via_stack_for(
+    board: &RoutingBoard,
+    net: NetId,
+    pad_id: humming_router_types::PadId,
+    target: LayerId,
+) -> Option<ViaStackId> {
+    via_stacks_for(board, net, pad_id, target)
+        .into_iter()
+        .next()
 }
 
 fn next_route_id(board: &RoutingBoard) -> u64 {
@@ -127,35 +143,6 @@ fn trace_length(routes: &[RouteItem]) -> Nm {
     Nm::from_nm(total.min(i64::MAX as i128) as i64)
 }
 
-fn bend_count(routes: &[RouteItem]) -> u64 {
-    let mut by_net: std::collections::BTreeMap<NetId, Vec<&humming_router_types::Track>> =
-        std::collections::BTreeMap::new();
-    for route in routes {
-        if let RouteItem::Track(track) = route {
-            by_net.entry(track.net).or_default().push(track);
-        }
-    }
-    by_net
-        .values()
-        .map(|tracks| {
-            let mut bends = 0_u64;
-            for pair in tracks.windows(2) {
-                let a = &pair[0];
-                let b = &pair[1];
-                if a.end != b.start {
-                    continue;
-                }
-                let a_vertical = a.start.x == a.end.x;
-                let b_vertical = b.start.x == b.end.x;
-                if a_vertical != b_vertical {
-                    bends += 1;
-                }
-            }
-            bends
-        })
-        .sum()
-}
-
 fn route_item_id(route: &RouteItem) -> CopperItemId {
     match route {
         RouteItem::Track(track) => track.id,
@@ -177,13 +164,44 @@ struct PassSetup {
     budget: u32,
 }
 
-fn find_route_plan(
+fn optimize_pass(
+    board: &RoutingBoard,
+    mut result: PassResult,
+    config: &humming_router_types::OptimizerConfig,
+    should_cancel: &mut dyn FnMut() -> bool,
+) -> Result<PassResult, RouterError> {
+    if !config.enabled || !result.unrouted.is_empty() || result.score.1 != 0 {
+        return Ok(result);
+    }
+    result.routes = optimize_routes_with_cancel(board, &result.routes, config, should_cancel)?;
+    result.violations = validate_routes(board, &result.routes);
+    let errors = result
+        .violations
+        .iter()
+        .filter(|violation| violation.severity == Severity::Error)
+        .count();
+    result.score = (
+        result.unrouted.len(),
+        errors,
+        trace_length(&result.routes).as_i64() as i128,
+    );
+    Ok(result)
+}
+
+#[derive(Clone, Copy)]
+enum RoutePlanMode<'a> {
+    Valid,
+    Negotiate(&'a RoutingBoard),
+}
+
+fn find_route_plan_impl(
     board: &RoutingBoard,
     connection: &humming_router_algorithms::ratsnest::Connection,
     layers: &[LayerId],
     width: Nm,
     clearance: Nm,
     next_id: u64,
+    mode: RoutePlanMode<'_>,
 ) -> Result<Option<(Vec<RouteItem>, i128, u64)>, RouterError> {
     let mut best = None;
     for layer in layers {
@@ -216,7 +234,7 @@ fn find_route_plan(
             })
             .collect::<Result<Vec<Point>, _>>()?;
         let mut candidate_next = next_id;
-        let Ok(mut candidate) = insert_route(
+        let Ok(candidate) = insert_route(
             board,
             &points,
             connection.net,
@@ -226,6 +244,7 @@ fn find_route_plan(
         ) else {
             continue;
         };
+        let mut via_choices = Vec::new();
         let mut valid = true;
         for pad_id in [connection.a, connection.b] {
             let pad = board
@@ -238,42 +257,118 @@ fn find_route_plan(
             if pad.layers.contains(layer) {
                 continue;
             }
-            let Some(stack) = via_stack_for(board, connection.net, pad_id, *layer) else {
+            let stacks = via_stacks_for(board, connection.net, pad_id, *layer);
+            if stacks.is_empty() {
                 valid = false;
                 break;
-            };
-            candidate.push(insert_via(
-                board,
-                pad.position,
-                connection.net,
-                stack,
-                &mut candidate_next,
-            )?);
+            }
+            via_choices.push((pad.position, stacks));
         }
         if !valid {
             continue;
         }
-        let violations = validate_routes(board, &candidate);
-        if violations
-            .iter()
-            .any(|violation| violation.severity == Severity::Error)
-        {
-            continue;
+        let mut candidates = vec![(candidate, candidate_next)];
+        for (position, stacks) in via_choices {
+            let mut expanded = Vec::new();
+            for (base, next) in candidates {
+                for stack in &stacks {
+                    let mut candidate = base.clone();
+                    let mut candidate_next = next;
+                    candidate.push(insert_via(
+                        board,
+                        position,
+                        connection.net,
+                        *stack,
+                        &mut candidate_next,
+                    )?);
+                    expanded.push((candidate, candidate_next));
+                }
+            }
+            candidates = expanded;
         }
-        let vias = candidate
-            .iter()
-            .filter(|route| matches!(route, RouteItem::Via(_)))
-            .count() as i128;
-        let score = trace_length(&candidate).as_i64() as i128 + vias * 5_000_000;
-        if best
-            .as_ref()
-            .map(|(_, best_score, _)| score < *best_score)
-            .unwrap_or(true)
-        {
-            best = Some((candidate, score, candidate_next));
+        for (candidate, candidate_next) in candidates {
+            let validation_board = match mode {
+                RoutePlanMode::Valid => board,
+                RoutePlanMode::Negotiate(relaxed) => relaxed,
+            };
+            let violations = validate_routes(validation_board, &candidate);
+            if violations
+                .iter()
+                .any(|violation| violation.severity == Severity::Error)
+            {
+                continue;
+            }
+            let vias = candidate
+                .iter()
+                .filter(|route| matches!(route, RouteItem::Via(_)))
+                .count() as i128;
+            let score = trace_length(&candidate).as_i64() as i128 + vias * 5_000_000;
+            if best
+                .as_ref()
+                .map(|(_, best_score, _)| score < *best_score)
+                .unwrap_or(true)
+            {
+                best = Some((candidate, score, candidate_next));
+            }
         }
     }
     Ok(best)
+}
+
+fn find_route_plan(
+    board: &RoutingBoard,
+    connection: &humming_router_algorithms::ratsnest::Connection,
+    layers: &[LayerId],
+    width: Nm,
+    clearance: Nm,
+    next_id: u64,
+) -> Result<Option<(Vec<RouteItem>, i128, u64)>, RouterError> {
+    find_route_plan_impl(
+        board,
+        connection,
+        layers,
+        width,
+        clearance,
+        next_id,
+        RoutePlanMode::Valid,
+    )
+}
+
+fn find_negotiation_candidate(
+    working: &RoutingBoard,
+    relaxed: &RoutingBoard,
+    connection: &humming_router_algorithms::ratsnest::Connection,
+    layers: &[LayerId],
+    width: Nm,
+    clearance: Nm,
+    next_id: u64,
+) -> Result<Option<(Vec<RouteItem>, i128, u64)>, RouterError> {
+    find_route_plan_impl(
+        working,
+        connection,
+        layers,
+        width,
+        clearance,
+        next_id,
+        RoutePlanMode::Negotiate(relaxed),
+    )
+}
+
+fn select_negotiation_candidate(
+    working: &RoutingBoard,
+    relaxed: &RoutingBoard,
+    connection: &humming_router_algorithms::ratsnest::Connection,
+    layers: &[LayerId],
+    width: Nm,
+    clearance: Nm,
+    next_id: u64,
+) -> Result<Option<(Vec<RouteItem>, i128, u64)>, RouterError> {
+    match find_negotiation_candidate(
+        working, relaxed, connection, layers, width, clearance, next_id,
+    )? {
+        Some(candidate) => Ok(Some(candidate)),
+        None => find_route_plan(relaxed, connection, layers, width, clearance, next_id),
+    }
 }
 
 fn route_pass(
@@ -328,9 +423,10 @@ fn route_pass(
         else {
             let mut relaxed = working.clone();
             relaxed.existing_routes = board.existing_routes.clone();
-            if let Some((candidate, _, _)) =
-                find_route_plan(&relaxed, connection, layers, width, clearance, next_id)?
-            {
+            let negotiation = select_negotiation_candidate(
+                &working, &relaxed, connection, layers, width, clearance, next_id,
+            )?;
+            if let Some((candidate, _, _)) = negotiation {
                 let conflicts_for = |candidate: &[RouteItem],
                                      blocked: &humming_router_algorithms::ratsnest::Connection| {
                     conflicting_route_ids(&working, candidate)
@@ -563,6 +659,9 @@ pub fn route(
 
     let best =
         best.ok_or_else(|| RouterError::Stopped("no routing pass produced a result".into()))?;
+    let best = optimize_pass(board, best, &config.optimization, &mut || {
+        callbacks.should_cancel()
+    })?;
     callbacks.on_stage(RoutingStage::Validating);
     check_cancelled(callbacks)?;
     let PassResult {
@@ -584,7 +683,7 @@ pub fn route(
         ripups,
         trace_length: trace_length(&routes),
         vias,
-        bends: bend_count(&routes),
+        bends: count_bends(&routes),
         wall_ms: started.elapsed().as_millis() as u64,
         cpu_ms: started.elapsed().as_millis() as u64,
         peak_memory_bytes: 0,
@@ -625,7 +724,8 @@ pub fn route_and_publish(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_ratsnest, find_route_plan, net_rules, via_stack_for, LayerId, Nm, RouteItem,
+        build_ratsnest, find_route_plan, net_rules, optimize_pass, select_negotiation_candidate,
+        via_stack_for, LayerId, Nm, PassResult, RouteItem,
     };
     use humming_router_io::read_dsn;
 
@@ -642,6 +742,290 @@ mod tests {
             .width
             .preferred = Nm::ZERO;
         assert_eq!(net_rules(&board, net).0, Nm::ZERO);
+    }
+
+    #[test]
+    fn pipeline_optimizer_reduces_completed_routes_without_regression() {
+        let mut board =
+            read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+        let vcc = board.nets.iter().find(|net| net.name == "VCC").unwrap().id;
+        board.existing_routes.clear();
+        board.fixed_copper.clear();
+        board.nets.retain(|net| net.id == vcc);
+        board.pads.retain(|pad| pad.net == Some(vcc));
+        let class_id = board.nets[0].class.unwrap();
+        board
+            .classes
+            .iter_mut()
+            .find(|class| class.id == class_id)
+            .unwrap()
+            .nets = vec![vcc];
+        let position = |x: i64, y: i64| humming_router_types::Position {
+            x: Nm::from_nm(x * 1_000_000),
+            y: Nm::from_nm(y * 1_000_000),
+        };
+        let track = |id, start, end| {
+            RouteItem::Track(humming_router_types::Track {
+                id: humming_router_types::CopperItemId(id),
+                net: vcc,
+                layer: LayerId(0),
+                start,
+                end,
+                width: Nm::from_nm(200_000),
+                fixed: false,
+            })
+        };
+        let result = PassResult {
+            routes: vec![
+                track(1, position(4, -5), position(9, -5)),
+                track(2, position(9, -5), position(9, -8)),
+                track(3, position(9, -8), position(14, -8)),
+                track(4, position(14, -8), position(14, -5)),
+            ],
+            unrouted: Vec::new(),
+            violations: Vec::new(),
+            score: (0, 0, 16_000_000),
+            ripups: 0,
+        };
+
+        let optimized = optimize_pass(
+            &board,
+            result,
+            &humming_router_types::OptimizerConfig::default(),
+            &mut || false,
+        )
+        .unwrap();
+
+        assert_eq!(optimized.routes.len(), 1);
+        assert_eq!(optimized.score, (0, 0, 10_000_000));
+        assert!(optimized.violations.is_empty());
+    }
+
+    #[test]
+    fn negotiation_keeps_current_graph_candidates_for_exact_conflict_pricing() {
+        let mut board =
+            read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+        let vcc = board.nets.iter().find(|net| net.name == "VCC").unwrap().id;
+        board.existing_routes.clear();
+        board.fixed_copper.clear();
+        board.nets.retain(|net| net.id == vcc || net.name == "GND");
+        board.pads.retain(|pad| pad.net == Some(vcc));
+        for pad in &mut board.pads {
+            pad.layers = vec![LayerId(0)];
+        }
+        board
+            .nets
+            .iter_mut()
+            .find(|net| net.name == "GND")
+            .unwrap()
+            .pads
+            .clear();
+        let class_id = board
+            .nets
+            .iter()
+            .find(|net| net.id == vcc)
+            .unwrap()
+            .class
+            .unwrap();
+        board
+            .classes
+            .iter_mut()
+            .find(|class| class.id == class_id)
+            .unwrap()
+            .nets = vec![vcc];
+        let foreign = board.nets.iter().find(|net| net.name == "GND").unwrap().id;
+        board.pads.push(humming_router_types::Pad {
+            id: humming_router_types::PadId(99),
+            number: "99".into(),
+            net: Some(foreign),
+            position: humming_router_types::Position {
+                x: Nm::from_nm(4_000_000),
+                y: Nm::from_nm(-5_000_000),
+            },
+            size: humming_router_types::Size {
+                width: Nm::from_nm(1_000_000),
+                height: Nm::from_nm(1_000_000),
+            },
+            shape: humming_router_types::PadShape::Circle,
+            rotation_millideg: 0,
+            drill: None,
+            attribute: humming_router_types::PadAttribute::Smd,
+            layers: vec![LayerId(0)],
+        });
+        board
+            .existing_routes
+            .push(RouteItem::Track(humming_router_types::Track {
+                id: humming_router_types::CopperItemId(99),
+                net: foreign,
+                layer: LayerId(0),
+                start: humming_router_types::Position {
+                    x: Nm::from_nm(3_000_000),
+                    y: Nm::from_nm(-5_500_000),
+                },
+                end: humming_router_types::Position {
+                    x: Nm::from_nm(5_000_000),
+                    y: Nm::from_nm(-5_500_000),
+                },
+                width: Nm::from_nm(200_000),
+                fixed: false,
+            }));
+        let mut relaxed = board.clone();
+        relaxed
+            .pads
+            .retain(|pad| pad.id != humming_router_types::PadId(99));
+        relaxed.existing_routes.clear();
+        let working = board.clone();
+        let connection = build_ratsnest(&board)
+            .unwrap()
+            .into_iter()
+            .find(|connection| connection.net == vcc)
+            .unwrap();
+        let layers = [LayerId(0), LayerId(1)];
+        let width = Nm::from_nm(200_000);
+        let clearance = Nm::from_nm(200_000);
+
+        assert!(
+            find_route_plan(&working, &connection, &layers, width, clearance, 100,)
+                .unwrap()
+                .is_none()
+        );
+        let (candidate, _, _) = select_negotiation_candidate(
+            &working,
+            &relaxed,
+            &connection,
+            &layers,
+            width,
+            clearance,
+            100,
+        )
+        .unwrap()
+        .unwrap();
+        let conflicts =
+            humming_router_algorithms::route_insert::conflicting_route_ids(&working, &candidate);
+
+        assert!(conflicts.contains(&humming_router_types::CopperItemId(99)));
+        assert!(select_negotiation_candidate(
+            &board,
+            &board,
+            &connection,
+            &layers,
+            width,
+            clearance,
+            100,
+        )
+        .unwrap()
+        .is_none());
+    }
+
+    #[test]
+    fn route_plan_tries_exact_valid_via_stacks_without_an_explicit_class_via() {
+        let mut board =
+            read_dsn(include_str!("../../../../fixtures/router/four-layer.dsn")).unwrap();
+        let sig = board.nets.iter().find(|net| net.name == "SIG").unwrap().id;
+        let other = board
+            .nets
+            .iter()
+            .find(|net| net.name == "OTHER")
+            .unwrap()
+            .id;
+        board.existing_routes.clear();
+        for pad in &mut board.pads {
+            if pad.net == Some(sig) {
+                pad.layers = vec![LayerId(0)];
+            }
+        }
+        let class_id = board
+            .nets
+            .iter()
+            .find(|net| net.id == sig)
+            .unwrap()
+            .class
+            .unwrap();
+        board
+            .classes
+            .iter_mut()
+            .find(|class| class.id == class_id)
+            .unwrap()
+            .via = None;
+        board
+            .nets
+            .iter_mut()
+            .find(|net| net.id == other)
+            .unwrap()
+            .pads = vec![humming_router_types::PadId(99)];
+        board.pads.push(humming_router_types::Pad {
+            id: humming_router_types::PadId(99),
+            number: "99".into(),
+            net: Some(other),
+            position: humming_router_types::Position {
+                x: Nm::from_nm(8_000_000),
+                y: Nm::from_nm(-9_400_000),
+            },
+            size: humming_router_types::Size {
+                width: Nm::from_nm(400_000),
+                height: Nm::from_nm(400_000),
+            },
+            shape: humming_router_types::PadShape::Circle,
+            rotation_millideg: 0,
+            drill: None,
+            attribute: humming_router_types::PadAttribute::Smd,
+            layers: vec![LayerId(0), LayerId(1), LayerId(2), LayerId(3)],
+        });
+        let connection = build_ratsnest(&board)
+            .unwrap()
+            .into_iter()
+            .find(|connection| connection.net == sig)
+            .unwrap();
+
+        let (routes, _, _) = find_route_plan(
+            &board,
+            &connection,
+            &[LayerId(1)],
+            Nm::from_nm(200_000),
+            Nm::from_nm(200_000),
+            10,
+        )
+        .unwrap()
+        .unwrap();
+        let vias = routes
+            .iter()
+            .filter_map(|route| match route {
+                RouteItem::Via(via) => Some(via),
+                RouteItem::Track(_) => None,
+            })
+            .collect::<Vec<_>>();
+
+        assert_eq!(vias.len(), 2);
+        assert_eq!(vias[0].stack, humming_router_types::ViaStackId(2));
+        assert_eq!(vias[1].stack, humming_router_types::ViaStackId(1));
+        let (negotiated, _, _) = select_negotiation_candidate(
+            &board,
+            &board,
+            &connection,
+            &[LayerId(1)],
+            Nm::from_nm(200_000),
+            Nm::from_nm(200_000),
+            10,
+        )
+        .unwrap()
+        .unwrap();
+        let negotiated_vias = negotiated
+            .iter()
+            .filter_map(|route| match route {
+                RouteItem::Via(via) => Some(via.stack),
+                RouteItem::Track(_) => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            negotiated_vias,
+            vec![
+                humming_router_types::ViaStackId(2),
+                humming_router_types::ViaStackId(1),
+            ]
+        );
+        assert!(
+            humming_router_algorithms::route_insert::validate_routes(&board, &routes).is_empty()
+        );
     }
 
     #[test]

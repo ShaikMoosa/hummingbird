@@ -73,6 +73,53 @@ fn malformed_via_names_return_errors_without_panicking() {
 }
 
 #[test]
+fn dsn_entity_order_does_not_change_the_canonical_board() {
+    let source = include_str!("../../../../fixtures/router/two-layer.dsn");
+    let u1 = "(component humming:TwoPin
+      (place U1 5000 -5000 front 0 (PN \"U1\"))
+    )";
+    let j1 = "(component humming:TwoPin
+      (place J1 15000 -5000 front 0 (PN \"J1\"))
+    )";
+    let vcc = "(net VCC
+      (pins U1-1 J1-1)
+    )";
+    let gnd = "(net GND
+      (pins U1-2 J1-2)
+    )";
+    let vcc_wire = "(wire (path F.Cu 200 4000 -5000 14000 -5000) (net VCC) (type route))";
+    let gnd_wire = "(wire (path B.Cu 200 6000 -5000 16000 -5000) (net GND) (type route))";
+    let reordered = source
+        .replace(&format!("{u1}\n    {j1}"), &format!("{j1}\n    {u1}"))
+        .replace(&format!("{vcc}\n    {gnd}"), &format!("{gnd}\n    {vcc}"))
+        .replace("(pins U1-1 J1-1)", "(pins J1-1 U1-1)")
+        .replace("(class default VCC GND", "(class default GND VCC")
+        .replace(
+            &format!("{vcc_wire}\n    {gnd_wire}"),
+            &format!("{gnd_wire}\n    {vcc_wire}"),
+        );
+
+    assert_ne!(reordered, source);
+    assert_eq!(read_dsn(source).unwrap(), read_dsn(&reordered).unwrap());
+}
+
+#[test]
+fn dsn_via_and_class_order_does_not_change_the_canonical_board() {
+    let source = include_str!("../../../../fixtures/router/four-layer.dsn");
+    let through = "(via \"Via[0-3]_600:300_um\")";
+    let blind = "(via \"Via[0-1]_400:200_um\")";
+    let reordered = source
+        .replace(
+            &format!("{through}\n    {blind}"),
+            &format!("{blind}\n    {through}"),
+        )
+        .replace("(class default SIG OTHER", "(class default OTHER SIG");
+
+    assert_ne!(reordered, source);
+    assert_eq!(read_dsn(source).unwrap(), read_dsn(&reordered).unwrap());
+}
+
+#[test]
 fn ses_write_read_round_trip_preserves_routes_exactly() {
     let board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
     let routes = read_ses(include_str!("../../../../fixtures/router/two-layer.ses")).unwrap();
