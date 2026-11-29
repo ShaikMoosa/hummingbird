@@ -12,3 +12,7 @@ rstar = "0.12"
 strip = true
 lto = true
 codegen-units = 1
+
+[profile.release.package.humming-router-engine]
+# Level 3 triggers a Kaspersky RiskTool.Win32.BitCoinMiner VHO false positive.
+opt-level = 2
