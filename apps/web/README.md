@@ -54,10 +54,10 @@ Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pd
 
 ## Verification
 
-Verified on 2026-11-28 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and Freerouting 1.9.0:
+Verified on 2026-11-29 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
 
-- Rust deterministic-router unit test passed.
-- 22 Node engine tests passed; 1 opt-in real-job test skipped in the default suite.
+- Rust workspace tests and strict Clippy passed.
+- 37 Node engine/benchmark tests passed; 1 opt-in real-job test skipped in the default suite.
 - 23 web tests passed.
 - Production build passed.
 - Production dependency audit reported 0 vulnerabilities.

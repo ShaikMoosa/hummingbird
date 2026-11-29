@@ -2,10 +2,13 @@
 name = "humming-engine"
 version = "0.1.0"
 edition = "2021"
-description = "HummingPCB engine worker — KiCad, Freerouting, parts, board building and verification"
+description = "HummingPCB engine worker — KiCad, native Rust routing, parts, board building and verification"
 
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+humming-router-engine = { path = "../router/engine" }
+humming-router-io = { path = "../router/io" }
+humming-router-types = { path = "../router/types" }

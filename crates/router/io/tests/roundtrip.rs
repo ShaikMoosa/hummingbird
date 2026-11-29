@@ -250,6 +250,79 @@ fn malformed_short_paths_return_errors_without_panicking() {
 }
 
 #[test]
+fn dsn_imports_round_capsule_pad_shapes() {
+    let source = r#"(pcb "oval-pad"
+      (unit um)
+      (structure
+        (layer F.Cu (type signal) (property (index 0)))
+      )
+      (placement
+        (component humming:Oval
+          (place U1 10000 -10000 front 0)
+        )
+      )
+      (library
+        (image humming:Oval
+          (pin Oval[A]Pad_1700.000000x1700.000000_um 1 0 0)
+        )
+        (padstack Oval[A]Pad_1700.000000x1700.000000_um
+          (shape (path F.Cu 1700 0 0 0 0))
+          (attach off)
+        )
+      )
+      (network
+        (net SIG (pins U1-1))
+      )
+    )"#;
+
+    let board = read_dsn(source).unwrap();
+    assert_eq!(board.pads.len(), 1);
+    assert_eq!(board.pads[0].shape, humming_router_types::PadShape::Circle);
+    assert_eq!(board.pads[0].size.width.as_i64(), 1_700_000);
+    assert_eq!(board.pads[0].size.height.as_i64(), 1_700_000);
+}
+
+#[test]
+fn dsn_rejects_unsupported_capsule_paths_without_approximation() {
+    let source = r#"(pcb "capsule-pad"
+      (unit um)
+      (structure
+        (layer F.Cu (type signal) (property (index 0)))
+      )
+      (placement
+        (component humming:Capsule
+          (place U1 10000 -10000 front 0)
+        )
+      )
+      (library
+        (image humming:Capsule
+          (pin Capsule[A]Pad 1 0 0)
+        )
+        (padstack Capsule[A]Pad
+          (shape (path F.Cu 1700 0 0 0 0))
+          (attach off)
+        )
+      )
+      (network
+        (net SIG (pins U1-1))
+      )
+    )"#;
+    for path in [
+        "(path F.Cu 1000 -500 0 500 0)",
+        "(path F.Cu 1000 0 -500 0 500)",
+        "(path F.Cu 1000 -500 -500 500 500)",
+        "(path F.Cu 1000 400 0 400 0)",
+        "(path F.Cu 1000 -500 0 0 0 500 0)",
+    ] {
+        let error = read_dsn(&source.replace("(path F.Cu 1700 0 0 0 0)", path)).unwrap_err();
+        assert!(
+            matches!(error, RouterError::UnsupportedDialect { .. }),
+            "{path}"
+        );
+    }
+}
+
+#[test]
 fn unknown_dsn_construct_is_reported_explicitly() {
     let error = read_dsn("(pcb (mystery_feature on))").unwrap_err();
     assert!(matches!(error, RouterError::UnsupportedDialect { .. }));

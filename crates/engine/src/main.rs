@@ -12,7 +12,7 @@ use std::path::PathBuf;
 #[command(name = "humming-engine")]
 #[command(version)]
 #[command(
-    about = "HummingPCB engine worker — KiCad, Freerouting, parts, board building and verification"
+    about = "HummingPCB engine worker — KiCad, native Rust routing, parts, board building and verification"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -42,7 +42,7 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Autoroute a board through Freerouting.
+    /// Autoroute a board with the native Rust router.
     Route {
         #[arg(long)]
         pcb: PathBuf,

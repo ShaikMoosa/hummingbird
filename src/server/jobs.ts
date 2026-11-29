@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { runEngine } from '../engine/client.ts';
+import type { RouteResult } from '../engine/autoroute.ts';
 import { resolveProject, type DrcResult, type ProjectWorkspace } from './engine.ts';
 
 export type JobStage = 'queued' | 'building' | 'routing' | 'verifying' | 'completed' | 'failed';
 
 export interface BuildJobResult {
   build: { components: number; nets: number; unconnected: number; boardPath: string };
-  route: { unconnected: number; errors: number; routedPath: string };
+  route: RouteResult;
   drc: DrcResult;
 }
 
