@@ -11,3 +11,8 @@ humming-router-io = { path = "../io" }
 humming-router-types = { path = "../types" }
 serde.workspace = true
 serde_json.workspace = true
+
+[[bench]]
+name = "router"
+path = "../../../benches/router.rs"
+harness = false

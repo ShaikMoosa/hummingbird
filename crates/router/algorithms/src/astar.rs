@@ -1,7 +1,6 @@
 use crate::visibility::{NodeId, SearchGraph};
-use humming_router_types::Nm;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 #[derive(Debug, Clone, Copy)]
 pub struct CostModel {
@@ -22,7 +21,7 @@ impl Default for CostModel {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct State {
-    node: NodeId,
+    node: usize,
     direction: u8,
 }
 
@@ -78,27 +77,81 @@ pub fn astar(
     goal: NodeId,
     costs: &CostModel,
 ) -> Option<Vec<NodeId>> {
-    if !graph.nodes.iter().any(|node| node.id == goal) {
-        return None;
-    }
-    let mut adjacency: BTreeMap<NodeId, Vec<(NodeId, Nm)>> = BTreeMap::new();
-    for edge in &graph.edges {
-        adjacency
-            .entry(edge.from)
-            .or_default()
-            .push((edge.to, edge.length));
-    }
-    for neighbors in adjacency.values_mut() {
-        neighbors.sort_by_key(|(node, _)| *node);
-    }
-    let positions = graph
+    let contiguous_offset = if graph
         .nodes
         .iter()
-        .map(|node| (node.id, node.position))
-        .collect::<BTreeMap<_, _>>();
-    let position = |id: NodeId| positions[&id];
+        .enumerate()
+        .all(|(index, node)| node.id == NodeId(index as u64 + 1))
+    {
+        Some(1_u64)
+    } else if graph
+        .nodes
+        .iter()
+        .enumerate()
+        .all(|(index, node)| node.id == NodeId(index as u64))
+    {
+        Some(0_u64)
+    } else {
+        None
+    };
+    let (node_ids, positions, node_map) = if contiguous_offset.is_some() {
+        (
+            graph.nodes.iter().map(|node| node.id).collect::<Vec<_>>(),
+            graph
+                .nodes
+                .iter()
+                .map(|node| node.position)
+                .collect::<Vec<_>>(),
+            BTreeMap::new(),
+        )
+    } else {
+        let node_ids = graph
+            .nodes
+            .iter()
+            .map(|node| node.id)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let mut positions_by_id = BTreeMap::new();
+        for node in &graph.nodes {
+            positions_by_id.insert(node.id, node.position);
+        }
+        let positions = node_ids
+            .iter()
+            .map(|id| positions_by_id[id])
+            .collect::<Vec<_>>();
+        let node_map = node_ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| (*id, index))
+            .collect::<BTreeMap<_, _>>();
+        (node_ids, positions, node_map)
+    };
+    let node_index = |id: NodeId| {
+        if let Some(offset) = contiguous_offset {
+            id.0.checked_sub(offset)
+                .filter(|index| (*index as usize) < node_ids.len())
+                .map(|index| index as usize)
+        } else {
+            node_map.get(&id).copied()
+        }
+    };
+    let start_index = node_index(start)?;
+    let goal_index = node_index(goal)?;
+    let mut adjacency = vec![Vec::new(); node_ids.len()];
+    for edge in &graph.edges {
+        let (Some(from), Some(to)) = (node_index(edge.from), node_index(edge.to)) else {
+            continue;
+        };
+        adjacency[from].push((to, edge.length));
+    }
+    for neighbors in &mut adjacency {
+        neighbors.sort_by_key(|(node, _)| *node);
+    }
+    let state_count = node_ids.len().checked_mul(5)?;
+    let state_index = |state: State| state.node * 5 + state.direction as usize;
     let start_state = State {
-        node: start,
+        node: start_index,
         direction: 0,
     };
     let mut open = BinaryHeap::new();
@@ -106,24 +159,25 @@ pub fn astar(
         f: 0.0,
         state: start_state,
     });
-    let mut g_score: BTreeMap<State, f64> = BTreeMap::from([(start_state, 0.0)]);
-    let mut came_from: BTreeMap<State, State> = BTreeMap::new();
+    let mut g_score = vec![f64::INFINITY; state_count];
+    let mut came_from: Vec<Option<State>> = vec![None; state_count];
+    g_score[state_index(start_state)] = 0.0;
 
     while let Some(item) = open.pop() {
         let state = item.state;
-        if state.node == goal {
-            let mut path = vec![state.node];
+        if state.node == goal_index {
+            let mut path = vec![node_ids[state.node]];
             let mut current = state;
-            while let Some(previous) = came_from.get(&current).copied() {
-                path.push(previous.node);
+            while let Some(previous) = came_from[state_index(current)] {
+                path.push(node_ids[previous.node]);
                 current = previous;
             }
             path.reverse();
             return Some(path);
         }
-        let current_g = *g_score.get(&state).unwrap_or(&f64::INFINITY);
-        for (next, length) in adjacency.get(&state.node).into_iter().flatten() {
-            let next_direction = direction(position(state.node), position(*next));
+        let current_g = g_score[state_index(state)];
+        for (next, length) in &adjacency[state.node] {
+            let next_direction = direction(positions[state.node], positions[*next]);
             let bend = state.direction != 0 && state.direction != next_direction;
             let tentative = current_g
                 + costs.length_weight * length.as_i64() as f64
@@ -132,10 +186,11 @@ pub fn astar(
                 node: *next,
                 direction: next_direction,
             };
-            if tentative < *g_score.get(&next_state).unwrap_or(&f64::INFINITY) {
-                g_score.insert(next_state, tentative);
-                came_from.insert(next_state, state);
-                let h = heuristic(position(*next), position(goal));
+            let next_index = state_index(next_state);
+            if tentative < g_score[next_index] {
+                g_score[next_index] = tentative;
+                came_from[next_index] = Some(state);
+                let h = heuristic(positions[*next], positions[goal_index]);
                 open.push(QueueItem {
                     f: tentative + costs.length_weight * h,
                     state: next_state,

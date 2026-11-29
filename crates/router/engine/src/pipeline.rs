@@ -411,6 +411,7 @@ fn route_pass(
     let mut ripups = seed.ripups;
     let mut next_id = seed.next_id;
     let mut remaining_budget = budget;
+    let relaxed = std::cell::OnceCell::new();
     let connection_indices = connections
         .iter()
         .enumerate()
@@ -434,10 +435,15 @@ fn route_pass(
         let Some((candidate, _, accepted_next)) =
             find_route_plan(&working, connection, layers, width, clearance, next_id)?
         else {
-            let mut relaxed = working.clone();
-            relaxed.existing_routes = board.existing_routes.clone();
+            let relaxed_board = relaxed.get_or_init(|| board.clone());
             let negotiation = select_negotiation_candidate(
-                &working, &relaxed, connection, layers, width, clearance, next_id,
+                &working,
+                relaxed_board,
+                connection,
+                layers,
+                width,
+                clearance,
+                next_id,
             )?;
             if let Some((candidate, _, _)) = negotiation {
                 let conflicts_for = |candidate: &[RouteItem],
@@ -471,9 +477,9 @@ fn route_pass(
                         if other_index == index || routed_ids.contains(&other.id) {
                             continue;
                         }
-                        let (other_width, other_clearance) = net_rules(&relaxed, other.net);
+                        let (other_width, other_clearance) = net_rules(relaxed_board, other.net);
                         let Some((other_candidate, _, _)) = find_route_plan(
-                            &relaxed,
+                            relaxed_board,
                             other,
                             layers,
                             other_width,
@@ -623,7 +629,7 @@ pub fn route(
     }
     let mut best: Option<PassResult> = None;
     let mut best_history = None;
-    let mut history = BoardHistory::default();
+    let mut history = BoardHistory::bounded(1);
     let mut memory = RipupMemory::default();
     let mut stagnant_passes = 0_u32;
     let mut passes_used = 0;
@@ -668,7 +674,7 @@ pub fn route(
             .map(|current| result.score < current.score)
             .unwrap_or(true);
         if replace {
-            history = BoardHistory::default();
+            history = BoardHistory::bounded(1);
             best_history = Some(history.push(snapshot));
             best = Some(result);
             stagnant_passes = 0;
