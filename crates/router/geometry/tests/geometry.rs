@@ -42,6 +42,20 @@ fn spatial_queries_are_sorted_and_exact_at_the_envelope_boundary() {
 }
 
 #[test]
+fn spatial_query_reuses_a_sorted_buffer() {
+    let mut index = SpatialIndex::new();
+    index.insert(9, Rect::new(point(20, 20), point(30, 30)));
+    index.insert(2, Rect::new(point(0, 0), point(10, 10)));
+    index.insert(5, Rect::new(point(10, 0), point(20, 10)));
+    let mut ids = vec![99, 100];
+
+    index.query_rect_into(Rect::new(point(0, 0), point(10, 10)), &mut ids);
+    assert_eq!(ids, vec![2, 5]);
+    index.query_rect_into(Rect::new(point(100, 100), point(101, 101)), &mut ids);
+    assert!(ids.is_empty());
+}
+
+#[test]
 fn polygon_bounds_include_every_vertex() {
     let polygon = Polygon::new(vec![
         point(10, 10),

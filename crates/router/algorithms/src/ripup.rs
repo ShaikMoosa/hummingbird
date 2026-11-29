@@ -202,15 +202,48 @@ pub struct BoardSnapshot {
     pub ripups: u64,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoardHistory {
-    snapshots: Vec<BoardSnapshot>,
+    snapshots: BTreeMap<usize, BoardSnapshot>,
+    next_snapshot: usize,
+    limit: usize,
+}
+
+impl Default for BoardHistory {
+    fn default() -> Self {
+        Self {
+            snapshots: BTreeMap::new(),
+            next_snapshot: 0,
+            limit: usize::MAX,
+        }
+    }
 }
 
 impl BoardHistory {
+    pub fn bounded(limit: usize) -> Self {
+        Self {
+            snapshots: BTreeMap::new(),
+            next_snapshot: 0,
+            limit: limit.max(1),
+        }
+    }
+
     pub fn push(&mut self, snapshot: BoardSnapshot) -> usize {
-        self.snapshots.push(snapshot);
-        self.snapshots.len() - 1
+        let id = self.next_snapshot;
+        self.next_snapshot = self.next_snapshot.saturating_add(1);
+        self.snapshots.insert(id, snapshot);
+        if self.snapshots.len() > self.limit {
+            self.snapshots.pop_first();
+        }
+        id
+    }
+
+    pub fn len(&self) -> usize {
+        self.snapshots.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.snapshots.is_empty()
     }
 
     pub fn restore(&self, snapshot: usize) -> Result<BoardSnapshot, RouterError> {
@@ -222,7 +255,7 @@ pub fn restore_history(
     history: &BoardHistory,
     snapshot: usize,
 ) -> Result<BoardSnapshot, RouterError> {
-    history.snapshots.get(snapshot).cloned().ok_or_else(|| {
+    history.snapshots.get(&snapshot).cloned().ok_or_else(|| {
         RouterError::Validation(format!("unknown board history snapshot {snapshot}"))
     })
 }

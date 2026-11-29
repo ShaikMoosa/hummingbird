@@ -177,6 +177,37 @@ fn history_restore_returns_immutable_deterministic_snapshots() {
 }
 
 #[test]
+fn bounded_history_evicts_oldest_snapshots_with_stable_ids() {
+    let board = board();
+    let snapshot = |id| BoardSnapshot {
+        board: board.clone(),
+        routes: vec![track(id, net(&board, "SIG"))],
+        route_owners: BTreeMap::from([(CopperItemId(id), ConnectionId(id))]),
+        routed: BTreeSet::from([ConnectionId(id)]),
+        next_id: id + 1,
+        ripups: id,
+    };
+    let mut history = BoardHistory::bounded(2);
+
+    assert_eq!(history.push(snapshot(1)), 0);
+    assert_eq!(history.push(snapshot(2)), 1);
+    assert_eq!(history.push(snapshot(3)), 2);
+    assert_eq!(history.len(), 2);
+    assert!(matches!(
+        restore_history(&history, 0),
+        Err(RouterError::Validation(_))
+    ));
+    assert_eq!(
+        restore_history(&history, 1).unwrap().routes,
+        snapshot(2).routes
+    );
+    assert_eq!(
+        restore_history(&history, 2).unwrap().routes,
+        snapshot(3).routes
+    );
+}
+
+#[test]
 fn over_ripup_blockers_are_not_selected() {
     let board = board();
     let sig = net(&board, "SIG");

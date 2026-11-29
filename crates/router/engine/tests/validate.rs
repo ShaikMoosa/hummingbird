@@ -4,7 +4,9 @@ use humming_router_algorithms::visibility::build_visibility_graph;
 use humming_router_engine::validate::validate_routes;
 use humming_router_geometry::Point;
 use humming_router_io::read_dsn;
-use humming_router_types::{LayerId, NetId, Nm, RouteItem, RouterError, ViolationKind};
+use humming_router_types::{
+    LayerId, NetId, Nm, PadId, RouteItem, RouterError, Track, ViolationKind,
+};
 
 fn board() -> humming_router_types::RoutingBoard {
     read_dsn(include_str!("../../../../fixtures/router/obstacles.dsn")).unwrap()
@@ -376,6 +378,59 @@ fn pairwise_clearance_uses_the_stricter_net_rule() {
     assert!(validate_routes(&board, &candidate)
         .iter()
         .any(|violation| violation.kind == ViolationKind::Clearance));
+}
+
+#[test]
+fn negative_clearance_uses_a_full_obstacle_scan() {
+    let mut board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    board.existing_routes.clear();
+    board.fixed_copper.clear();
+    let vcc = board.nets.iter().find(|net| net.name == "VCC").unwrap().id;
+    let gnd = board.nets.iter().find(|net| net.name == "GND").unwrap().id;
+    for class in &mut board.classes {
+        class.clearance.minimum = Nm::from_nm(-1);
+    }
+    for pad in &mut board.pads {
+        pad.net = Some(vcc);
+    }
+    let template = board.pads[0].clone();
+    for id in 100..130 {
+        let mut pad = template.clone();
+        pad.id = PadId(id);
+        pad.net = Some(vcc);
+        pad.layers = vec![LayerId(0)];
+        board.pads.push(pad);
+    }
+    let mut remote = template.clone();
+    remote.id = PadId(200);
+    remote.net = Some(gnd);
+    remote.position = humming_router_types::Position {
+        x: Nm::from_nm(0),
+        y: Nm::from_nm(i64::MAX - 1_000),
+    };
+    remote.layers = vec![LayerId(0)];
+    board.pads.push(remote);
+    let candidate = RouteItem::Track(Track {
+        id: humming_router_types::CopperItemId(1),
+        net: vcc,
+        layer: LayerId(0),
+        start: humming_router_types::Position {
+            x: Nm::from_nm(10_000_000),
+            y: Nm::from_nm(-5_000_000),
+        },
+        end: humming_router_types::Position {
+            x: Nm::from_nm(11_000_000),
+            y: Nm::from_nm(-5_000_000),
+        },
+        width: Nm::from_nm(200_000),
+        fixed: false,
+    });
+
+    let violations = humming_router_engine::validate::validate_routes(&board, &[candidate]);
+    assert!(violations.iter().any(|violation| {
+        violation.kind == ViolationKind::Clearance
+            && violation.description == "route violates clearance at pad"
+    }));
 }
 
 #[test]

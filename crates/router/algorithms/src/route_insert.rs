@@ -1,5 +1,5 @@
 use humming_router_geometry::{
-    clearance_ok, shapes_intersect, Circle, Point, Rect, Segment, Shape,
+    clearance_ok, shapes_intersect, Circle, Point, Rect, Segment, Shape, SpatialIndex,
 };
 use humming_router_types::{
     CopperItem, CopperItemId, LayerId, NetId, Nm, Pad, PadShape, Position, RouteItem, RouterError,
@@ -7,6 +7,8 @@ use humming_router_types::{
     DEFAULT_EDGE_CLEARANCE,
 };
 use std::collections::BTreeSet;
+
+const SPATIAL_VALIDATION_THRESHOLD: usize = 32;
 
 fn point(position: Position) -> Point {
     Point::new(position.x, position.y)
@@ -363,22 +365,60 @@ pub fn conflicting_route_ids(board: &RoutingBoard, routes: &[RouteItem]) -> BTre
 pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violation> {
     let mut violations = Vec::new();
     let bounds = outline_bounds(board);
-    let mut existing = Vec::new();
+    struct IndexedObstacle {
+        net: NetId,
+        shape: Shape,
+        layers: Vec<LayerId>,
+        source: &'static str,
+    }
+    let negative_clearance = board
+        .classes
+        .iter()
+        .any(|class| class.clearance.minimum.as_i64() < 0);
+    let use_spatial = !negative_clearance
+        && board.pads.len() + board.fixed_copper.len() + board.existing_routes.len()
+            >= SPATIAL_VALIDATION_THRESHOLD;
+    let mut spatial = SpatialIndex::new();
+    let mut obstacles = Vec::new();
+    let mut insert_obstacle =
+        |net: NetId, shape: Shape, layers: Vec<LayerId>, source: &'static str| {
+            let id = obstacles.len() as u64;
+            if use_spatial {
+                spatial.insert(id, shape.bounds());
+            }
+            obstacles.push(IndexedObstacle {
+                net,
+                shape,
+                layers,
+                source,
+            });
+        };
+    for pad in &board.pads {
+        if let Some(net) = pad.net {
+            insert_obstacle(net, pad_shape(pad), pad.layers.clone(), "pad");
+        }
+    }
     for item in &board.fixed_copper {
         match item {
             CopperItem::Track(track) => {
-                existing.push((track.net, track_shape(track), vec![track.layer]));
+                insert_obstacle(
+                    track.net,
+                    track_shape(track),
+                    vec![track.layer],
+                    "existing copper",
+                );
             }
             CopperItem::Via(via) => {
                 if let Some(stack) = board.vias.iter().find(|stack| stack.id == via.stack) {
-                    existing.push((
+                    insert_obstacle(
                         via.net,
                         Shape::Circle(Circle::new(
                             point(via.position),
                             Nm::from_nm(stack.diameter.as_i64() / 2),
                         )),
                         stack.span.to_vec(),
-                    ));
+                        "existing copper",
+                    );
                 }
             }
         }
@@ -386,12 +426,21 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
     for route in &board.existing_routes {
         if let Some(shape) = route_shape(route, board) {
             if let Some(layers) = route_layers(route, board) {
-                existing.push((route_net(route), shape, layers));
+                insert_obstacle(route_net(route), shape, layers, "existing copper");
             }
         }
     }
-
-    let mut accepted: Vec<(NetId, Shape, Vec<LayerId>)> = Vec::new();
+    drop(insert_obstacle);
+    let max_clearance = if negative_clearance {
+        Nm::from_nm(i64::MAX)
+    } else {
+        board
+            .classes
+            .iter()
+            .map(|class| class.clearance.minimum)
+            .fold(Nm::ZERO, Nm::max)
+    };
+    let mut candidate_ids = Vec::new();
     for route in routes {
         let net = route_net(route);
         let item = route_id(route);
@@ -521,45 +570,50 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             }
         }
 
-        let mut check =
-            |other_net: NetId, other_shape: &Shape, other_layers: &[LayerId], source: &str| {
-                if other_net == net || !layers_overlap(&layers, other_layers) {
-                    return;
+        let mut check_obstacle = |obstacle: &IndexedObstacle| {
+            if obstacle.net == net || !layers_overlap(&layers, &obstacle.layers) {
+                return;
+            }
+            let clearance = pairwise_clearance(board, net, obstacle.net);
+            if shapes_intersect(&shape, &obstacle.shape) {
+                violations.push(violation(
+                    ViolationKind::Short,
+                    item,
+                    net,
+                    format!("route shorts another net at {}", obstacle.source),
+                ));
+            } else if !clearance_ok(&shape, &obstacle.shape, clearance) {
+                violations.push(violation(
+                    ViolationKind::Clearance,
+                    item,
+                    net,
+                    format!("route violates clearance at {}", obstacle.source),
+                ));
+            }
+        };
+        if use_spatial {
+            spatial.query_rect_into(shape.bounds().expanded(max_clearance), &mut candidate_ids);
+            for id in &candidate_ids {
+                if let Some(obstacle) = obstacles.get(*id as usize) {
+                    check_obstacle(obstacle);
                 }
-                let clearance = pairwise_clearance(board, net, other_net);
-                if shapes_intersect(&shape, other_shape) {
-                    violations.push(violation(
-                        ViolationKind::Short,
-                        item,
-                        net,
-                        format!("route shorts another net at {source}"),
-                    ));
-                } else if !clearance_ok(&shape, other_shape, clearance) {
-                    violations.push(violation(
-                        ViolationKind::Clearance,
-                        item,
-                        net,
-                        format!("route violates clearance at {source}"),
-                    ));
-                }
-            };
-        for pad in &board.pads {
-            if let Some(pad_net) = pad.net {
-                check(pad_net, &pad_shape(pad), &pad.layers, "pad");
+            }
+        } else {
+            for obstacle in &obstacles {
+                check_obstacle(obstacle);
             }
         }
-        for (other_net, other_shape, other_layers) in &existing {
-            check(*other_net, other_shape, other_layers, "existing copper");
+        drop(check_obstacle);
+        let id = obstacles.len() as u64;
+        if use_spatial {
+            spatial.insert(id, shape.bounds());
         }
-        for (other_net, other_shape, other_layers) in &accepted {
-            check(
-                *other_net,
-                other_shape,
-                other_layers,
-                "another inserted route",
-            );
-        }
-        accepted.push((net, shape, layers));
+        obstacles.push(IndexedObstacle {
+            net,
+            shape,
+            layers,
+            source: "another inserted route",
+        });
     }
     violations.sort_by(|a, b| {
         a.item

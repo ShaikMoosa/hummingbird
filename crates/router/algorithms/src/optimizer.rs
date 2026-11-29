@@ -349,34 +349,39 @@ fn validate_input(board: &RoutingBoard, routes: &[RouteItem]) -> Result<(), Rout
 }
 
 pub fn count_bends(routes: &[RouteItem]) -> u64 {
-    let tracks = routes
-        .iter()
-        .filter_map(|route| match route {
-            RouteItem::Track(track) => Some(track),
-            RouteItem::Via(_) => None,
-        })
-        .collect::<Vec<_>>();
-    let mut contacts = BTreeSet::<(NetId, LayerId, Point)>::new();
-    for track in &tracks {
-        contacts.insert((track.net, track.layer, point(track.start)));
-        contacts.insert((track.net, track.layer, point(track.end)));
+    let mut groups = BTreeMap::<(NetId, LayerId), Vec<&Track>>::new();
+    for route in routes {
+        if let RouteItem::Track(track) = route {
+            groups
+                .entry((track.net, track.layer))
+                .or_default()
+                .push(track);
+        }
     }
-    contacts
-        .into_iter()
-        .filter(|(net, layer, contact)| {
+    let mut bends = 0_u64;
+    for ((net, layer), tracks) in groups {
+        let mut contacts = BTreeSet::new();
+        for track in &tracks {
+            contacts.insert(point(track.start));
+            contacts.insert(point(track.end));
+        }
+        for contact in contacts {
             let mut incident = 0_usize;
             let mut horizontal = false;
             let mut vertical = false;
             for track in &tracks {
-                if track.net == *net && track.layer == *layer && point_on_track(*contact, track) {
+                if track.net == net && track.layer == layer && point_on_track(contact, track) {
                     incident += 1;
                     vertical |= track.start.x == track.end.x;
                     horizontal |= track.start.y == track.end.y;
                 }
             }
-            incident >= 2 && horizontal && vertical
-        })
-        .count() as u64
+            if incident >= 2 && horizontal && vertical {
+                bends += 1;
+            }
+        }
+    }
+    bends
 }
 
 pub fn score_routes(
