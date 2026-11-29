@@ -1,4 +1,5 @@
 pub mod astar;
+pub mod differential;
 pub mod expansion;
 pub mod fanout;
 pub mod layers;
