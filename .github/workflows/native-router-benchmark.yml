@@ -1,0 +1,35 @@
+name: Native Router Benchmark
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release router
+        run: cargo build --release -p humming-router-cli
+      - name: Test router CLI
+        run: cargo test -p humming-router-cli
+      - name: Enforce benchmark quality gates
+        run: target/release/humming-router bench --cases fixtures/router/benchmark/cases.json --out target/benchmark-report.json
+      - name: Test benchmark contract and regressions
+        run: node --test --experimental-strip-types tests/native-router-benchmark.test.ts
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-router-benchmark-report
+          path: target/benchmark-report.json
+          if-no-files-found: ignore

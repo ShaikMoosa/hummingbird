@@ -9,9 +9,11 @@ struct Args {
     cases: PathBuf,
     #[arg(long)]
     out: PathBuf,
+    #[arg(long)]
+    update_baseline: bool,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
-    humming_router_cli::run_bench(&args.cases, &args.out)
+    humming_router_cli::run_bench(&args.cases, &args.out, args.update_baseline)
 }

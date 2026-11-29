@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "baseline": "baseline.json",
+  "thresholds": {
+    "maxTraceLengthRegressionPercent": 5,
+    "maxViasRegressionPercent": 10,
+    "maxBendsRegressionPercent": 10,
+    "maxScoreRegressionPercent": 5
+  },
+  "sets": {
+    "productAcceptance": [
+      "attiny85",
+      "multilayer-2",
+      "multilayer-4",
+      "multilayer-6",
+      "bga-escape",
+      "differential",
+      "zone-microvia"
+    ],
+    "tierA": [
+      "two-layer",
+      "four-layer",
+      "multilayer-2",
+      "obstacles",
+      "ratsnest",
+      "tier-a-crossing"
+    ]
+  },
+  "cases": [
+    {
+      "name": "attiny85",
+      "dsn": "attiny85.dsn",
+      "sets": ["productAcceptance"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "multilayer-2",
+      "dsn": "../multilayer/multilayer-2.dsn",
+      "sets": ["productAcceptance", "tierA"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "multilayer-4",
+      "dsn": "../multilayer/multilayer-4.dsn",
+      "sets": ["productAcceptance"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "multilayer-6",
+      "dsn": "../multilayer/multilayer-6.dsn",
+      "sets": ["productAcceptance"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "bga-escape",
+      "dsn": "../bga-escape.dsn",
+      "sets": ["productAcceptance"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "differential",
+      "dsn": "../differential.dsn",
+      "sets": ["productAcceptance"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "zone-microvia",
+      "dsn": "../zone-microvia.dsn",
+      "sets": ["productAcceptance"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "two-layer",
+      "dsn": "../two-layer.dsn",
+      "sets": ["tierA"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "four-layer",
+      "dsn": "../four-layer.dsn",
+      "sets": ["tierA"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "obstacles",
+      "dsn": "../obstacles.dsn",
+      "sets": ["tierA"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "ratsnest",
+      "dsn": "../ratsnest.dsn",
+      "sets": ["tierA"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    },
+    {
+      "name": "tier-a-crossing",
+      "dsn": "tier-a-crossing.dsn",
+      "sets": ["tierA"],
+      "source": { "kind": "project-original", "license": "project-original" }
+    }
+  ]
+}
