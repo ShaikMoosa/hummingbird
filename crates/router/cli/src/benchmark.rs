@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
-use std::ffi::c_void;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -94,7 +93,8 @@ fn allocation_metrics() -> (u64, u64) {
 
 #[cfg(windows)]
 mod cpu_clock {
-    use super::{c_void, Duration};
+    use super::Duration;
+    use std::ffi::c_void;
 
     #[repr(C)]
     #[derive(Default)]
@@ -169,7 +169,7 @@ mod cpu_clock {
         }
         Some(Duration::new(
             value.seconds.max(0) as u64,
-            value.nanoseconds.max(0) as u64,
+            value.nanoseconds.max(0).min(999_999_999) as u32,
         ))
     }
 }
