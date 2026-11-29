@@ -242,13 +242,43 @@ fn parse_via_name(name: &str) -> Result<(Vec<u16>, Nm, Nm), RouterError> {
         .ok_or_else(|| RouterError::InvalidBoard(format!("invalid via name {name}")))?;
     let span = &name[open + 1..close];
     let mut layers = Vec::new();
-    for part in span.split(['-', ',']) {
-        layers.push(
-            part.parse::<u16>()
-                .map_err(|_| RouterError::InvalidBoard(format!("invalid via span {name}")))?,
-        );
+    for part in span.split(',') {
+        if let Some((start, end)) = part.split_once('-') {
+            let start = start
+                .parse::<u16>()
+                .map_err(|_| RouterError::InvalidBoard(format!("invalid via span {name}")))?;
+            let end = end
+                .parse::<u16>()
+                .map_err(|_| RouterError::InvalidBoard(format!("invalid via span {name}")))?;
+            if start > end {
+                return Err(RouterError::InvalidBoard(format!(
+                    "invalid via span {name}"
+                )));
+            }
+            layers.extend(start..=end);
+        } else {
+            layers.push(
+                part.parse::<u16>()
+                    .map_err(|_| RouterError::InvalidBoard(format!("invalid via span {name}")))?,
+            );
+        }
     }
-    let sizes = &name[close + 2..];
+    let mut seen = BTreeSet::new();
+    for layer in &layers {
+        if !seen.insert(*layer) {
+            return Err(RouterError::InvalidBoard(format!(
+                "duplicate layer in via span {name}"
+            )));
+        }
+    }
+    if name.as_bytes().get(close + 1) != Some(&b'_') {
+        return Err(RouterError::InvalidBoard(format!(
+            "invalid via size suffix {name}"
+        )));
+    }
+    let sizes = name
+        .get(close + 2..)
+        .ok_or_else(|| RouterError::InvalidBoard(format!("invalid via size suffix {name}")))?;
     let sizes = sizes.split('_').next().unwrap_or(sizes);
     let mut values = sizes.split(':');
     let diameter = parse_scaled(values.next().unwrap_or("0"), 1000)?;
@@ -292,6 +322,30 @@ fn parse_structure(items: List<'_>, scale: i64) -> Result<StructureData, RouterE
         }
     }
     layers.sort_by_key(|layer| layer.index);
+    for via in &vias {
+        if via.span.len() < 2 {
+            return Err(RouterError::InvalidBoard(format!(
+                "via {} must span at least two layers",
+                via.name
+            )));
+        }
+        if via
+            .span
+            .iter()
+            .any(|layer| !layers.iter().any(|candidate| candidate.id == *layer))
+        {
+            return Err(RouterError::InvalidBoard(format!(
+                "via {} references an unknown layer",
+                via.name
+            )));
+        }
+        if via.diameter.as_i64() <= 0 || via.drill.as_i64() <= 0 || via.drill >= via.diameter {
+            return Err(RouterError::InvalidBoard(format!(
+                "via {} has invalid drill or diameter",
+                via.name
+            )));
+        }
+    }
     let fallback = Nm::from_nm(200 * scale);
     let (width, clearance) = rule.unwrap_or((
         RuleWidth {
