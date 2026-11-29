@@ -723,6 +723,13 @@ fn collect_obstacles(
             }
         }
     }
+    for zone in crate::zones::zone_obstacles(board, net, layer, half_width, own_clearance)? {
+        obstacles.push(Obstacle {
+            expanded: offset_shape(&zone.original, zone.clearance)?,
+            original: zone.original,
+            clearance: zone.clearance,
+        });
+    }
     obstacles.sort_by(|a, b| {
         shape_key(&a.original)
             .cmp(&shape_key(&b.original))

@@ -1,6 +1,7 @@
 use delaunator::{triangulate, Point as DelaunayPoint};
-use humming_router_types::{ConnectionId, Net, Nm, Pad, PadId, RouterError, RoutingBoard};
-use std::collections::BTreeSet;
+use humming_router_geometry::shapes_intersect;
+use humming_router_types::{ConnectionId, Net, NetId, Nm, Pad, PadId, RouterError, RoutingBoard};
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Connection {
@@ -83,7 +84,74 @@ fn candidate_edges(pads: &[Pad]) -> BTreeSet<(usize, usize)> {
     edges
 }
 
+fn join_zone_connected_pads(
+    board: &RoutingBoard,
+    net: NetId,
+    pads: &[Pad],
+    union: &mut UnionFind,
+) -> Result<(), RouterError> {
+    let mut copper = Vec::new();
+    for zone in board.zones.iter().filter(|zone| zone.net == Some(net)) {
+        if !board
+            .plane_rules
+            .iter()
+            .any(|rule| rule.zone == zone.id && rule.connect)
+        {
+            continue;
+        }
+        for layer in &zone.layers {
+            for shape in crate::zones::zone_shapes(zone)? {
+                copper.push((*layer, shape));
+            }
+        }
+    }
+    let mut parent = (0..copper.len()).collect::<Vec<_>>();
+    fn root(parent: &mut [usize], value: usize) -> usize {
+        if parent[value] != value {
+            let root = root(parent, parent[value]);
+            parent[value] = root;
+        }
+        parent[value]
+    }
+    for a in 0..copper.len() {
+        for b in a + 1..copper.len() {
+            if copper[a].0 == copper[b].0 && shapes_intersect(&copper[a].1, &copper[b].1) {
+                let a = root(&mut parent, a);
+                let b = root(&mut parent, b);
+                parent[b] = a;
+            }
+        }
+    }
+    let mut components = BTreeMap::<usize, Vec<usize>>::new();
+    for index in 0..copper.len() {
+        components
+            .entry(root(&mut parent, index))
+            .or_default()
+            .push(index);
+    }
+    for component in components.into_values() {
+        let mut connected_pad = None;
+        for (index, pad) in pads.iter().enumerate() {
+            if component.iter().any(|copper_index| {
+                pad.layers.contains(&copper[*copper_index].0)
+                    && shapes_intersect(
+                        &crate::route_insert::pad_shape(pad),
+                        &copper[*copper_index].1,
+                    )
+            }) {
+                if let Some(first) = connected_pad {
+                    union.union(first, index);
+                } else {
+                    connected_pad = Some(index);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn build_net_connections(
+    board: &RoutingBoard,
     net: &Net,
     pads: &[Pad],
     next_id: &mut u64,
@@ -124,6 +192,14 @@ fn build_net_connections(
     candidates.dedup();
 
     let mut union = UnionFind::new(net_pads.len());
+    join_zone_connected_pads(board, net.id, &net_pads, &mut union)?;
+    let component_count = (0..net_pads.len())
+        .map(|index| union.root(index))
+        .collect::<BTreeSet<_>>()
+        .len();
+    if component_count <= 1 {
+        return Ok(Vec::new());
+    }
     let mut connections = Vec::new();
     for (a, b) in candidates {
         if !union.union(a, b) {
@@ -139,11 +215,11 @@ fn build_net_connections(
             length: Nm::from_nm(length),
         });
         *next_id += 1;
-        if connections.len() == net_pads.len() - 1 {
+        if connections.len() == component_count - 1 {
             break;
         }
     }
-    if connections.len() != net_pads.len() - 1 {
+    if connections.len() != component_count - 1 {
         return Err(RouterError::Geometry(format!(
             "failed to connect every pad on net {}",
             net.name
@@ -158,7 +234,12 @@ pub fn build_ratsnest(board: &RoutingBoard) -> Result<Vec<Connection>, RouterErr
     let mut connections = Vec::new();
     let mut next_id = 1;
     for net in nets {
-        connections.extend(build_net_connections(net, &board.pads, &mut next_id)?);
+        connections.extend(build_net_connections(
+            board,
+            net,
+            &board.pads,
+            &mut next_id,
+        )?);
     }
     Ok(connections)
 }

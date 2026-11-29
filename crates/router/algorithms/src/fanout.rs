@@ -295,6 +295,7 @@ fn compatible_stacks(
             && stack.diameter.as_i64() > 0
             && stack.drill.as_i64() > 0
             && stack.drill < stack.diameter
+            && crate::layers::microvia_rule_allows(board, stack, &[source, target])
     };
     if let Some(id) = config.via_stack {
         let stack = board
@@ -303,10 +304,7 @@ fn compatible_stacks(
             .find(|stack| stack.id == id)
             .ok_or_else(|| RouterError::InvalidBoard(format!("unknown via stack {}", id.0)))?;
         if !compatible(stack) {
-            return Err(RouterError::InvalidRules(format!(
-                "via stack {} cannot connect layers {} and {}",
-                id.0, source.0, target.0
-            )));
+            return Ok(Vec::new());
         }
         return Ok(vec![id]);
     }
@@ -440,11 +438,13 @@ pub fn plan_fanout(board: &RoutingBoard, config: &FanoutConfig) -> Result<Fanout
                     RouterError::InvalidBoard("fanout pad has no signal layer".into())
                 })?;
             let mut selected = None;
+            let mut saw_compatible_stack = false;
             for target in reachable_targets(board, source, config) {
                 let stacks = compatible_stacks(board, net, source, target, config)?;
                 if stacks.is_empty() {
                     continue;
                 }
+                saw_compatible_stack = true;
                 let mut directions = [
                     Direction::East,
                     Direction::West,
@@ -493,6 +493,12 @@ pub fn plan_fanout(board: &RoutingBoard, config: &FanoutConfig) -> Result<Fanout
                 }
             }
             let Some((target, direction, exit, track, via, stack)) = selected else {
+                if !saw_compatible_stack {
+                    return Err(RouterError::InvalidRules(format!(
+                        "no via stack satisfies the layer and microvia rules for pad {}",
+                        pad.id.0
+                    )));
+                }
                 return Err(RouterError::Geometry(format!(
                     "unable to escape pad {} on net {}",
                     pad.id.0, net.0

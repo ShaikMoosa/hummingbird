@@ -120,6 +120,90 @@ fn dsn_via_and_class_order_does_not_change_the_canonical_board() {
 }
 
 #[test]
+fn dsn_imports_zones_plane_rules_and_microvia_rules() {
+    let board = read_dsn(include_str!(
+        "../../../../fixtures/router/zone-microvia.dsn"
+    ))
+    .unwrap();
+    assert_eq!(board.zones.len(), 1);
+    assert_eq!(
+        board.zones[0].net,
+        board
+            .nets
+            .iter()
+            .find(|net| net.name == "OTHER")
+            .map(|net| net.id)
+    );
+    assert_eq!(board.zones[0].layers, vec![LayerId(1)]);
+    assert_eq!(board.zones[0].segments.len(), 4);
+    assert_eq!(board.plane_rules.len(), 1);
+    assert_eq!(board.plane_rules[0].zone, board.zones[0].id);
+    assert!(board.plane_rules[0].connect);
+    assert_eq!(board.plane_rules[0].clearance.as_i64(), 300_000);
+    assert_eq!(board.microvia_rules.len(), 1);
+    assert_eq!(board.microvia_rules[0].from, LayerId(0));
+    assert_eq!(board.microvia_rules[0].to, LayerId(1));
+    assert_eq!(
+        board.microvia_rules[0].stack,
+        board
+            .vias
+            .iter()
+            .find(|via| via.name == "MicroVia[0-1]_300:150_um")
+            .unwrap()
+            .id
+    );
+}
+
+#[test]
+fn dsn_zone_contour_order_does_not_change_the_canonical_board() {
+    let source = include_str!("../../../../fixtures/router/zone-microvia.dsn");
+    let reordered = source.replace(
+        "(path pcb 0 6000 -14000 14000 -14000 14000 -6000 6000 -6000 6000 -14000)",
+        "(path pcb 0 14000 -6000 14000 -14000 6000 -14000 6000 -6000 14000 -6000)",
+    );
+
+    assert_ne!(reordered, source);
+    assert_eq!(read_dsn(source).unwrap(), read_dsn(&reordered).unwrap());
+}
+
+#[test]
+fn dsn_microvia_adjacency_uses_stack_order_for_sparse_layer_indices() {
+    let source = r#"(pcb "sparse-layers"
+      (unit nm)
+      (structure
+        (layer F.Cu (type signal) (property (index 0)))
+        (layer In1.Cu (type power) (property (index 2)))
+        (layer B.Cu (type signal) (property (index 4)))
+        (via "MicroVia[0,2]_300:150")
+        (rule (width 200) (clearance 200))
+      )
+      (network (net SIG))
+      (microvia "MicroVia[0,2]_300:150" (from F.Cu) (to In1.Cu))
+    )"#;
+
+    let board = read_dsn(source).unwrap();
+    assert_eq!(board.microvia_rules.len(), 1);
+    assert_eq!(board.microvia_rules[0].from, LayerId(0));
+    assert_eq!(board.microvia_rules[0].to, LayerId(2));
+}
+
+#[test]
+fn dsn_zone_rules_validate_their_references() {
+    let source = include_str!("../../../../fixtures/router/zone-microvia.dsn");
+    assert!(matches!(
+        read_dsn(&source.replace("(plane \"GND_PLANE\"", "(plane \"MISSING\"")),
+        Err(RouterError::InvalidBoard(_))
+    ));
+    assert!(matches!(
+        read_dsn(&source.replace(
+            "(microvia \"MicroVia[0-1]_300:150_um\"",
+            "(microvia \"MISSING\""
+        )),
+        Err(RouterError::InvalidBoard(_))
+    ));
+}
+
+#[test]
 fn ses_write_read_round_trip_preserves_routes_exactly() {
     let board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
     let routes = read_ses(include_str!("../../../../fixtures/router/two-layer.ses")).unwrap();
@@ -152,6 +236,17 @@ fn kicad_string_quote_directive_is_normalized() {
     let dsn = r#"(pcb "actual-kicad" (parser (string_quote ")) (resolution um 10) (unit um))"#;
     let board = read_dsn(dsn).unwrap();
     assert_eq!(board.units, Units::Micrometre);
+}
+
+#[test]
+fn malformed_short_paths_return_errors_without_panicking() {
+    for source in [
+        "(pcb (structure (boundary (path pcb))))",
+        "(pcb (structure (boundary (path pcb 0))))",
+    ] {
+        let parsed = std::panic::catch_unwind(|| read_dsn(source));
+        assert!(matches!(parsed, Ok(Err(RouterError::InvalidBoard(_)))));
+    }
 }
 
 #[test]

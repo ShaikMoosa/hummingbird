@@ -94,9 +94,10 @@ fn collect_obstacles(
     start: PadId,
     goal: PadId,
     margin: Nm,
+    half_width: Nm,
     layer: LayerId,
     net: Option<NetId>,
-) -> Vec<Shape> {
+) -> Result<Vec<Shape>, RouterError> {
     let mut obstacles = Vec::new();
     for pad in &board.pads {
         if pad.id != start && pad.id != goal && pad.net != net && pad.layers.contains(&layer) {
@@ -174,7 +175,24 @@ fn collect_obstacles(
             }
         }
     }
-    obstacles
+    let own_clearance = margin
+        .as_i64()
+        .checked_sub(half_width.as_i64())
+        .map(Nm::from_nm)
+        .ok_or_else(|| RouterError::InvalidRules("clearance overflow".into()))?;
+    let zone_obstacles = match net {
+        Some(net) => crate::zones::zone_obstacles(board, net, layer, half_width, own_clearance)?,
+        None => crate::zones::zone_obstacles_all(board, layer, half_width, own_clearance)?,
+    };
+    obstacles.extend(
+        zone_obstacles
+            .into_iter()
+            .map(|obstacle| match obstacle.original {
+                Shape::Rect(rect) => Shape::Rect(rect.expanded(obstacle.clearance)),
+                original => original,
+            }),
+    );
+    Ok(obstacles)
 }
 
 fn board_bounds(board: &RoutingBoard, margin: Nm) -> Option<Rect> {
@@ -236,7 +254,15 @@ pub fn build_visibility_graph_on_layer(
     let start_point = Point::new(start_pad.position.x, start_pad.position.y);
     let goal_point = Point::new(goal_pad.position.x, goal_pad.position.y);
     let margin = Nm::from_nm(width.as_i64() / 2 + clearance.as_i64());
-    let obstacles = collect_obstacles(board, start, goal, margin, layer, net);
+    let obstacles = collect_obstacles(
+        board,
+        start,
+        goal,
+        margin,
+        Nm::from_nm(width.as_i64() / 2),
+        layer,
+        net,
+    )?;
     let bounds = board_bounds(
         board,
         Nm::from_nm(
@@ -428,9 +454,11 @@ mod tests {
             start,
             goal,
             Nm::from_nm(300_000),
+            Nm::ZERO,
             LayerId(0),
             Some(net),
-        );
+        )
+        .unwrap();
         let point = Point::new(Nm::from_nm(10_000_000), Nm::from_nm(-5_800_000));
         assert!(obstacles
             .iter()
@@ -454,12 +482,30 @@ mod tests {
             stack: board.vias[0].id,
             fixed: false,
         }));
-        let front = collect_obstacles(&board, start, goal, Nm::ZERO, LayerId(0), Some(net));
+        let front = collect_obstacles(
+            &board,
+            start,
+            goal,
+            Nm::ZERO,
+            Nm::ZERO,
+            LayerId(0),
+            Some(net),
+        )
+        .unwrap();
         assert!(!front.iter().any(|obstacle| matches!(
             obstacle,
             Shape::Circle(circle) if circle.center == Point::new(position.x, position.y)
         )));
-        let back = collect_obstacles(&board, start, goal, Nm::ZERO, LayerId(1), Some(net));
+        let back = collect_obstacles(
+            &board,
+            start,
+            goal,
+            Nm::ZERO,
+            Nm::ZERO,
+            LayerId(1),
+            Some(net),
+        )
+        .unwrap();
         assert!(back.iter().any(|obstacle| matches!(
             obstacle,
             Shape::Circle(circle) if circle.center == Point::new(position.x, position.y)
@@ -488,7 +534,16 @@ mod tests {
             allow_vias: true,
             allow_copper_pour: false,
         });
-        let obstacles = collect_obstacles(&board, start, goal, Nm::ZERO, LayerId(0), Some(net));
+        let obstacles = collect_obstacles(
+            &board,
+            start,
+            goal,
+            Nm::ZERO,
+            Nm::ZERO,
+            LayerId(0),
+            Some(net),
+        )
+        .unwrap();
         let point = Point::new(Nm::from_nm(10_000_000), Nm::from_nm(-6_000_000));
         assert!(obstacles
             .iter()

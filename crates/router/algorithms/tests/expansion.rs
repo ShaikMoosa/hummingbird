@@ -5,8 +5,8 @@ use humming_router_geometry::{Point, Segment};
 use humming_router_io::read_dsn;
 use humming_router_types::{
     CopperItemId, Keepout, Layer, LayerId, LayerKind, NetClassId, NetId, Nm, OutlineSegment, Pad,
-    PadAttribute, PadShape, Position, RouteItem, RouterError, RoutingBoard, Track, Via, ViaStack,
-    ViaStackId,
+    PadAttribute, PadShape, Position, RouteItem, RouterError, RoutingBoard, Track, Via, ViaKind,
+    ViaStack, ViaStackId,
 };
 
 fn board() -> RoutingBoard {
@@ -590,6 +590,7 @@ fn foreign_vias_only_block_layers_in_their_span() {
         diameter: Nm::from_nm(600_000),
         drill: Nm::from_nm(300_000),
         span: vec![LayerId(1)],
+        kind: ViaKind::BlindBuried,
     });
     board.existing_routes.push(RouteItem::Via(Via {
         id: CopperItemId(99),
