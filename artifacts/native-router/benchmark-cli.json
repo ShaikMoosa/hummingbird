@@ -1,0 +1,617 @@
+{
+  "schemaVersion": 1,
+  "corpusHash": "4feee6a81787e572",
+  "engineVersion": "0.1.0",
+  "baselineUpdated": false,
+  "summary": {
+    "cases": 12,
+    "passed": 12,
+    "failed": 0,
+    "productAcceptanceCases": 7,
+    "tierACases": 6
+  },
+  "gates": {
+    "completeMetrics": true,
+    "productAcceptance": true,
+    "tierA": true,
+    "deterministic": true,
+    "all": true
+  },
+  "cases": [
+    {
+      "name": "attiny85",
+      "dsn": "attiny85.dsn",
+      "sets": [
+        "productAcceptance"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 2,
+        "pads": 60,
+        "nets": 17,
+        "existingRoutes": 0
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 462516000,
+      "vias": 16,
+      "bends": 83,
+      "score": 486816000,
+      "connections": 42,
+      "routed": 42,
+      "routedPercentage": 100,
+      "passes": 2,
+      "ripups": 5,
+      "wallMs": 420,
+      "cpuMs": 421,
+      "peakMemoryBytes": 4652284,
+      "allocations": 837008,
+      "outputHash": "cc4819b03c577913",
+      "qualityHash": "63fd78da3cf0e207",
+      "deterministic": true,
+      "baseline": null,
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "multilayer-2",
+      "dsn": "../multilayer/multilayer-2.dsn",
+      "sets": [
+        "productAcceptance",
+        "tierA"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 2,
+        "pads": 2,
+        "nets": 2,
+        "existingRoutes": 2
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 4802000,
+      "vias": 2,
+      "bends": 2,
+      "score": 7002000,
+      "connections": 1,
+      "routed": 1,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 14499,
+      "allocations": 804,
+      "outputHash": "e08800f682fbd773",
+      "qualityHash": "317ecd62b25d2db5",
+      "deterministic": true,
+      "baseline": {
+        "unrouted": 0,
+        "drcErrors": 0,
+        "traceLengthNm": 4802000,
+        "vias": 2,
+        "bends": 2,
+        "score": 7002000
+      },
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "multilayer-4",
+      "dsn": "../multilayer/multilayer-4.dsn",
+      "sets": [
+        "productAcceptance"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 4,
+        "pads": 2,
+        "nets": 2,
+        "existingRoutes": 2
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 4000000,
+      "vias": 2,
+      "bends": 0,
+      "score": 6000000,
+      "connections": 1,
+      "routed": 1,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 14579,
+      "allocations": 677,
+      "outputHash": "c7f833023f8f29e1",
+      "qualityHash": "c453f99e0d6e67c6",
+      "deterministic": true,
+      "baseline": null,
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "multilayer-6",
+      "dsn": "../multilayer/multilayer-6.dsn",
+      "sets": [
+        "productAcceptance"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 6,
+        "pads": 2,
+        "nets": 2,
+        "existingRoutes": 2
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 4000000,
+      "vias": 2,
+      "bends": 0,
+      "score": 6000000,
+      "connections": 1,
+      "routed": 1,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 14667,
+      "allocations": 841,
+      "outputHash": "c7f833023f8f29e1",
+      "qualityHash": "c453f99e0d6e67c6",
+      "deterministic": true,
+      "baseline": null,
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "bga-escape",
+      "dsn": "../bga-escape.dsn",
+      "sets": [
+        "productAcceptance"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 4,
+        "pads": 12,
+        "nets": 6,
+        "existingRoutes": 0
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 14000000,
+      "vias": 12,
+      "bends": 8,
+      "score": 26800000,
+      "connections": 6,
+      "routed": 6,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 4,
+      "cpuMs": 0,
+      "peakMemoryBytes": 238279,
+      "allocations": 22373,
+      "outputHash": "9c8cedf819bbb072",
+      "qualityHash": "154c3e56af2d47cc",
+      "deterministic": true,
+      "baseline": null,
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "differential",
+      "dsn": "../differential.dsn",
+      "sets": [
+        "productAcceptance"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 2,
+        "pads": 4,
+        "nets": 2,
+        "existingRoutes": 0
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 8000000,
+      "vias": 0,
+      "bends": 0,
+      "score": 8000000,
+      "connections": 2,
+      "routed": 2,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 27526,
+      "allocations": 653,
+      "outputHash": "133919b581980ba1",
+      "qualityHash": "fb052940ad73571e",
+      "deterministic": true,
+      "baseline": null,
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "zone-microvia",
+      "dsn": "../zone-microvia.dsn",
+      "sets": [
+        "productAcceptance"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 4,
+        "pads": 2,
+        "nets": 2,
+        "existingRoutes": 0
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 4000000,
+      "vias": 0,
+      "bends": 0,
+      "score": 4000000,
+      "connections": 1,
+      "routed": 1,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 8813,
+      "allocations": 284,
+      "outputHash": "537ea10d24a286cb",
+      "qualityHash": "e2f034ac289383fe",
+      "deterministic": true,
+      "baseline": null,
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "two-layer",
+      "dsn": "../two-layer.dsn",
+      "sets": [
+        "tierA"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 2,
+        "pads": 4,
+        "nets": 2,
+        "existingRoutes": 2
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 23204000,
+      "vias": 0,
+      "bends": 4,
+      "score": 23604000,
+      "connections": 2,
+      "routed": 2,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 22119,
+      "allocations": 945,
+      "outputHash": "1a331e4e78a67af0",
+      "qualityHash": "a6cef2f620994200",
+      "deterministic": true,
+      "baseline": {
+        "unrouted": 0,
+        "drcErrors": 0,
+        "traceLengthNm": 23204000,
+        "vias": 0,
+        "bends": 4,
+        "score": 23604000
+      },
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "four-layer",
+      "dsn": "../four-layer.dsn",
+      "sets": [
+        "tierA"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 4,
+        "pads": 2,
+        "nets": 2,
+        "existingRoutes": 0
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 4000000,
+      "vias": 0,
+      "bends": 0,
+      "score": 4000000,
+      "connections": 1,
+      "routed": 1,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 8550,
+      "allocations": 328,
+      "outputHash": "537ea10d24a286cb",
+      "qualityHash": "e2f034ac289383fe",
+      "deterministic": true,
+      "baseline": {
+        "unrouted": 0,
+        "drcErrors": 0,
+        "traceLengthNm": 4000000,
+        "vias": 0,
+        "bends": 0,
+        "score": 4000000
+      },
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "obstacles",
+      "dsn": "../obstacles.dsn",
+      "sets": [
+        "tierA"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 2,
+        "pads": 3,
+        "nets": 2,
+        "existingRoutes": 0
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 2000000,
+      "vias": 0,
+      "bends": 0,
+      "score": 2000000,
+      "connections": 1,
+      "routed": 1,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 14039,
+      "allocations": 365,
+      "outputHash": "429f761bcfab2c2c",
+      "qualityHash": "58e96f5b52431632",
+      "deterministic": true,
+      "baseline": {
+        "unrouted": 0,
+        "drcErrors": 0,
+        "traceLengthNm": 2000000,
+        "vias": 0,
+        "bends": 0,
+        "score": 2000000
+      },
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "ratsnest",
+      "dsn": "../ratsnest.dsn",
+      "sets": [
+        "tierA"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 2,
+        "pads": 4,
+        "nets": 1,
+        "existingRoutes": 0
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 18000000,
+      "vias": 0,
+      "bends": 2,
+      "score": 18200000,
+      "connections": 3,
+      "routed": 3,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 10516,
+      "allocations": 560,
+      "outputHash": "ce3c967707162039",
+      "qualityHash": "13affc052b65d514",
+      "deterministic": true,
+      "baseline": {
+        "unrouted": 0,
+        "drcErrors": 0,
+        "traceLengthNm": 18000000,
+        "vias": 0,
+        "bends": 2,
+        "score": 18200000
+      },
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    },
+    {
+      "name": "tier-a-crossing",
+      "dsn": "tier-a-crossing.dsn",
+      "sets": [
+        "tierA"
+      ],
+      "source": {
+        "kind": "project-original",
+        "license": "project-original",
+        "url": null,
+        "attribution": null
+      },
+      "status": "passed",
+      "error": "",
+      "board": {
+        "layers": 2,
+        "pads": 8,
+        "nets": 2,
+        "existingRoutes": 0
+      },
+      "unrouted": 0,
+      "drcErrors": 0,
+      "traceLengthNm": 18000000,
+      "vias": 0,
+      "bends": 0,
+      "score": 18000000,
+      "connections": 2,
+      "routed": 2,
+      "routedPercentage": 100,
+      "passes": 1,
+      "ripups": 0,
+      "wallMs": 0,
+      "cpuMs": 0,
+      "peakMemoryBytes": 91349,
+      "allocations": 1732,
+      "outputHash": "fa6fa00d6eeffdbc",
+      "qualityHash": "0ce8f8ace0433448",
+      "deterministic": true,
+      "baseline": {
+        "unrouted": 0,
+        "drcErrors": 0,
+        "traceLengthNm": 18000000,
+        "vias": 0,
+        "bends": 0,
+        "score": 18000000
+      },
+      "gates": {
+        "completion": true,
+        "drc": true,
+        "tierA": true,
+        "deterministic": true
+      }
+    }
+  ]
+}

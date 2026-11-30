@@ -81,6 +81,37 @@ describe('editor engine commands', () => {
     expect(await screen.findByText('DRC 0')).toBeInTheDocument()
   })
 
+  it('refreshes an open PCB preview after the native build completes', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/api/engine/status')) return Response.json(status)
+      return Response.json({
+        id: 'job-1',
+        project: 'reference',
+        stage: 'completed',
+        startedAt: new Date().toISOString(),
+        finishedAt: new Date().toISOString(),
+        result: {
+          build: { components: 19, nets: 17, unconnected: 0, boardPath: 'unrouted.kicad_pcb' },
+          route: { unconnected: 0, errors: 0, routedPath: 'routed.kicad_pcb' },
+          drc: { errors: 0, unconnected: 0, warnings: 0, violations: [] },
+        },
+      }, { status: 202 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<EditorShell projectId="reference" />)
+
+    await user.click(screen.getByRole('tab', { name: 'PCB' }))
+    expect(screen.getByRole('img', { name: 'PCB front' })).toHaveAttribute('src', '/reference/pcb-front.svg?v=0')
+
+    await user.click(screen.getByRole('button', { name: /Commands/ }))
+    await user.click(await screen.findByRole('option', { name: 'Build and route board' }))
+
+    expect(await screen.findByText('DRC 0')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'PCB front' })).toHaveAttribute('src', '/reference/pcb-front.svg?v=1')
+  })
+
   it('shows a DRC API failure in the status bar', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)

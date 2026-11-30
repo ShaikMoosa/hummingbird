@@ -1,6 +1,6 @@
 use crate::paths::kicad_cli;
 use crate::process::{ensure_ok, run_path, temp_dir};
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -35,6 +35,12 @@ pub struct DrillResult {
     pub files: Vec<String>,
     #[serde(rename = "outputDir")]
     pub output_dir: PathBuf,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PcbSvgResult {
+    #[serde(rename = "svgPath")]
+    pub svg_path: PathBuf,
 }
 
 #[derive(Deserialize, Default)]
@@ -177,6 +183,47 @@ impl KicadEngine {
         Ok(DrillResult {
             files,
             output_dir: out.to_path_buf(),
+        })
+    }
+
+    pub fn export_pcb_svg(
+        &mut self,
+        pcb: &Path,
+        out: &Path,
+        layers: &str,
+        mirror: bool,
+    ) -> Result<PcbSvgResult> {
+        let cli = self.resolve_cli()?;
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("failed to create SVG dir {}", parent.display()))?;
+        }
+        let pcb_s = pcb.to_string_lossy();
+        let out_s = out.to_string_lossy();
+        let mut args = vec![
+            "pcb",
+            "export",
+            "svg",
+            "--mode-single",
+            "--page-size-mode",
+            "2",
+            "--exclude-drawing-sheet",
+            "--layers",
+            layers,
+        ];
+        if mirror {
+            args.push("--mirror");
+        }
+        args.push("-o");
+        args.push(out_s.as_ref());
+        args.push(pcb_s.as_ref());
+        let output = run_path(&cli, &args)?;
+        ensure_ok(&output, "PCB SVG export")?;
+        if !out.exists() {
+            bail!("PCB SVG export produced no file {}", out.display());
+        }
+        Ok(PcbSvgResult {
+            svg_path: out.to_path_buf(),
         })
     }
 }

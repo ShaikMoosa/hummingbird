@@ -56,7 +56,9 @@ The editor calls server-only Next.js routes; browsers never provide executable a
 - `GET /api/exports/:format` — KiCad ZIP, manufacturing ZIP, BOM, CPL, schematic PDF.
 - `POST /api/jobs/build` and `GET /api/jobs/:id` — tracked build → route → verify jobs.
 
-Long-running work runs in an HMR-safe in-process job store and is polled by the editor. Repeated starts reuse the active project job; build/route outputs are staged and published only after DRC passes. Manufacturing ZIPs include Gerbers, Excellon drill, BOM with LCSC identifiers, CPL, and a manifest.
+Long-running work runs in an HMR-safe in-process job store and is polled by the editor. Repeated starts reuse the active project job; build/route outputs are staged and published only after DRC passes. PCB front/back SVG previews are regenerated from the staged routed board before publication. Manufacturing ZIPs include Gerbers, Excellon drill, BOM with LCSC identifiers, CPL, and a manifest.
+
+Native router operations, supported DSN/SES dialects, configuration, failure codes, and publication policy are documented in [docs/native-router.md](docs/native-router.md). Benchmark quality policy and stored baselines are in [docs/native-router-benchmarks.md](docs/native-router-benchmarks.md), with release evidence under [artifacts/native-router/](artifacts/native-router/).
 
 ## Prerequisites
 
@@ -69,8 +71,8 @@ Long-running work runs in an HMR-safe in-process job store and is polled by the 
 ## Run the tests
 
 ```bash
-npm test
-npm run web:test
+npm run test:all
+cargo test --workspace
 npm run web:build
 npm audit --omit=dev
 ```
@@ -81,10 +83,10 @@ npm audit --omit=dev
 HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
 ```
 
-Lint the worker with:
+Lint the workspace with:
 
 ```bash
-cargo clippy --manifest-path crates/engine/Cargo.toml --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 ## Method
@@ -104,7 +106,7 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] KiCad schematic generation from plan: **0 ERC errors**, PDF/SVG export
 - [x] Next.js editor UI with shadcn/ui + Lucide: 5 stages, Inky panel, inspector, dialogs, command palette
 - [x] Editor connected to Rust engine: status, live ERC/DRC, regeneration, downloads, build/route jobs
-- [x] Verification on 2026-11-28: Rust unit test passed, **22 Node engine tests passed** (1 opt-in test skipped), **23 web tests passed**, production build passed, **0 dependency vulnerabilities**
+- [x] Verification on 2026-11-30: Rust workspace tests and strict Clippy passed, **39 Node engine/benchmark tests passed** (1 opt-in test skipped), **24 web tests passed**, production build passed, **0 dependency vulnerabilities**
 - [x] Autorouter stress verification: 6 consecutive full pipelines at **0 DRC errors / 0 unconnected**
 - [x] Browser verification: desktop + 430px narrow, forced-failure recovery, no console errors
 - [ ] LLM agent replacing the scripted plan

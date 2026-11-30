@@ -1,0 +1,13 @@
+✔ build jobs move through fixed stages and retain results (110.9369ms)
+✔ concurrent starts reuse the active job and completed jobs release the project (206.7306ms)
+✔ build job failures retain a bounded useful error (104.3662ms)
+✔ unknown projects cannot start build jobs (0.4946ms)
+✔ real build and route job completes with zero DRC errors (7507.0836ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8062.2745

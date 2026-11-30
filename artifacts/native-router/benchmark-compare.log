@@ -1,0 +1,14 @@
+attiny85: 1899215 -> 358216 us; quality identical
+multilayer-2: 89 -> 71 us; quality identical
+multilayer-4: 72 -> 56 us; quality identical
+multilayer-6: 85 -> 66 us; quality identical
+bga-escape: 4576 -> 4241 us; quality identical
+differential: 76 -> 57 us; quality identical
+zone-microvia: 25 -> 23 us; quality identical
+two-layer: 235 -> 81 us; quality identical
+four-layer: 61 -> 24 us; quality identical
+obstacles: 51 -> 31 us; quality identical
+ratsnest: 45 -> 40 us; quality identical
+tier-a-crossing: 372 -> 191 us; quality identical
+total median: 1904902 -> 363097 us
+allocations: 14227688 -> 866570
