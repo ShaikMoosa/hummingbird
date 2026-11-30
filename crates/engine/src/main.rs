@@ -84,6 +84,17 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Export a PCB layer view to SVG.
+    PcbExportSvg {
+        #[arg(long)]
+        pcb: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        layers: String,
+        #[arg(long)]
+        mirror: bool,
+    },
     /// Run the full build → route → verify → export pipeline.
     Pipeline {
         #[arg(long)]
@@ -187,6 +198,10 @@ fn main() -> Result<()> {
         }
         Command::SchematicExportSvg { schematic, out } => {
             let result = SchematicBuilder::new().export_svg(&schematic, &out)?;
+            print_json(&result)
+        }
+        Command::PcbExportSvg { pcb, out, layers, mirror } => {
+            let result = KicadEngine::new().export_pcb_svg(&pcb, &out, &layers, mirror)?;
             print_json(&result)
         }
         Command::Pipeline { plan, parts, out } => {

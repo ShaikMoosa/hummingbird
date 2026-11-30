@@ -1,5 +1,6 @@
 node_modules/
 *.log
+!artifacts/native-router/*.log
 .DS_Store
 dist/
 *.kicad_prl

@@ -3,7 +3,7 @@ import { mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { runEngine } from '../engine/client.ts';
 import type { RouteResult } from '../engine/autoroute.ts';
-import { resolveProject, type DrcResult, type ProjectWorkspace } from './engine.ts';
+import { resolveProject, regeneratePcbPreview, type DrcResult, type ProjectWorkspace } from './engine.ts';
 
 export type JobStage = 'queued' | 'building' | 'routing' | 'verifying' | 'completed' | 'failed';
 
@@ -60,6 +60,7 @@ async function executeBuildRoute(project: ProjectWorkspace, setStage: (stage: Jo
     if (drc.errors > 0 || drc.unconnected > 0) {
       throw new Error(`Routed board failed DRC with ${drc.errors} errors and ${drc.unconnected} unconnected nets`);
     }
+    await regeneratePcbPreview(project, stagedRoutedPath);
     renameSync(stagedUnroutedPath, unroutedPath);
     renameSync(stagedRoutedPath, project.pcbPath);
     return {

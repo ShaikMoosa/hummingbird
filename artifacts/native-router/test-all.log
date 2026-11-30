@@ -1,0 +1,137 @@
+
+> hummingpcb@0.0.1 test:all
+> npm test && npm run web:test
+
+
+> hummingpcb@0.0.1 test
+> cargo test --manifest-path crates/engine/Cargo.toml && npm run engine:build && npm run router:build && node --test --experimental-strip-types tests/*.test.ts
+
+   Compiling humming-engine v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.86s
+     Running unittests src\lib.rs (target\debug\build\humming-engine/6dd91b04ef8707af\out\humming_engine-6dd91b04ef8707af.exe)
+
+running 2 tests
+test autoroute::tests::publication_requires_complete_native_routing_and_clean_drc ... ok
+test autoroute::tests::atomic_copy_preserves_the_previous_output_on_failure ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src\main.rs (target\debug\build\humming-engine/c06f9d0ab4906a64\out\humming_engine-c06f9d0ab4906a64.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests humming_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+> hummingpcb@0.0.1 engine:build
+> cargo build --release --manifest-path crates/engine/Cargo.toml
+
+    Finished `release` profile [optimized] target(s) in 0.13s
+
+> hummingpcb@0.0.1 router:build
+> cargo build --release --manifest-path crates/router/cli/Cargo.toml
+
+    Finished `release` profile [optimized] target(s) in 0.27s
+✔ autorouter routes a two-pad net to zero unconnected (8737.9492ms)
+✔ autorouter uses native Rust without invoking Java (9874.8808ms)
+✔ board builder turns a component/net plan into a KiCad board (1003.9213ms)
+✔ project registry rejects paths and unknown project ids (1.6757ms)
+✔ engine status reports the real binary and KiCad installation (1522.6103ms)
+✔ engine reports a kicad-cli version (2004.8405ms)
+✔ drc returns a structured result with numeric counts (5897.9687ms)
+✔ exportGerbers writes a fabrication package to disk (1256.0555ms)
+✔ drill export produces an Excellon file for the reference board (1990.5863ms)
+✔ BOM includes LCSC identifiers from the parts catalog (2.2618ms)
+✔ CPL includes component positions, rotation, and side (0.686ms)
+✔ export format allowlist rejects traversal and unknown formats (1.1361ms)
+✔ KiCad project export is a ZIP containing the fixed design files (30.9745ms)
+✔ build jobs move through fixed stages and retain results (116.6813ms)
+✔ concurrent starts reuse the active job and completed jobs release the project (229.9521ms)
+✔ build job failures retain a bounded useful error (109.4892ms)
+✔ unknown projects cannot start build jobs (1.7192ms)
+﹣ real build and route job completes with zero DRC errors (3.4575ms) # SKIP
+✔ Tier-A quality regression fails the benchmark command and remains inspectable (180.6422ms)
+✔ benchmark errors still emit the complete numeric schema (198.7652ms)
+✔ routing errors fail complete-metrics and baseline-update safety gates (621.8488ms)
+✔ baseline updates fail when a Tier-A-only case cannot complete (195.08ms)
+✔ benchmark output cannot overwrite its baseline input (196.0229ms)
+✔ corpus hash includes case provenance (423.1818ms)
+✔ baseline updates cannot overwrite the manifest or a DSN input (287.4486ms)
+✔ configured and per-case Tier-A membership must agree (155.576ms)
+✔ per-case acceptance membership must exist in configuration (258.1682ms)
+✔ native router benchmark emits complete metrics and passing quality gates (2377.6616ms)
+✔ native router completes 2-layer board (14933.4194ms)
+✔ native router completes 4-layer board (7418.9773ms)
+✔ native router completes 6-layer board (8111.9414ms)
+✔ native Rust router completes the ATtiny85 reference board with zero DRC errors (32102.5149ms)
+✔ parts catalog finds ATtiny85 by part number (2.4113ms)
+✔ parts catalog finds WS2812B by part number (0.8792ms)
+✔ parts catalog returns exact part by MPN (0.5042ms)
+✔ PCB SVG export produces front and back previews (6035.9146ms)
+✔ reference brief builds, routes, verifies and exports a fab package (34253.6299ms)
+✔ router bridge exports DSN and imports SES through KiCad (1931.3863ms)
+✔ schematic SVG export produces a valid standalone preview (6462.0337ms)
+✔ schematic generation from plan passes KiCad ERC and exports PDF (19722.5226ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 35858.0937
+
+> hummingpcb@0.0.1 web:test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/Admin/Documents/hummingpcb[39m
+
+ [32m✓[39m tests/web/reference-assets.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/web/use-online-status.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 37[2mms[22m[39m
+ [32m✓[39m tests/web/editor-states.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 440[2mms[22m[39m
+ [32m✓[39m tests/web/editor-shell.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 466[2mms[22m[39m
+   [32m✓[39m EditorShell [2m(1)[22m
+     [33m[2m✓[22m[39m renders the primary editor regions[33m 464[2mms[22m[39m
+ [32m✓[39m tests/web/editor-navigation.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1119[2mms[22m[39m
+   [32m✓[39m editor navigation [2m(2)[22m
+     [33m[2m✓[22m[39m switches tabs through editor state[33m 668[2mms[22m[39m
+     [33m[2m✓[22m[39m opens the command palette with the keyboard[33m 449[2mms[22m[39m
+ [32m✓[39m tests/web/inspector-dialogs.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1359[2mms[22m[39m
+   [32m✓[39m inspector and dialogs [2m(2)[22m
+     [33m[2m✓[22m[39m shows selected component properties[33m 788[2mms[22m[39m
+     [33m[2m✓[22m[39m opens and closes the share dialog with Escape[33m 568[2mms[22m[39m
+ [32m✓[39m tests/web/inky-panel.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 1512[2mms[22m[39m
+   [32m✓[39m Inky panel [2m(1)[22m
+     [33m[2m✓[22m[39m disables send for whitespace and appends valid local messages[33m 1510[2mms[22m[39m
+ [32m✓[39m tests/web/download-dialog.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1513[2mms[22m[39m
+   [32m✓[39m download dialog [2m(2)[22m
+     [33m[2m✓[22m[39m downloads a real export through the browser helper[33m 966[2mms[22m[39m
+     [33m[2m✓[22m[39m shows export failures inline[33m 546[2mms[22m[39m
+ [32m✓[39m tests/web/canvas-stage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1619[2mms[22m[39m
+   [32m✓[39m canvas stages [2m(3)[22m
+     [33m[2m✓[22m[39m renders the real schematic preview and changes zoom[33m 773[2mms[22m[39m
+     [33m[2m✓[22m[39m switches to the PCB stage[33m 404[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the model and code stages[33m 440[2mms[22m[39m
+ [32m✓[39m tests/web/engine-actions.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2589[2mms[22m[39m
+   [32m✓[39m editor engine commands [2m(5)[22m
+     [33m[2m✓[22m[39m runs ERC from the Tools menu and shows the live result[33m 1042[2mms[22m[39m
+     [33m[2m✓[22m[39m regenerates the schematic and cache-busts the preview[33m 588[2mms[22m[39m
+     [33m[2m✓[22m[39m refreshes an open PCB preview after the native build completes[33m 370[2mms[22m[39m
+     [33m[2m✓[22m[39m shows a DRC API failure in the status bar[33m 311[2mms[22m[39m
+ [32m✓[39m tests/web/engine-state.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 6347[2mms[22m[39m
+   [32m✓[39m editor engine state [2m(4)[22m
+     [33m[2m✓[22m[39m retries transient job polling failures without abandoning the server job[33m 4089[2mms[22m[39m
+     [33m[2m✓[22m[39m polls build jobs until completion and stores final DRC[33m 2083[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m11 passed[39m[22m[90m (11)[39m
+[2m      Tests [22m [1m[32m24 passed[39m[22m[90m (24)[39m
+[2m   Start at [22m 20:38:53
+[2m   Duration [22m 17.31s[2m (environment 59%, setup 19%, tests 12%, import 8%, transform 2%)[22m
+

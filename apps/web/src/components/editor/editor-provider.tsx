@@ -182,7 +182,11 @@ function reducer(state: EditorState, action: Action): EditorState {
         },
       }
     case 'JOB_UPDATED':
-      return { ...state, job: action.job }
+      return {
+        ...state,
+        job: action.job,
+        previewRevision: state.previewRevision + (action.job.stage === 'completed' && state.job?.stage !== 'completed' ? 1 : 0),
+      }
     case 'JOB_FAILED':
       return {
         ...state,

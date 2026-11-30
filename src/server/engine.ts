@@ -85,6 +85,29 @@ export function runDrc(project: ProjectWorkspace) {
   return runEngine<DrcResult>(['drc', '--pcb', project.pcbPath]);
 }
 
+export async function regeneratePcbPreview(project: ProjectWorkspace, pcbPath = project.pcbPath): Promise<void> {
+  const previewDir = join(repoRoot, 'apps', 'web', 'public', 'reference');
+  await runEngine<{ svgPath: string }>([
+    'pcb-export-svg',
+    '--pcb',
+    pcbPath,
+    '--out',
+    join(previewDir, 'pcb-front.svg'),
+    '--layers',
+    'F.Cu,F.SilkS,F.Mask',
+  ]);
+  await runEngine<{ svgPath: string }>([
+    'pcb-export-svg',
+    '--pcb',
+    pcbPath,
+    '--out',
+    join(previewDir, 'pcb-back.svg'),
+    '--layers',
+    'B.Cu,B.SilkS,B.Mask',
+    '--mirror',
+  ]);
+}
+
 export async function regenerateSchematic(project: ProjectWorkspace): Promise<SchematicRegenerationResult> {
   const build = await runEngine<{ components: number; nets: number }>([
     'schematic',

@@ -1,0 +1,20 @@
+
+> hummingpcb@0.0.1 web:dev
+> npm --prefix apps/web run dev
+
+
+> @hummingpcb/web@0.0.1 dev
+> next dev
+
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.1.2:3000
+✓ Ready in 893ms
+✓ Running next.config.ts took 65ms
+
+ GET /api/engine/status?project=reference 200 in 591ms (next.js: 109ms, application-code: 482ms)
+ POST /api/jobs/build?project=reference 500 in 27ms (next.js: 21ms, application-code: 6ms)
+ POST /api/jobs/build 202 in 36ms (next.js: 0.9ms, application-code: 35ms)
+ GET /api/jobs/f0478315-4973-4c56-a56b-55bc217f7646 200 in 744ms (next.js: 737ms, application-code: 7ms)
+ GET /api/engine/status?project=reference 200 in 420ms (next.js: 1.2ms, application-code: 419ms)
+[?25h

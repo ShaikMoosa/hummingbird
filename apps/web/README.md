@@ -54,18 +54,18 @@ Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pd
 
 ## Verification
 
-Verified on 2026-11-29 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
+Verified on 2026-11-30 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
 
 - Rust workspace tests and strict Clippy passed.
-- 37 Node engine/benchmark tests passed; 1 opt-in real-job test skipped in the default suite.
-- 23 web tests passed.
+- 39 Node engine/benchmark tests passed; 1 opt-in real-job test skipped in the default suite.
+- 24 web tests passed.
 - Production build passed.
 - Production dependency audit reported 0 vulnerabilities.
 - Browser flows passed for status, ERC, DRC, regeneration, all five exports, and a full build/route job.
 - Forced DRC failure recovered to a real `DRC 0`.
 - 430px layout had no horizontal overflow and no console errors.
 
-Evidence is saved in `artifacts/editor-integration/` at the repository root.
+Evidence is saved in `artifacts/editor-integration/` at the repository root. Native-router release evidence, including the DRC 0 browser run, refreshed PCB preview, manufacturing downloads, 430px layout, and no-Java process monitor, is saved in [`artifacts/native-router/`](../../artifacts/native-router/). Operator and benchmark documentation lives in [`docs/native-router.md`](../../docs/native-router.md) and [`docs/native-router-benchmarks.md`](../../docs/native-router-benchmarks.md).
 
 ## Design system
 

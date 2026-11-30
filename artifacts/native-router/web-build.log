@@ -1,0 +1,40 @@
+
+> hummingpcb@0.0.1 web:build
+> npm --prefix apps/web run build
+
+
+> @hummingpcb/web@0.0.1 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 360ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 15.0s
+  Running TypeScript ...
+  Finished TypeScript in 13.4s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/9) ...
+  Generating static pages using 11 workers (2/9) 
+  Generating static pages using 11 workers (4/9) 
+  Generating static pages using 11 workers (6/9) 
+✓ Generating static pages using 11 workers (9/9) in 303ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/checks/drc
+├ ƒ /api/checks/erc
+├ ƒ /api/engine/status
+├ ƒ /api/exports/[format]
+├ ƒ /api/jobs/[id]
+├ ƒ /api/jobs/build
+├ ƒ /api/schematic/regenerate
+├ ƒ /editor/[projectId]
+└ ○ /icon.svg
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

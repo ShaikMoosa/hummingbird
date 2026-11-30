@@ -40,4 +40,17 @@ export class KicadEngine {
   async exportDrill(pcbPath: string, outputDir: string): Promise<DrillResult> {
     return runEngine<DrillResult>(['export-drill', '--pcb', pcbPath, '--out', outputDir]);
   }
+
+  async exportPcbSvg(pcbPath: string, outPath: string, layers: string, mirror = false): Promise<{ svgPath: string }> {
+    return runEngine<{ svgPath: string }>([
+      'pcb-export-svg',
+      '--pcb',
+      pcbPath,
+      '--out',
+      outPath,
+      '--layers',
+      layers,
+      ...(mirror ? ['--mirror'] : []),
+    ]);
+  }
 }
