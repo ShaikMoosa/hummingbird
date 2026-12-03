@@ -27,14 +27,14 @@ The first UI milestone is an interactive shell over the verified ATtiny85 refere
 
 - Schematic, PCB, 3D, Mech, and Code stages.
 - Real KiCad-generated schematic/PCB SVG previews and a GLB board model.
-- Inky panel with local composer state.
+- Imaan panel with local composer state.
 - Contextual tools, zoom/fit, grid, markers, and selection.
 - Objects/Setup/Files/Make inspector tabs.
 - Command palette, Share/Download/History/Shortcuts dialogs.
 - Responsive narrow-width overlays and loading/empty/error/offline states.
 - Live engine status, ERC/DRC, schematic regeneration, manufacturing downloads, and build/route job progress.
 
-Inky remains a local composer in this milestone; LLM agent execution is not connected yet.
+Imaan remains a local composer in this milestone; LLM agent execution is not connected yet.
 
 ## Engine API
 

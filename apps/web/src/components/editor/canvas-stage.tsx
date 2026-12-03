@@ -26,9 +26,9 @@ export function CanvasStage() {
       {is2d && (
         <>
           <div className="absolute left-3 top-3 z-10 flex flex-col gap-1 rounded-lg border border-border bg-panel/95 p-1 shadow-md backdrop-blur">
-            <Button variant="ghost" size="icon" aria-label="Grid" className={cn(state.gridVisible && 'bg-inky/15 text-inky')} onClick={() => dispatch({ type: 'TOGGLE_GRID' })}><Grid3X3 className="size-4" /></Button>
-            <Button variant="ghost" size="icon" aria-label="Crosshair" className={cn(state.crosshair !== 'off' && 'bg-inky/15 text-inky')} onClick={() => dispatch({ type: 'SET_CROSSHAIR', crosshair: state.crosshair === 'off' ? 'small' : 'off' })}><Crosshair className="size-4" /></Button>
-            <Button variant="ghost" size="icon" aria-label="Markers" className={cn(state.markersVisible && 'bg-inky/15 text-inky')} onClick={() => dispatch({ type: 'TOGGLE_MARKERS' })}><Eye className="size-4" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Grid" className={cn(state.gridVisible && 'bg-imaan/15 text-imaan')} onClick={() => dispatch({ type: 'TOGGLE_GRID' })}><Grid3X3 className="size-4" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Crosshair" className={cn(state.crosshair !== 'off' && 'bg-imaan/15 text-imaan')} onClick={() => dispatch({ type: 'SET_CROSSHAIR', crosshair: state.crosshair === 'off' ? 'small' : 'off' })}><Crosshair className="size-4" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Markers" className={cn(state.markersVisible && 'bg-imaan/15 text-imaan')} onClick={() => dispatch({ type: 'TOGGLE_MARKERS' })}><Eye className="size-4" /></Button>
           </div>
           <ToolPalette />
           <ZoomControls />

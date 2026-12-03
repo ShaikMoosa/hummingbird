@@ -23,7 +23,7 @@ export function HistoryDialog() {
         <div className="space-y-2">
           {versions.map((version, index) => (
             <div key={version.label} className="flex items-center gap-3 rounded-lg border border-border p-3">
-              <History className="size-4 text-inky" />
+              <History className="size-4 text-imaan" />
               <div><p className="text-sm font-medium">{version.label}</p><p className="text-xs text-muted-foreground">{version.detail}</p></div>
               <span className="ml-auto font-mono text-[10px] text-muted-foreground">v{versions.length - index}</span>
             </div>

@@ -8,7 +8,7 @@ export function CodeStage() {
   return (
     <section className="flex h-full min-h-0 bg-panel" aria-label="Code stage">
       <aside className="w-52 shrink-0 border-r border-border bg-panel">
-        <div className="flex h-10 items-center gap-2 border-b border-border px-3 text-xs font-medium"><FileCode2 className="size-3.5 text-inky" />Files</div>
+        <div className="flex h-10 items-center gap-2 border-b border-border px-3 text-xs font-medium"><FileCode2 className="size-3.5 text-imaan" />Files</div>
         <div className="p-2 text-xs text-muted-foreground">
           <p className="flex items-center gap-1.5 px-1 py-1"><Folder className="size-3.5" />firmware</p>
           <p className="ml-5 flex items-center gap-1.5 px-1 py-1"><Folder className="size-3.5" />include</p>

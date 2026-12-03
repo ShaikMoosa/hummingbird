@@ -25,9 +25,9 @@ type Action =
   | { type: 'TOGGLE_MARKERS' }
   | { type: 'SET_CROSSHAIR'; crosshair: EditorState['crosshair'] }
   | { type: 'SET_UNITS'; units: EditorState['units'] }
-  | { type: 'TOGGLE_INKY' }
+  | { type: 'TOGGLE_IMAAN' }
   | { type: 'TOGGLE_INSPECTOR' }
-  | { type: 'SET_PANELS'; inkyVisible: boolean; inspectorVisible: boolean }
+  | { type: 'SET_PANELS'; imaanVisible: boolean; inspectorVisible: boolean }
   | { type: 'SET_INSPECTOR_TAB'; tab: InspectorTab }
   | { type: 'SET_MODE'; mode: EditorMode }
   | { type: 'SET_EFFORT'; effort: EditorState['effort'] }
@@ -61,7 +61,7 @@ function initialState(projectId: string): EditorState {
     markersVisible: true,
     crosshair: 'small',
     units: 'mil',
-    inkyVisible: true,
+    imaanVisible: true,
     inspectorVisible: true,
     inspectorTab: 'objects',
     mode: 'agent',
@@ -102,12 +102,12 @@ function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, crosshair: action.crosshair }
     case 'SET_UNITS':
       return { ...state, units: action.units }
-    case 'TOGGLE_INKY':
-      return { ...state, inkyVisible: !state.inkyVisible }
+    case 'TOGGLE_IMAAN':
+      return { ...state, imaanVisible: !state.imaanVisible }
     case 'TOGGLE_INSPECTOR':
       return { ...state, inspectorVisible: !state.inspectorVisible }
     case 'SET_PANELS':
-      return { ...state, inkyVisible: action.inkyVisible, inspectorVisible: action.inspectorVisible }
+      return { ...state, imaanVisible: action.imaanVisible, inspectorVisible: action.inspectorVisible }
     case 'SET_INSPECTOR_TAB':
       return { ...state, inspectorTab: action.tab, inspectorVisible: true }
     case 'SET_MODE':
@@ -221,7 +221,7 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
 
   useEffect(() => {
     if (window.innerWidth < 1024) {
-      dispatch({ type: 'SET_PANELS', inkyVisible: false, inspectorVisible: false })
+      dispatch({ type: 'SET_PANELS', imaanVisible: false, inspectorVisible: false })
     }
   }, [])
 

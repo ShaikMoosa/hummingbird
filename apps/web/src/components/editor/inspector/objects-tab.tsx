@@ -44,7 +44,7 @@ export function ObjectsTab() {
         {components.map((component) => (
           <button
             key={component.ref}
-            className={cn('flex w-full items-center rounded px-2 py-1.5 text-left font-mono text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground', state.selectedRef === component.ref && 'bg-inky/15 text-inky')}
+            className={cn('flex w-full items-center rounded px-2 py-1.5 text-left font-mono text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground', state.selectedRef === component.ref && 'bg-imaan/15 text-imaan')}
             onClick={() => dispatch({ type: 'SELECT_OBJECT', ref: component.ref })}
           >
             {component.ref}
@@ -57,7 +57,7 @@ export function ObjectsTab() {
       {selected && (
         <div className="rounded-lg border border-border bg-card p-3">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-sm font-semibold text-inky">{selected.ref}</span>
+            <span className="font-mono text-sm font-semibold text-imaan">{selected.ref}</span>
             <span className="rounded bg-success/10 px-1.5 py-0.5 text-[9px] text-success">Placed</span>
           </div>
           <p className="mt-2 text-sm font-medium">{selected.value}</p>

@@ -11,7 +11,7 @@ import { HistoryDialog } from './dialogs/history-dialog'
 import { ShareDialog } from './dialogs/share-dialog'
 import { ShortcutsDialog } from './dialogs/shortcuts-dialog'
 import { EditorProvider, useEditor } from './editor-provider'
-import { InkyPanel } from './inky-panel'
+import { ImaanPanel } from './imaan-panel'
 import { InspectorPanel } from './inspector-panel'
 import { StatusBar } from './status-bar'
 import { TopBar } from './top-bar'
@@ -19,7 +19,7 @@ import { TopBar } from './top-bar'
 function ShellContent() {
   const { state, dispatch } = useEditor()
   const online = useOnlineStatus()
-  const columns = state.inkyVisible
+  const columns = state.imaanVisible
     ? state.inspectorVisible
       ? 'grid-cols-[360px_1fr_280px]'
       : 'grid-cols-[360px_1fr]'
@@ -31,9 +31,9 @@ function ShellContent() {
     <div className="grid h-dvh grid-rows-[64px_1fr_28px] overflow-hidden bg-background text-foreground">
       <TopBar />
       <div className={cn('grid min-h-0 max-lg:grid-cols-1', columns)}>
-        {state.inkyVisible && (
-          <aside role="complementary" aria-label="Inky panel" className="min-h-0 border-r border-border bg-panel max-lg:fixed max-lg:inset-y-16 max-lg:left-0 max-lg:z-40 max-lg:w-[360px] max-lg:shadow-xl">
-            <InkyPanel />
+        {state.imaanVisible && (
+          <aside role="complementary" aria-label="Imaan panel" className="min-h-0 border-r border-border bg-panel max-lg:fixed max-lg:inset-y-16 max-lg:left-0 max-lg:z-40 max-lg:w-[360px] max-lg:shadow-xl">
+            <ImaanPanel />
           </aside>
         )}
         <main className="min-h-0" aria-label="Design canvas">
@@ -45,8 +45,8 @@ function ShellContent() {
           </aside>
         )}
       </div>
-      {(state.inkyVisible || state.inspectorVisible) && (
-        <button className="fixed inset-0 z-30 bg-background/60 lg:hidden" aria-label="Close panels" onClick={() => { dispatch({ type: 'TOGGLE_INKY' }); dispatch({ type: 'TOGGLE_INSPECTOR' }) }} />
+      {(state.imaanVisible || state.inspectorVisible) && (
+        <button className="fixed inset-0 z-30 bg-background/60 lg:hidden" aria-label="Close panels" onClick={() => { dispatch({ type: 'TOGGLE_IMAAN' }); dispatch({ type: 'TOGGLE_INSPECTOR' }) }} />
       )}
       {!online && (
         <div role="status" className="fixed left-1/2 top-20 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-warning/30 bg-panel px-3 py-1.5 text-xs text-warning shadow-lg">

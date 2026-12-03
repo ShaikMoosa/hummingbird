@@ -30,7 +30,7 @@ const modeColors: Record<EditorMode, string> = {
   comment: 'text-comment',
 }
 
-export function InkyPanel() {
+export function ImaanPanel() {
   const { state, dispatch } = useEditor()
   const fileRef = useRef<HTMLInputElement>(null)
   const [attachment, setAttachment] = useState<string | null>(null)
@@ -42,26 +42,26 @@ export function InkyPanel() {
     const id = `${Date.now()}`
     dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-u`, role: 'user', text } })
     dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-t`, role: 'tool', text: 'Reference design loaded', status: 'done' } })
-    dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-i`, role: 'inky', text: 'Reference-only mode: this UI milestone does not execute engine work. Your message was captured locally.' } })
+    dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-i`, role: 'imaan', text: 'Reference-only mode: this UI milestone does not execute engine work. Your message was captured locally.' } })
     dispatch({ type: 'SET_COMPOSER', value: '' })
     setAttachment(null)
   }
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-panel" aria-label="Inky panel">
+    <section className="flex h-full min-h-0 flex-col bg-panel" aria-label="Imaan panel">
       <div className="flex h-10 items-center gap-2 border-b border-border px-3">
-        <Bot className="size-3.5 text-inky" />
-        <span className="text-xs font-medium">Inky</span>
+        <Bot className="size-3.5 text-imaan" />
+        <span className="text-xs font-medium">Imaan</span>
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon" aria-label="New chat" onClick={() => dispatch({ type: 'CLEAR_CHAT' })}><Plus className="size-3.5" /></Button>
           <Button variant="ghost" size="icon" aria-label="Full screen" onClick={() => document.documentElement.requestFullscreen?.()}><Maximize2 className="size-3.5" /></Button>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3" role="log" aria-label="Inky messages">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3" role="log" aria-label="Imaan messages">
         {state.messages.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-card/40 p-4">
-            <div className="mb-2 grid size-8 place-items-center rounded-lg bg-inky/10 text-inky"><Wrench className="size-4" /></div>
+            <div className="mb-2 grid size-8 place-items-center rounded-lg bg-imaan/10 text-imaan"><Wrench className="size-4" /></div>
             <h2 className="text-sm font-medium">Click a part, then ask</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Select a component on the Schematic or PCB stage. This first UI milestone keeps chat local and does not run the Rust engine.</p>
             <Button variant="outline" size="sm" className="mt-3" onClick={() => dispatch({ type: 'SET_MODE', mode: 'comment' })}>Pin a question to a spot</Button>
@@ -82,7 +82,7 @@ export function InkyPanel() {
       <div className="border-t border-border p-3">
         <div className="rounded-xl border border-border bg-composer p-2 shadow-sm focus-within:border-border-strong">
           <textarea
-            aria-label="Tell Inky what to do"
+            aria-label="Tell Imaan what to do"
             value={state.composer}
             onChange={(event) => dispatch({ type: 'SET_COMPOSER', value: event.target.value })}
             onKeyDown={(event) => {
@@ -91,7 +91,7 @@ export function InkyPanel() {
                 send()
               }
             }}
-            placeholder="Tell Inky what to do…"
+            placeholder="Tell Imaan what to do…"
             rows={3}
             className="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
           />
@@ -127,7 +127,7 @@ export function InkyPanel() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Button variant="ghost" size="icon" aria-label="Mech mode" className={state.mechMode ? 'bg-inky/15 text-inky' : 'text-muted-foreground'} onClick={() => dispatch({ type: 'TOGGLE_MECH' })}><Box className="size-3.5" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Mech mode" className={state.mechMode ? 'bg-imaan/15 text-imaan' : 'text-muted-foreground'} onClick={() => dispatch({ type: 'TOGGLE_MECH' })}><Box className="size-3.5" /></Button>
             <span className="ml-auto font-mono text-[10px] text-muted-foreground">0%</span>
             <Button size="icon" aria-label="Send message" disabled={!canSend} onClick={send}><ArrowUp className="size-4" /></Button>
           </div>

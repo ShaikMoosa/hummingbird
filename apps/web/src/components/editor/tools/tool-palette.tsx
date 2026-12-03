@@ -55,7 +55,7 @@ export function ToolPalette() {
           size="icon"
           aria-label={label}
           title={label}
-          className={cn('size-8 text-muted-foreground', state.activeTool === tool && 'bg-inky/15 text-inky')}
+          className={cn('size-8 text-muted-foreground', state.activeTool === tool && 'bg-imaan/15 text-imaan')}
           onClick={() => dispatch({ type: 'SET_TOOL', tool })}
         >
           <Icon className="size-4" />

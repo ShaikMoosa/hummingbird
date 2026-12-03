@@ -44,7 +44,7 @@
   --text-dim: 240 5% 46%;
   --chat-prose: 240 4% 77%;
   --link: 217 91% 65%;
-  --inky: 258 90% 76%;
+  --imaan: 258 90% 76%;
   --ask: 142 76% 63%;
   --comment: 219 100% 77%;
   --plan: 47 96% 53%;
@@ -130,7 +130,7 @@
   --color-text-dim: var(--text-dim);
   --color-chat-prose: var(--chat-prose);
   --color-link: var(--link);
-  --color-inky: var(--inky);
+  --color-imaan: var(--imaan);
   --color-ask: var(--ask);
   --color-comment: var(--comment);
   --color-plan: var(--plan);

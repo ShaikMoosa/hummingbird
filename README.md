@@ -104,7 +104,7 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Plan-driven KiCad board builder (19 components / 17 nets)
 - [x] Full reference pipeline (build → route → DRC → export): **0 unconnected, 0 DRC errors**
 - [x] KiCad schematic generation from plan: **0 ERC errors**, PDF/SVG export
-- [x] Next.js editor UI with shadcn/ui + Lucide: 5 stages, Inky panel, inspector, dialogs, command palette
+- [x] Next.js editor UI with shadcn/ui + Lucide: 5 stages, Imaan panel, inspector, dialogs, command palette
 - [x] Editor connected to Rust engine: status, live ERC/DRC, regeneration, downloads, build/route jobs
 - [x] Verification on 2026-11-30: Rust workspace tests and strict Clippy passed, **39 Node engine/benchmark tests passed** (1 opt-in test skipped), **24 web tests passed**, production build passed, **0 dependency vulnerabilities**
 - [x] Autorouter stress verification: 6 consecutive full pipelines at **0 DRC errors / 0 unconnected**
