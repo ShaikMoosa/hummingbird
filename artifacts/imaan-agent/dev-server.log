@@ -1,0 +1,43 @@
+
+> hummingpcb@0.0.1 web:dev
+> npm --prefix apps/web run dev
+
+
+> @hummingpcb/web@0.0.1 dev
+> next dev
+
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.1.2:3000
+✓ Ready in 1371ms
+✓ Running next.config.ts took 92ms
+
+ GET /api/engine/status?project=reference 200 in 2.9s (next.js: 242ms, application-code: 2.7s)
+ GET /editor/reference 200 in 2.8s (next.js: 2.1s, application-code: 747ms)
+ GET /api/engine/status?project=reference 200 in 1539ms (next.js: 3ms, application-code: 1536ms)
+ GET /api/engine/status?project=reference 200 in 851ms (next.js: 3ms, application-code: 849ms)
+ POST /api/agent/session 201 in 54ms (next.js: 24ms, application-code: 30ms)
+ POST /api/agent/turn 202 in 34ms (next.js: 22ms, application-code: 12ms)
+ POST /api/agent/session 201 in 6ms (next.js: 1.2ms, application-code: 5ms)
+✓ Compiled in 113ms
+ GET /editor/reference 200 in 107ms (next.js: 16ms, application-code: 91ms)
+ GET /api/engine/status?project=reference 200 in 667ms (next.js: 2ms, application-code: 665ms)
+ GET /api/engine/status?project=reference 200 in 560ms (next.js: 1.2ms, application-code: 559ms)
+ POST /api/agent/session 201 in 7ms (next.js: 1.1ms, application-code: 6ms)
+ POST /api/agent/turn 202 in 8ms (next.js: 1.2ms, application-code: 6ms)
+ GET /api/agent/events?sessionId=5381152a-b4a0-4eaf-9ed4-39b50bac91b4&after=0 200 in 25ms (next.js: 20ms, application-code: 5ms)
+ POST /api/agent/approve 200 in 4.9s (next.js: 18ms, application-code: 4.9s)
+ GET /api/agent/events?sessionId=5381152a-b4a0-4eaf-9ed4-39b50bac91b4&after=4 200 in 6ms (next.js: 1.5ms, application-code: 5ms)
+✓ Compiled in 97ms
+✓ Compiled in 78ms
+✓ Compiled in 99ms
+ GET /editor/reference 200 in 111ms (next.js: 17ms, application-code: 94ms)
+ POST /api/agent/session 201 in 6ms (next.js: 1.2ms, application-code: 5ms)
+ POST /api/agent/turn 202 in 10ms (next.js: 1.5ms, application-code: 8ms)
+ GET /api/agent/events?sessionId=bfb7e745-e8f4-473b-9766-a396eaf52fbd&after=0 200 in 5ms (next.js: 1.3ms, application-code: 4ms)
+ GET /api/engine/status?project=reference 200 in 699ms (next.js: 1.8ms, application-code: 697ms)
+ GET /api/engine/status?project=reference 200 in 594ms (next.js: 1.2ms, application-code: 593ms)
+ POST /api/agent/approve 200 in 4.8s (next.js: 0.9ms, application-code: 4.8s)
+ GET /api/agent/events?sessionId=bfb7e745-e8f4-473b-9766-a396eaf52fbd&after=4 200 in 6ms (next.js: 1.4ms, application-code: 4ms)
+ POST /api/checks/erc 200 in 3.5s (next.js: 19ms, application-code: 3.5s)
+[?25h

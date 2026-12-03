@@ -94,10 +94,10 @@ export function ModelStage({ mode }: { mode: '3d' | 'mech' }) {
       </div>
       <div ref={mountRef} className="h-full w-full" />
       <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-panel/95 p-1 shadow-md">
-        <Button variant="ghost" size="sm" className={cn(shading === 'engineering' && 'bg-inky/15 text-inky')} onClick={() => setShading('engineering')}><Layers3 className="size-3.5" />Engineering</Button>
-        <Button variant="ghost" size="sm" className={cn(shading === 'assembly' && 'bg-inky/15 text-inky')} onClick={() => setShading('assembly')}><Box className="size-3.5" />Assembly</Button>
-        <Button variant="ghost" size="sm" className={cn(shading === 'render' && 'bg-inky/15 text-inky')} onClick={() => setShading('render')}><Sun className="size-3.5" />Render</Button>
-        {mode === 'mech' && <Button variant="ghost" size="sm" className={cn(exploded && 'bg-inky/15 text-inky')} onClick={() => setExploded((value) => !value)}>Explode</Button>}
+        <Button variant="ghost" size="sm" className={cn(shading === 'engineering' && 'bg-imaan/15 text-imaan')} onClick={() => setShading('engineering')}><Layers3 className="size-3.5" />Engineering</Button>
+        <Button variant="ghost" size="sm" className={cn(shading === 'assembly' && 'bg-imaan/15 text-imaan')} onClick={() => setShading('assembly')}><Box className="size-3.5" />Assembly</Button>
+        <Button variant="ghost" size="sm" className={cn(shading === 'render' && 'bg-imaan/15 text-imaan')} onClick={() => setShading('render')}><Sun className="size-3.5" />Render</Button>
+        {mode === 'mech' && <Button variant="ghost" size="sm" className={cn(exploded && 'bg-imaan/15 text-imaan')} onClick={() => setExploded((value) => !value)}>Explode</Button>}
       </div>
     </section>
   )

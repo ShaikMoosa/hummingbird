@@ -1,6 +1,8 @@
+artifacts/imaan-agent/audit.jsonl
 node_modules/
 *.log
 !artifacts/native-router/*.log
+!artifacts/imaan-agent/*.log
 .DS_Store
 dist/
 *.kicad_prl

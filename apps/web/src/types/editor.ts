@@ -27,9 +27,10 @@ export type EditorDialog = 'commands' | 'share' | 'download' | 'history' | 'shor
 
 export interface EditorMessage {
   id: string
-  role: 'user' | 'inky' | 'tool'
+  role: 'user' | 'imaan' | 'tool'
   text: string
-  status?: 'running' | 'done'
+  tool?: string
+  status?: 'running' | 'done' | 'error' | 'awaiting_approval'
 }
 
 export interface AsyncState<T> {
@@ -50,7 +51,7 @@ export interface EditorState {
   markersVisible: boolean
   crosshair: 'small' | 'full' | 'off'
   units: 'mil' | 'mm' | 'in'
-  inkyVisible: boolean
+  imaanVisible: boolean
   inspectorVisible: boolean
   inspectorTab: InspectorTab
   mode: EditorMode

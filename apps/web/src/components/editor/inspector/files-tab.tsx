@@ -7,7 +7,7 @@ const files = [
   { name: 'routed.kicad_pcb', type: 'PCB' },
   { name: 'design.json', type: 'Design state' },
   { name: 'requirements.json', type: 'Requirements' },
-  { name: 'INKY.md', type: 'Agent notes' },
+  { name: 'IMAAN.md', type: 'Agent notes' },
   { name: 'board.glb', type: '3D model' },
   { name: 'schematic.svg', type: 'Preview' },
 ]

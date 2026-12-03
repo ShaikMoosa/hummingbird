@@ -25,15 +25,16 @@ type Action =
   | { type: 'TOGGLE_MARKERS' }
   | { type: 'SET_CROSSHAIR'; crosshair: EditorState['crosshair'] }
   | { type: 'SET_UNITS'; units: EditorState['units'] }
-  | { type: 'TOGGLE_INKY' }
+  | { type: 'TOGGLE_IMAAN' }
   | { type: 'TOGGLE_INSPECTOR' }
-  | { type: 'SET_PANELS'; inkyVisible: boolean; inspectorVisible: boolean }
+  | { type: 'SET_PANELS'; imaanVisible: boolean; inspectorVisible: boolean }
   | { type: 'SET_INSPECTOR_TAB'; tab: InspectorTab }
   | { type: 'SET_MODE'; mode: EditorMode }
   | { type: 'SET_EFFORT'; effort: EditorState['effort'] }
   | { type: 'TOGGLE_MECH' }
   | { type: 'SET_COMPOSER'; value: string }
   | { type: 'ADD_MESSAGE'; message: EditorMessage }
+  | { type: 'RESOLVE_TOOL_CALL'; tool: string; status: NonNullable<EditorMessage['status']>; text: string }
   | { type: 'CLEAR_CHAT' }
   | { type: 'OPEN_DIALOG'; dialog: Exclude<EditorDialog, null> }
   | { type: 'CLOSE_DIALOG' }
@@ -47,6 +48,7 @@ type Action =
   | { type: 'SET_OPERATION'; operation: EngineOperation }
   | { type: 'SCHEMATIC_STARTED' }
   | { type: 'SCHEMATIC_REGENERATED'; erc: ErcResult }
+  | { type: 'REFRESH_PREVIEW' }
   | { type: 'JOB_UPDATED'; job: EngineJob }
   | { type: 'JOB_FAILED'; error: string }
 
@@ -61,7 +63,7 @@ function initialState(projectId: string): EditorState {
     markersVisible: true,
     crosshair: 'small',
     units: 'mil',
-    inkyVisible: true,
+    imaanVisible: true,
     inspectorVisible: true,
     inspectorTab: 'objects',
     mode: 'agent',
@@ -102,12 +104,12 @@ function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, crosshair: action.crosshair }
     case 'SET_UNITS':
       return { ...state, units: action.units }
-    case 'TOGGLE_INKY':
-      return { ...state, inkyVisible: !state.inkyVisible }
+    case 'TOGGLE_IMAAN':
+      return { ...state, imaanVisible: !state.imaanVisible }
     case 'TOGGLE_INSPECTOR':
       return { ...state, inspectorVisible: !state.inspectorVisible }
     case 'SET_PANELS':
-      return { ...state, inkyVisible: action.inkyVisible, inspectorVisible: action.inspectorVisible }
+      return { ...state, imaanVisible: action.imaanVisible, inspectorVisible: action.inspectorVisible }
     case 'SET_INSPECTOR_TAB':
       return { ...state, inspectorTab: action.tab, inspectorVisible: true }
     case 'SET_MODE':
@@ -120,6 +122,17 @@ function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, composer: action.value }
     case 'ADD_MESSAGE':
       return { ...state, messages: [...state.messages, action.message] }
+    case 'RESOLVE_TOOL_CALL': {
+      for (let i = state.messages.length - 1; i >= 0; i -= 1) {
+        const message = state.messages[i]
+        if (message.role === 'tool' && message.tool === action.tool && message.status !== 'done' && message.status !== 'error') {
+          const messages = [...state.messages]
+          messages[i] = { ...message, status: action.status, text: action.text }
+          return { ...state, messages }
+        }
+      }
+      return { ...state, messages: [...state.messages, { id: `tool-${action.tool}-${state.messages.length}`, role: 'tool', tool: action.tool, text: action.text, status: action.status }] }
+    }
     case 'CLEAR_CHAT':
       return { ...state, messages: [], composer: '' }
     case 'OPEN_DIALOG':
@@ -181,6 +194,8 @@ function reducer(state: EditorState, action: Action): EditorState {
           erc: { status: 'success', result: action.erc },
         },
       }
+    case 'REFRESH_PREVIEW':
+      return { ...state, previewRevision: state.previewRevision + 1 }
     case 'JOB_UPDATED':
       return {
         ...state,
@@ -221,7 +236,7 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
 
   useEffect(() => {
     if (window.innerWidth < 1024) {
-      dispatch({ type: 'SET_PANELS', inkyVisible: false, inspectorVisible: false })
+      dispatch({ type: 'SET_PANELS', imaanVisible: false, inspectorVisible: false })
     }
   }, [])
 

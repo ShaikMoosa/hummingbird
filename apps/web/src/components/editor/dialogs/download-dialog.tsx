@@ -56,7 +56,7 @@ export function DownloadDialog() {
             const available = format.available !== false
             return (
               <div key={format.key} className="flex items-center gap-3 rounded-lg border border-border p-3">
-                <Icon className="size-4 text-inky" />
+                <Icon className="size-4 text-imaan" />
                 <div className="min-w-0 flex-1"><p className="text-sm font-medium">{format.name}</p><p className="text-xs text-muted-foreground">{format.detail}</p></div>
                 <Button
                   variant="outline"

@@ -51,7 +51,7 @@ export function CommandPalette() {
               <CommandItem onSelect={() => run(() => dispatch({ type: 'SET_ZOOM', zoom: 100 }))}>Zoom to fit</CommandItem>
               <CommandItem onSelect={() => run(() => dispatch({ type: 'TOGGLE_GRID' }))}>Toggle grid</CommandItem>
               <CommandItem onSelect={() => run(() => dispatch({ type: 'TOGGLE_MARKERS' }))}>Toggle markers</CommandItem>
-              <CommandItem onSelect={() => run(() => dispatch({ type: 'TOGGLE_INKY' }))}>Toggle Inky panel</CommandItem>
+              <CommandItem onSelect={() => run(() => dispatch({ type: 'TOGGLE_IMAAN' }))}>Toggle Imaan panel</CommandItem>
               <CommandItem onSelect={() => run(() => dispatch({ type: 'TOGGLE_INSPECTOR' }))}>Toggle inspector</CommandItem>
             </CommandGroup>
             <CommandGroup heading="Project">

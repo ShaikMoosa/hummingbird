@@ -1,0 +1,136 @@
+import { randomUUID } from 'node:crypto';
+import type { PlanEdit } from './tools.ts';
+
+export type AgentEventType =
+  | 'message'
+  | 'tool_call'
+  | 'tool_result'
+  | 'proposal'
+  | 'approval_required'
+  | 'error'
+  | 'done';
+
+export interface AgentEvent {
+  seq: number;
+  type: AgentEventType;
+  text?: string;
+  tool?: string;
+  status?: 'running' | 'done' | 'error' | 'awaiting_approval';
+  proposalId?: string;
+  summary?: string;
+  error?: string;
+}
+
+export interface PendingProposal {
+  id: string;
+  tool: string;
+  edits?: PlanEdit[];
+  args?: Record<string, unknown>;
+  summary: string;
+}
+
+export interface AgentSession {
+  id: string;
+  project: string;
+  mode: string;
+  effort: string;
+  events: AgentEvent[];
+  nextSeq: number;
+  pendingProposal: PendingProposal | null;
+  cancelled: boolean;
+  /**
+   * Identifies the live turn. Cancellation and a new turn both advance it so a
+   * suspended await cannot stream events into a turn the user already replaced.
+   */
+  turn: number;
+  steps: number;
+  tokens: number;
+  updatedAt: number;
+  status: 'idle' | 'running' | 'awaiting_approval' | 'done' | 'error';
+}
+
+export const SESSION_TTL_MS = 30 * 60 * 1000;
+export const MAX_SESSIONS = 200;
+const MODES = ['agent', 'plan', 'ask', 'comment'];
+const EFFORTS = ['Low', 'High'];
+
+const globalForSessions = globalThis as typeof globalThis & {
+  __imaanAgentSessions?: Map<string, AgentSession>;
+};
+const sessions = globalForSessions.__imaanAgentSessions ??= new Map<string, AgentSession>();
+
+export function validateTurnMode(mode: string): string {
+  if (!MODES.includes(mode)) throw new Error(`unsupported agent mode: ${mode}`);
+  return mode;
+}
+
+export function createSession(project: string, mode: string, effort: string): AgentSession {
+  if (!MODES.includes(mode)) throw new Error(`unsupported agent mode: ${mode}`);
+  if (!EFFORTS.includes(effort)) throw new Error(`unsupported agent effort: ${effort}`);
+  pruneSessions(Date.now());
+  if (sessions.size >= MAX_SESSIONS) throw new Error('agent session limit reached');
+  const session: AgentSession = {
+    id: randomUUID(),
+    project,
+    mode,
+    effort,
+    events: [],
+    nextSeq: 0,
+    pendingProposal: null,
+    cancelled: false,
+    turn: 0,
+    steps: 0,
+    tokens: 0,
+    updatedAt: Date.now(),
+    status: 'idle',
+  };
+  sessions.set(session.id, session);
+  return session;
+}
+
+export function sessionCount(): number {
+  return sessions.size;
+}
+
+export function pruneSessions(now: number): void {
+  const finished: AgentSession[] = [];
+  for (const session of sessions.values()) {
+    if (!isFinished(session)) continue;
+    if (now - session.updatedAt > SESSION_TTL_MS) sessions.delete(session.id);
+    else finished.push(session);
+  }
+  if (sessions.size < MAX_SESSIONS) return;
+  finished.sort((a, b) => a.updatedAt - b.updatedAt);
+  for (const session of finished) {
+    if (sessions.size < MAX_SESSIONS) return;
+    sessions.delete(session.id);
+  }
+}
+
+function isFinished(session: AgentSession): boolean {
+  return session.status === 'done' || session.status === 'error';
+}
+
+export function getSession(id: string): AgentSession | null {
+  return sessions.get(id) ?? null;
+}
+
+export function appendEvent(session: AgentSession, event: Omit<AgentEvent, 'seq'>): AgentEvent {
+  const withSeq: AgentEvent = { ...event, seq: session.nextSeq++ };
+  session.events.push(withSeq);
+  session.updatedAt = Date.now();
+  return withSeq;
+}
+
+export function cancelSession(id: string): void {
+  const session = sessions.get(id);
+  if (!session) return;
+  session.cancelled = true;
+  session.turn++;
+  if (session.status === 'running' || session.status === 'awaiting_approval' || session.status === 'idle') {
+    session.status = 'error';
+    session.pendingProposal = null;
+    appendEvent(session, { type: 'error', error: 'cancelled' });
+    appendEvent(session, { type: 'done' });
+  }
+}

@@ -81,7 +81,7 @@ export function TopBar() {
           <DropdownMenuItem onSelect={() => dispatch({ type: 'TOGGLE_GRID' })}>Toggle grid</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => dispatch({ type: 'TOGGLE_MARKERS' })}>Toggle ERC/DRC markers</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => dispatch({ type: 'SET_ZOOM', zoom: 100 })}>Zoom to fit</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => dispatch({ type: 'TOGGLE_INKY' })}>Toggle Inky panel</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => dispatch({ type: 'TOGGLE_IMAAN' })}>Toggle Imaan panel</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => dispatch({ type: 'TOGGLE_INSPECTOR' })}>Toggle inspector</DropdownMenuItem>
         </Menu>
         <Menu label="Place">
@@ -108,7 +108,7 @@ export function TopBar() {
         </Menu>
         <Menu label="Help">
           <DropdownMenuItem onSelect={() => open('shortcuts')}>Keyboard shortcuts</DropdownMenuItem>
-          <DropdownMenuItem disabled>Ask Inky about selection</DropdownMenuItem>
+          <DropdownMenuItem disabled>Ask Imaan about selection</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => open('commands')}>All commands…</DropdownMenuItem>
         </Menu>
       </div>
@@ -124,10 +124,10 @@ export function TopBar() {
         <Button variant="ghost" size="icon" aria-label="History" className="hidden md:inline-flex" onClick={() => open('history')}><History className="size-4" /></Button>
         <Button variant="ghost" size="icon" aria-label="Refresh" className="hidden md:inline-flex" onClick={() => dispatch({ type: 'SET_SAVED', saved: true })}><RefreshCw className="size-4" /></Button>
         <Button variant="ghost" size="icon" aria-label="Download" className="hidden md:inline-flex" onClick={() => open('download')}><Download className="size-4" /></Button>
-        <Button variant="ghost" size="icon" aria-label="Toggle Inky panel" className="lg:hidden" onClick={() => dispatch({ type: 'TOGGLE_INKY' })}><MessageSquare className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Toggle Imaan panel" className="lg:hidden" onClick={() => dispatch({ type: 'TOGGLE_IMAAN' })}><MessageSquare className="size-4" /></Button>
         <Button variant="outline" size="sm" onClick={() => open('share')}><Share2 className="size-3.5" /><span className="hidden sm:inline">Share</span></Button>
         <Button variant="ghost" size="icon" aria-label="Toggle inspector" onClick={() => dispatch({ type: 'TOGGLE_INSPECTOR' })}><PanelRight className="size-4" /></Button>
-        <div className="hidden size-7 place-items-center rounded-full bg-inky/20 text-[10px] font-semibold text-inky ring-1 ring-inky/40 sm:grid">SM</div>
+        <div className="hidden size-7 place-items-center rounded-full bg-imaan/20 text-[10px] font-semibold text-imaan ring-1 ring-imaan/40 sm:grid">SM</div>
       </div>
     </header>
   )
