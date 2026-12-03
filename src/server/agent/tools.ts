@@ -155,7 +155,7 @@ export function validateToolCall(name: string, args: unknown, projectId = 'refer
   }
   if (name === 'plan_propose') {
     if (!Array.isArray(a.edits) || a.edits.length === 0) return { ok: false, error: 'plan_propose edits must be a non-empty array' };
-    if (a.edits.length > 50) return { ok: false, error: 'plan_propose accepts at most 50 edits' };
+    if (a.edits.length > MAX_PROPOSAL_EDITS) return { ok: false, error: `plan_propose accepts at most ${MAX_PROPOSAL_EDITS} edits` };
     if (Object.keys(a).some((k) => k !== 'edits')) return { ok: false, error: 'plan_propose has unexpected fields' };
     const plan = readPlan(resolveProject(projectId));
     for (const edit of a.edits) {
