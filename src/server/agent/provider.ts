@@ -1,4 +1,5 @@
 import { wholeSpend } from './budgets.ts';
+import type { ToolSchema } from './tools.ts';
 
 export interface ToolCallProposal {
   name: string;
@@ -27,7 +28,8 @@ export type HistoryEntry =
 export interface AdapterInput {
   system: string;
   history: HistoryEntry[];
-  tools: { name: string; description: string; write: boolean }[];
+  /** `parameters` is the schema the tool validator enforces; an adapter must not swap in a permissive one. */
+  tools: { name: string; description: string; write: boolean; parameters: ToolSchema }[];
   mode: string;
   effort: string;
 }
@@ -143,7 +145,7 @@ class OpenAiCompatibleAdapter implements ModelAdapter {
       messages,
       tools: input.tools.map((t) => ({
         type: 'function',
-        function: { name: t.name, description: t.description, parameters: { type: 'object', properties: {}, additionalProperties: true } },
+        function: { name: t.name, description: t.description, parameters: t.parameters },
       })),
       tool_choice: 'auto',
       max_tokens: input.effort === 'High' ? 2048 : 1024,

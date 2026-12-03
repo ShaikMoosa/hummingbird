@@ -85,6 +85,14 @@ push the earlier turns out of the window. The transcript is never part of the `/
 a turn that is cancelled or replaced commits nothing, so a late model or approval reply cannot leak into the
 next turn's context.
 
+Each tool is advertised to the model with the same closed JSON Schema the server enforces, so a shape the
+validator would reject is never offered as an option. Argument-free tools advertise no properties and reject
+any argument; `parts_search` states the query length cap and the limit range; `export` states the format
+allowlist as an enum; `plan_propose` declares one object per edit op, and the fields each op accepts come from
+a single table that both the schema and the validator read. Two limits are deliberate: provider `strict`
+mode is not requested because compatible providers implement it differently, and whether a reference or net
+exists in the plan cannot be stated in JSON Schema, so that stays a server-side check.
+
 Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pdf`. The manufacturing ZIP includes Gerbers, Excellon drill, BOM, CPL, and a manifest. 3D STEP is explicitly unavailable in this milestone.
 
 ## Verification

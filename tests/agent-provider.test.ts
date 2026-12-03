@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAdapter, OfflinePlanner, type AdapterInput } from '../src/server/agent/provider.ts';
+import { TOOL_SPECS } from '../src/server/agent/tools.ts';
+
+const noArgs = { type: 'object', properties: {}, required: [], additionalProperties: false } as const;
 
 const input = (text: string): AdapterInput => ({
   system: 'You are Imaan.',
   history: [{ role: 'user', text }],
-  tools: [{ name: 'plan_propose', description: 'propose plan edits', write: true }],
+  tools: [{ name: 'plan_propose', description: 'propose plan edits', write: true, parameters: noArgs }],
   mode: 'plan',
   effort: 'Low',
 });
@@ -207,6 +210,30 @@ test('a response with no usage block reports no spend', async () => {
   try {
     const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test-secret', IMAAN_BASE_URL: 'https://example.invalid/v1' });
     assert.equal((await adapter.proposeTurn(input('check the plan'))).tokens, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('the adapter sends the advertised schema instead of a permissive placeholder', async () => {
+  const previousFetch = globalThis.fetch;
+  let tools: { function: { name: string; parameters: Record<string, unknown> } }[] = [];
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { tools: typeof tools };
+    tools = body.tools;
+    return Response.json({ choices: [{ message: { content: 'All clear.', tool_calls: [] } }] });
+  }) as typeof fetch;
+  try {
+    const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test-secret', IMAAN_BASE_URL: 'https://example.invalid/v1' });
+    await adapter.proposeTurn({ ...input('read the plan'), tools: TOOL_SPECS });
+    assert.equal(tools.length, TOOL_SPECS.length, 'every advertised tool must reach the model');
+    const byName = Object.fromEntries(tools.map((tool) => [tool.function.name, tool.function.parameters]));
+    assert.equal(byName.engine_status.additionalProperties, false, 'a tool with no arguments must not accept any');
+    assert.ok((byName.parts_search.properties as Record<string, Record<string, unknown>>).query.maxLength, 'the model must be told the query cap');
+    assert.ok(Array.isArray((byName.export.properties as Record<string, Record<string, unknown>>).format.enum), 'the format allowlist must be on the wire');
+    const edits = (byName.plan_propose.properties as Record<string, Record<string, unknown>>).edits as { items: { oneOf: unknown[] } };
+    assert.ok(edits.items.oneOf.length > 0, 'the model must see the edit shapes, not an empty object');
+    assert.ok(!JSON.stringify(tools).includes('"additionalProperties":true'), 'no tool may invite invented fields');
   } finally {
     globalThis.fetch = previousFetch;
   }
