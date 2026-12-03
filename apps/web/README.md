@@ -60,8 +60,14 @@ Agent configuration is read from server environment only and is never sent to th
 `IMAAN_MODEL`, and `IMAAN_TIMEOUT_MS` (per model request, default 15000). With no key set, Imaan runs
 on the offline planner. A turn keeps reasoning until the model stops calling tools or 8 steps are used;
 read tools stream results back to the model, and the first write tool suspends the turn for approval.
-Sessions are capped at 200 and finished sessions are pruned after 30 minutes idle; a full store returns
-HTTP 429. Approved plan edits are re-validated against the current plan and rolled back if the
+Each model call also reports the tokens the provider charged for it, and a turn stops early on any of
+`IMAAN_MAX_TURN_TOKENS` (default 40000), `IMAAN_MAX_SESSION_TOKENS` (default 200000) or
+`IMAAN_MAX_TURN_MS` (default 300000). Spend is counted between steps, because a model call already in
+flight cannot be preempted, and the streamed error names the budget that ended the turn (steps, tokens
+or time). A session that has already spent its token budget ends the next turn without asking the model.
+Budgets are in tokens, not currency: per-model pricing is provider-specific, so no dollar figure is
+implied. Sessions are capped at 200 and finished sessions are pruned after 30 minutes idle; a full store
+returns HTTP 429. Approved plan edits are re-validated against the current plan and rolled back if the
 schematic regeneration fails.
 
 Each session keeps a bounded server-side transcript (last 24 entries, 8,000 characters counting each

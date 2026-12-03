@@ -1,5 +1,6 @@
 import { regenerateSchematic, resolveProject, type ProjectWorkspace } from '../engine.ts';
 import { appendAudit } from './audit.ts';
+import { overBudget, readBudgets, type TurnBudgets } from './budgets.ts';
 import {
   createAdapter,
   type HistoryEntry,
@@ -47,6 +48,7 @@ const SYSTEM = [
 export interface TurnDeps {
   adapter?: ModelAdapter;
   regenerateSchematic?: (project: ProjectWorkspace) => Promise<unknown>;
+  budgets?: TurnBudgets;
 }
 
 export type ApproveDeps = TurnDeps;
@@ -71,10 +73,14 @@ function summarize(result: unknown): string {
   return text.slice(0, 400);
 }
 
-function limitError(session: AgentSession): void {
+function stopTurn(session: AgentSession, reason: string): void {
   session.status = 'error';
-  appendEvent(session, { type: 'error', error: `turn limit reached after ${MAX_STEPS} turns; start a new chat` });
+  appendEvent(session, { type: 'error', error: reason });
   appendEvent(session, { type: 'done' });
+}
+
+function limitError(session: AgentSession): void {
+  stopTurn(session, `turn limit reached after ${MAX_STEPS} steps; start a new chat`);
 }
 
 export async function startTurn(sessionId: string, text: string, mode?: string, deps: TurnDeps = {}): Promise<void> {
@@ -84,12 +90,18 @@ export async function startTurn(sessionId: string, text: string, mode?: string, 
   if (session.status === 'running' || session.status === 'awaiting_approval') {
     throw new Error('a turn is already in flight');
   }
+  const budgets = deps.budgets ?? readBudgets();
+  // Nothing the model would say next is worth paying for, so the turn ends before a request is made.
+  if (session.tokens >= budgets.sessionTokens) {
+    stopTurn(session, `token limit reached: this session used ${session.tokens} of its ${budgets.sessionTokens}-token budget; start a new chat`);
+    return;
+  }
   session.cancelled = false;
   session.steps = 0;
   const turn = ++session.turn;
   session.status = 'running';
   try {
-    await runTurn(session, turn, text, deps);
+    await runTurn(session, turn, text, deps, budgets);
   } catch (error) {
     if (session.turn !== turn) return;
     session.status = 'error';
@@ -144,8 +156,10 @@ function transcriptCall(call: TranscriptCall): TranscriptCall {
   return { ...call, args: { clipped: (json ?? String(call.args)).slice(0, MAX_CALL_ARGS_CHARS) } };
 }
 
-async function runTurn(session: AgentSession, turn: number, text: string, deps: TurnDeps): Promise<void> {
+async function runTurn(session: AgentSession, turn: number, text: string, deps: TurnDeps, budgets: TurnBudgets): Promise<void> {
   const stale = () => session.turn !== turn;
+  const startedAt = Date.now();
+  let turnTokens = 0;
   const project = resolveProject(session.project);
   const adapter = deps.adapter ?? createAdapter();
   const history: HistoryEntry[] = answeredTranscript(session.transcript).concat({ role: 'user', text: clip(text) });
@@ -160,6 +174,19 @@ async function runTurn(session: AgentSession, turn: number, text: string, deps: 
       });
       session.steps++;
       if (stale()) return;
+      turnTokens += proposal.tokens ?? 0;
+      session.tokens += proposal.tokens ?? 0;
+      const spentMs = Date.now() - startedAt;
+      const cause = overBudget({ turnTokens, sessionTokens: session.tokens, elapsedMs: spentMs }, budgets);
+      // The call is already paid for; running what it proposed would only buy another one.
+      if (cause === 'tokens') {
+        stopTurn(session, `token limit reached: this turn used ${turnTokens} of its ${budgets.turnTokens}-token budget (session ${session.tokens} of ${budgets.sessionTokens}); start a new chat`);
+        return;
+      }
+      if (cause === 'time') {
+        stopTurn(session, `time limit reached: this turn ran ${spentMs} ms against a ${budgets.turnMs} ms budget; start a new chat`);
+        return;
+      }
       if (proposal.text) appendEvent(session, { type: 'message', text: proposal.text });
       // Every carried call needs an id the answer can name, and it has to be unique inside this session.
       const calls: TranscriptCall[] = proposal.toolCalls.map((call, index) => ({
