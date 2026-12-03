@@ -27,14 +27,14 @@ The first UI milestone is an interactive shell over the verified ATtiny85 refere
 
 - Schematic, PCB, 3D, Mech, and Code stages.
 - Real KiCad-generated schematic/PCB SVG previews and a GLB board model.
-- Imaan panel with local composer state.
+- Imaan panel with streamed agent messages and approval cards.
 - Contextual tools, zoom/fit, grid, markers, and selection.
 - Objects/Setup/Files/Make inspector tabs.
 - Command palette, Share/Download/History/Shortcuts dialogs.
 - Responsive narrow-width overlays and loading/empty/error/offline states.
 - Live engine status, ERC/DRC, schematic regeneration, manufacturing downloads, and build/route job progress.
 
-Imaan remains a local composer in this milestone; LLM agent execution is not connected yet.
+Imaan drives a server-only agent over the engine API; write actions require explicit approval. Provider keys stay server-side (OpenAI-compatible adapter or deterministic offline planner).
 
 ## Engine API
 

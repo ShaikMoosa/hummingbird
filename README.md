@@ -109,6 +109,6 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Verification on 2026-11-30: Rust workspace tests and strict Clippy passed, **39 Node engine/benchmark tests passed** (1 opt-in test skipped), **24 web tests passed**, production build passed, **0 dependency vulnerabilities**
 - [x] Autorouter stress verification: 6 consecutive full pipelines at **0 DRC errors / 0 unconnected**
 - [x] Browser verification: desktop + 430px narrow, forced-failure recovery, no console errors
-- [ ] LLM agent replacing the scripted plan
+- [x] Imaan LLM agent replacing the scripted plan: server-only provider adapter, approval-gated engine tools, streamed editor (SMO-110)
 
 Browser evidence is saved in `artifacts/editor-integration/`.

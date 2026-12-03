@@ -42,7 +42,10 @@ export function ImaanPanel() {
   const [pending, setPending] = useState<{ id: string; summary: string; tool: string } | null>(null)
   const afterRef = useRef(0)
   const aliveRef = useRef(true)
-  useEffect(() => () => { aliveRef.current = false }, [])
+  useEffect(() => {
+    aliveRef.current = true
+    return () => { aliveRef.current = false }
+  }, [])
   const canSend = state.composer.trim().length > 0 && !running
 
   const applyEvent = useCallback((event: AgentEvent) => {
@@ -56,6 +59,9 @@ export function ImaanPanel() {
         break
       case 'tool_result':
         dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-r`, role: 'tool', text: `${event.tool}: ${event.text ?? ''}`, status: event.status === 'error' ? 'error' : 'done' } })
+        if (event.status === 'done' && (event.tool === 'plan_propose' || event.tool === 'schematic_regenerate')) {
+          dispatch({ type: 'REFRESH_PREVIEW' })
+        }
         break
       case 'proposal':
       case 'approval_required':

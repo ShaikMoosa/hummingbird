@@ -47,6 +47,7 @@ type Action =
   | { type: 'SET_OPERATION'; operation: EngineOperation }
   | { type: 'SCHEMATIC_STARTED' }
   | { type: 'SCHEMATIC_REGENERATED'; erc: ErcResult }
+  | { type: 'REFRESH_PREVIEW' }
   | { type: 'JOB_UPDATED'; job: EngineJob }
   | { type: 'JOB_FAILED'; error: string }
 
@@ -181,6 +182,8 @@ function reducer(state: EditorState, action: Action): EditorState {
           erc: { status: 'success', result: action.erc },
         },
       }
+    case 'REFRESH_PREVIEW':
+      return { ...state, previewRevision: state.previewRevision + 1 }
     case 'JOB_UPDATED':
       return {
         ...state,
