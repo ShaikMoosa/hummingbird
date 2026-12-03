@@ -37,7 +37,7 @@ export interface ToolSchema {
 }
 
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9_+-]+$/;
-const MAX_PLAN_REF = 32;
+export const MAX_PLAN_REF = 32;
 const MAX_PLAN_TEXT = 64;
 const MAX_BOARD_MM = 200;
 
@@ -213,7 +213,9 @@ export function checkPlanEdit(plan: Plan, edit: unknown): string | null {
       if (hasUnexpectedField(e, 'rename_net')) return 'rename_net has unexpected fields';
       return null;
     case 'set_board':
-      if (typeof e.width !== 'number' || typeof e.height !== 'number') return 'set_board width/height must be numbers';
+      // `NaN <= MAX_BOARD_MM` is false and `NaN > 0` is false, so the range check below cannot see it.
+      if (typeof e.width !== 'number' || typeof e.height !== 'number') return 'set_board width/height must be finite numbers';
+      if (!Number.isFinite(e.width) || !Number.isFinite(e.height)) return 'set_board width/height must be finite numbers';
       if (e.width <= 0 || e.height <= 0 || e.width > MAX_BOARD_MM || e.height > MAX_BOARD_MM) return 'set_board dimensions out of range';
       if (hasUnexpectedField(e, 'set_board')) return 'set_board has unexpected fields';
       return null;
@@ -225,14 +227,24 @@ export function checkPlanEdit(plan: Plan, edit: unknown): string | null {
 export type ValidationResult = { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
 
 /**
+ * The rules a proposal must satisfy before its edits are judged against a plan: no filesystem read is
+ * needed, so a call the model shaped wrongly is answered with an error the model can act on.
+ */
+export function checkProposalShape(edits: unknown): string | null {
+  if (!Array.isArray(edits) || edits.length === 0) return 'plan_propose edits must be a non-empty array';
+  if (edits.length > MAX_PROPOSAL_EDITS) return `plan_propose accepts at most ${MAX_PROPOSAL_EDITS} edits`;
+  return null;
+}
+
+/**
  * Every rule a `plan_propose` call must satisfy, with the plan passed in rather than read here.
  * Reading the shared plan file inside these checks would make the rules depend on which test process
  * happens to be rewriting it, so the caller decides which plan a proposal is judged against.
  */
 export function checkProposal(plan: Plan, edits: unknown): string | null {
-  if (!Array.isArray(edits) || edits.length === 0) return 'plan_propose edits must be a non-empty array';
-  if (edits.length > MAX_PROPOSAL_EDITS) return `plan_propose accepts at most ${MAX_PROPOSAL_EDITS} edits`;
-  for (const edit of edits) {
+  const shape = checkProposalShape(edits);
+  if (shape) return shape;
+  for (const edit of edits as unknown[]) {
     const error = checkPlanEdit(plan, edit);
     if (error) return error;
   }
@@ -274,6 +286,8 @@ export function validateToolCall(name: string, args: unknown, projectId = 'refer
   }
   if (name === 'plan_propose') {
     if (Object.keys(a).some((k) => k !== 'edits')) return { ok: false, error: 'plan_propose has unexpected fields' };
+    const shape = checkProposalShape(a.edits);
+    if (shape) return { ok: false, error: shape };
     const error = checkProposal(readPlan(resolveProject(projectId)), a.edits);
     if (error) return { ok: false, error };
     return { ok: true, args: a };

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAdapter, OfflinePlanner, type AdapterInput } from '../src/server/agent/provider.ts';
-import { TOOL_SPECS } from '../src/server/agent/tools.ts';
+import { TOOL_SPECS, type ToolSchema } from '../src/server/agent/tools.ts';
 
-const noArgs = { type: 'object', properties: {}, required: [], additionalProperties: false } as const;
+const noArgs: ToolSchema = { type: 'object', properties: {}, required: [], additionalProperties: false };
 
 const input = (text: string): AdapterInput => ({
   system: 'You are Imaan.',
