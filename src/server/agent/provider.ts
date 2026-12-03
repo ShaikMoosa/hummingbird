@@ -149,7 +149,7 @@ class OpenAiCompatibleAdapter implements ModelAdapter {
       }
       if (!response.ok) throw new Error(`Model request failed (${response.status})`);
       let data: {
-        choices?: { message?: { content?: unknown; tool_calls?: { function?: { name?: unknown; arguments?: unknown } }[] } }[];
+        choices?: { message?: { content?: unknown; tool_calls?: { id?: unknown; function?: { name?: unknown; arguments?: unknown } }[] } }[];
       };
       try {
         data = (await response.json()) as typeof data;
@@ -157,9 +157,16 @@ class OpenAiCompatibleAdapter implements ModelAdapter {
         throw new Error('Model response could not be parsed');
       }
       const message = data.choices?.[0]?.message ?? {};
-      const toolCalls = (message.tool_calls ?? [])
-        .map((call) => ({ name: call.function?.name, args: parseArgs(call.function?.arguments) }))
-        .filter((call): call is ToolCallProposal => typeof call.name === 'string');
+      const toolCalls: ToolCallProposal[] = [];
+      for (const call of message.tool_calls ?? []) {
+        const name = call.function?.name;
+        if (typeof name !== 'string') continue;
+        toolCalls.push({
+          name,
+          args: parseArgs(call.function?.arguments),
+          callId: typeof call.id === 'string' ? call.id : undefined,
+        });
+      }
       return { text: typeof message.content === 'string' ? message.content : '', toolCalls };
     }
     throw new Error(`Model request failed after retries (${lastStatus})`);

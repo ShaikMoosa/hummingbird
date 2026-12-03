@@ -1,7 +1,16 @@
 import { regenerateSchematic, resolveProject, type ProjectWorkspace } from '../engine.ts';
 import { appendAudit } from './audit.ts';
 import { createAdapter, type HistoryEntry, type ModelAdapter } from './provider.ts';
-import { appendEvent, cancelSession, createSession, getSession, validateTurnMode, type AgentSession } from './sessions.ts';
+import {
+  appendEvent,
+  boundTranscript,
+  cancelSession,
+  createSession,
+  getSession,
+  validateTurnMode,
+  type AgentSession,
+  type PendingProposal,
+} from './sessions.ts';
 import {
   applyPlanEdits,
   backupPlan,
@@ -17,6 +26,8 @@ import {
 } from './tools.ts';
 
 export const MAX_STEPS = 8;
+/** Model and user text can be long; the remembered transcript is not. */
+const MAX_HISTORY_TEXT = 1_200;
 
 const SYSTEM = [
   'You are Imaan, a PCB design agent for HummingPCB.',
@@ -79,74 +90,101 @@ export async function startTurn(sessionId: string, text: string, mode?: string, 
   }
 }
 
+function clip(text: string): string {
+  return text.length <= MAX_HISTORY_TEXT ? text : text.slice(0, MAX_HISTORY_TEXT);
+}
+
+/** A provider rejects an assistant tool call that was never answered, so an abandoned approval is remembered as prose. */
+function answeredTranscript(entries: HistoryEntry[]): HistoryEntry[] {
+  const last = entries[entries.length - 1];
+  return last?.role === 'assistant' && last.toolCalls?.length
+    ? entries.slice(0, -1).concat({ role: 'assistant', text: last.text })
+    : entries;
+}
+
+function rememberOutcome(session: AgentSession, pending: PendingProposal, text: string): void {
+  session.transcript = boundTranscript(session.transcript.concat({
+    role: 'tool',
+    callId: pending.callId ?? pending.tool,
+    toolName: pending.tool,
+    text: clip(text),
+  }));
+}
+
 async function runTurn(session: AgentSession, turn: number, text: string, deps: TurnDeps): Promise<void> {
   const stale = () => session.turn !== turn;
   const project = resolveProject(session.project);
   const adapter = deps.adapter ?? createAdapter();
-  const history: HistoryEntry[] = [{ role: 'user', text }];
-  while (session.steps < MAX_STEPS) {
-    const proposal = await adapter.proposeTurn({
-      system: SYSTEM,
-      history,
-      tools: TOOL_SPECS,
-      mode: session.mode,
-      effort: session.effort,
-    });
-    session.steps++;
-    if (stale()) return;
-    if (proposal.text) appendEvent(session, { type: 'message', text: proposal.text });
-    if (proposal.toolCalls.length === 0) {
-      session.status = 'done';
-      appendEvent(session, { type: 'done' });
-      return;
-    }
-    history.push({ role: 'assistant', text: proposal.text, toolCalls: proposal.toolCalls });
-    for (const call of proposal.toolCalls) {
-      appendEvent(session, { type: 'tool_call', tool: call.name, status: 'running' });
-      const validated = validateToolCall(call.name, call.args, session.project);
-      if (!validated.ok) {
-        appendAudit({ session: session.id, tool: call.name, ok: false, error: validated.error });
-        appendEvent(session, { type: 'tool_result', tool: call.name, status: 'error', text: validated.error });
-        history.push({ role: 'tool', callId: call.callId, toolName: call.name, text: validated.error });
-        continue;
-      }
-      appendAudit({ session: session.id, tool: call.name, ok: true });
-      if (isWrite(call.name)) {
-        if (session.mode === 'ask' || session.mode === 'comment') {
-          const error = 'write tools are disabled in this mode';
-          appendEvent(session, { type: 'tool_result', tool: call.name, status: 'error', text: error });
-          history.push({ role: 'tool', callId: call.callId, toolName: call.name, text: error });
-          continue;
-        }
-        const pending = call.name === 'plan_propose'
-          ? buildPlanProposal(validated.args.edits as PlanEdit[])
-          : {
-            id: newProposalId(),
-            tool: call.name,
-            args: validated.args,
-            summary: `${call.name} requires approval`,
-          };
-        session.pendingProposal = pending;
-        session.status = 'awaiting_approval';
-        appendEvent(session, { type: 'proposal', proposalId: pending.id, tool: pending.tool, summary: pending.summary });
-        appendEvent(session, { type: 'approval_required', proposalId: pending.id, tool: pending.tool });
+  const history: HistoryEntry[] = answeredTranscript(session.transcript).concat({ role: 'user', text: clip(text) });
+  try {
+    while (session.steps < MAX_STEPS) {
+      const proposal = await adapter.proposeTurn({
+        system: SYSTEM,
+        history,
+        tools: TOOL_SPECS,
+        mode: session.mode,
+        effort: session.effort,
+      });
+      session.steps++;
+      if (stale()) return;
+      if (proposal.text) appendEvent(session, { type: 'message', text: proposal.text });
+      history.push({ role: 'assistant', text: clip(proposal.text), toolCalls: proposal.toolCalls });
+      if (proposal.toolCalls.length === 0) {
+        session.status = 'done';
+        appendEvent(session, { type: 'done' });
         return;
       }
-      try {
-        const result = await executeReadTool(call.name, validated.args, project);
-        if (stale()) return;
-        const text = summarize(result);
-        appendEvent(session, { type: 'tool_result', tool: call.name, status: 'done', text });
-        history.push({ role: 'tool', callId: call.callId, toolName: call.name, text });
-      } catch (error) {
-        if (stale()) return;
-        const message = safeMessage(error);
-        appendEvent(session, { type: 'tool_result', tool: call.name, status: 'error', text: message });
-        history.push({ role: 'tool', callId: call.callId, toolName: call.name, text: message });
+      for (const call of proposal.toolCalls) {
+        appendEvent(session, { type: 'tool_call', tool: call.name, status: 'running' });
+        const validated = validateToolCall(call.name, call.args, session.project);
+        if (!validated.ok) {
+          appendAudit({ session: session.id, tool: call.name, ok: false, error: validated.error });
+          appendEvent(session, { type: 'tool_result', tool: call.name, status: 'error', text: validated.error });
+          history.push({ role: 'tool', callId: call.callId, toolName: call.name, text: validated.error });
+          continue;
+        }
+        appendAudit({ session: session.id, tool: call.name, ok: true });
+        if (isWrite(call.name)) {
+          if (session.mode === 'ask' || session.mode === 'comment') {
+            const error = 'write tools are disabled in this mode';
+            appendEvent(session, { type: 'tool_result', tool: call.name, status: 'error', text: error });
+            history.push({ role: 'tool', callId: call.callId, toolName: call.name, text: error });
+            continue;
+          }
+          const pending: PendingProposal = call.name === 'plan_propose'
+            ? { ...buildPlanProposal(validated.args.edits as PlanEdit[]), callId: call.callId }
+            : {
+              id: newProposalId(),
+              tool: call.name,
+              callId: call.callId,
+              args: validated.args,
+              summary: `${call.name} requires approval`,
+            };
+          session.pendingProposal = pending;
+          session.status = 'awaiting_approval';
+          appendEvent(session, { type: 'proposal', proposalId: pending.id, tool: pending.tool, summary: pending.summary });
+          appendEvent(session, { type: 'approval_required', proposalId: pending.id, tool: pending.tool });
+          return;
+        }
+        try {
+          const result = await executeReadTool(call.name, validated.args, project);
+          if (stale()) return;
+          const text = summarize(result);
+          appendEvent(session, { type: 'tool_result', tool: call.name, status: 'done', text });
+          history.push({ role: 'tool', callId: call.callId, toolName: call.name, text });
+        } catch (error) {
+          if (stale()) return;
+          const message = safeMessage(error);
+          appendEvent(session, { type: 'tool_result', tool: call.name, status: 'error', text: message });
+          history.push({ role: 'tool', callId: call.callId, toolName: call.name, text: message });
+        }
       }
     }
+    limitError(session);
+  } finally {
+    // A superseded turn must not rewrite the transcript the replacement turn is reading.
+    if (!stale()) session.transcript = boundTranscript(history);
   }
-  limitError(session);
 }
 
 export async function approveProposal(
@@ -168,6 +206,7 @@ export async function approveProposal(
   appendAudit({ session: session.id, tool: pending.tool, approved: approve });
   if (!approve) {
     appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'error', text: 'proposal rejected' });
+    rememberOutcome(session, pending, 'proposal rejected');
     session.status = 'done';
     appendEvent(session, { type: 'done' });
     return;
@@ -180,6 +219,7 @@ export async function approveProposal(
     if (drift) {
       session.status = 'error';
       appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'error', text: drift });
+      rememberOutcome(session, pending, drift);
       appendEvent(session, { type: 'error', error: `proposal no longer valid: ${drift}` });
       appendEvent(session, { type: 'done' });
       return;
@@ -187,30 +227,33 @@ export async function approveProposal(
   }
   const rollback = pending.tool === 'plan_propose' ? backupPlan(project) : null;
   let failure = '';
+  let outcome = '';
   try {
     if (pending.tool === 'plan_propose') {
       applyPlanEdits(edits, project);
       const regenerate = deps.regenerateSchematic ?? regenerateSchematic;
       const result = (await regenerate(project)) as { erc?: { errors?: number } };
       if (stale()) return;
-      appendEvent(session, {
-        type: 'tool_result',
-        tool: 'plan_propose',
-        status: 'done',
-        text: `Plan applied: ${pending.summary} ${summarize(result)}`,
-      });
+      outcome = `Plan applied: ${pending.summary} ${summarize(result)}`;
+      appendEvent(session, { type: 'tool_result', tool: 'plan_propose', status: 'done', text: outcome });
       const ercErrors = result?.erc?.errors ?? 0;
-      if (ercErrors > 0) failure = `ERC reported ${ercErrors} errors after the plan change`;
+      if (ercErrors > 0) {
+        failure = `ERC reported ${ercErrors} errors after the plan change`;
+        outcome = `${outcome} ${failure}`;
+      }
     } else {
       const result = await executeWriteTool(pending.tool, pending.args ?? {}, project);
       if (stale()) return;
-      appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'done', text: summarize(result) });
+      outcome = summarize(result);
+      appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'done', text: outcome });
     }
   } catch (error) {
     rollback?.();
     failure = safeMessage(error);
+    outcome = failure;
     appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'error', text: failure });
   }
+  rememberOutcome(session, pending, outcome);
   if (failure) {
     session.status = 'error';
     appendEvent(session, { type: 'error', error: failure });
@@ -220,4 +263,14 @@ export async function approveProposal(
   appendEvent(session, { type: 'done' });
 }
 
-export { cancelSession, createSession, getSession, MAX_SESSIONS, SESSION_TTL_MS, validateTurnMode } from './sessions.ts';
+export {
+  boundTranscript,
+  cancelSession,
+  createSession,
+  getSession,
+  MAX_SESSIONS,
+  MAX_TRANSCRIPT_CHARS,
+  MAX_TRANSCRIPT_ENTRIES,
+  SESSION_TTL_MS,
+  validateTurnMode,
+} from './sessions.ts';

@@ -48,6 +48,17 @@ describe('agent API routes', () => {
     expect((await eventsRoute(new Request('http://localhost/api/agent/events?sessionId=nope'))).status).toBe(404)
   })
 
+  it('keeps the model transcript server-side', async () => {
+    const session = newSession('reference', 'plan', 'Low')
+    session.transcript.push({ role: 'user', text: 'internal transcript text' })
+    session.events.push({ seq: 0, type: 'message', text: 'public text' }, { seq: 1, type: 'done' })
+    session.nextSeq = 2
+    const response = await eventsRoute(new Request(`http://localhost/api/agent/events?sessionId=${session.id}&after=0`))
+    const body = await response.json()
+    expect(Object.keys(body).sort()).toEqual(['events', 'nextAfter', 'status'])
+    expect(JSON.stringify(body)).not.toContain('internal transcript text')
+  })
+
   it('cancels a live turn so the same session can run again', async () => {
     const session = newSession('reference', 'plan', 'Low')
     expect((await cancelRoute(post('/api/agent/cancel', { sessionId: session.id }))).status).toBe(200)

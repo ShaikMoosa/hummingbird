@@ -94,6 +94,25 @@ test('openai-compatible adapter parses tool calls and never leaks the key', asyn
     globalThis.fetch = previousFetch;
   }
 });
+test('the adapter keeps the provider tool call id so the transcript can answer it', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({
+    choices: [{
+      message: {
+        content: 'Reading the plan.',
+        tool_calls: [{ id: 'call-42', function: { name: 'plan_read', arguments: '{}' } }],
+      },
+    }],
+  })) as typeof fetch;
+  try {
+    const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test', IMAAN_BASE_URL: 'https://example.invalid/v1' });
+    const proposal = await adapter.proposeTurn(input('read the plan'));
+    assert.equal(proposal.toolCalls[0].callId, 'call-42', 'the follow-up tool message must carry the same id');
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
 test('offline planner narrates a tool result instead of calling the same tool again', async () => {
   const planner = new OfflinePlanner();
   const followUp = await planner.proposeTurn({

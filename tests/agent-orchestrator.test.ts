@@ -5,13 +5,17 @@ import { join } from 'node:path';
 import { repoRoot } from '../src/engine/client.ts';
 import {
   approveProposal,
+  boundTranscript,
   cancelSession,
   createSession,
   getSession,
   MAX_STEPS,
+  MAX_TRANSCRIPT_CHARS,
+  MAX_TRANSCRIPT_ENTRIES,
   redactPaths,
   startTurn,
 } from '../src/server/agent/orchestrator.ts';
+import type { HistoryEntry } from '../src/server/agent/provider.ts';
 
 const planPath = join(repoRoot, 'fixtures', 'reference-plan.json');
 const snapshot = () => readFileSync(planPath, 'utf8');
@@ -177,11 +181,12 @@ test('the step budget resets for each turn in the same session', async () => {
   assert.equal(state.status, 'done', 'an exhausted turn does not lock the rest of the chat');
   assert.equal(state.steps, 2);
 });
-const scriptedAdapter = (turns: { text?: string; toolCalls?: { name: string; args: Record<string, unknown> }[] }[]) => ({
+const scriptedAdapter = (turns: { text?: string; toolCalls?: { name: string; args: Record<string, unknown>; callId?: string }[] }[]) => ({
   index: 0,
   histories: [] as unknown[][],
   async proposeTurn(input: { history: unknown[] }) {
-    this.histories.push(input.history);
+    // Snapshot what the model was shown, not the live array it keeps appending to.
+    this.histories.push(input.history.map((entry) => ({ ...entry })));
     const turn = turns[Math.min(this.index, turns.length - 1)];
     this.index++;
     return { text: turn.text ?? '', toolCalls: (turn.toolCalls ?? []).map((call) => ({ ...call })) };
@@ -296,4 +301,174 @@ test('a proposal can only be consumed once', async () => {
   } finally {
     restore(before);
   }
+});
+
+test('a second turn in the same session sees the previous turn', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  const first = scriptedAdapter([
+    { text: 'Reading the plan.', toolCalls: [{ name: 'plan_read', args: {} }] },
+    { text: 'The plan has 19 components.' },
+  ]);
+  await startTurn(session.id, 'what is in the plan?', undefined, { adapter: first });
+  const second = scriptedAdapter([{ text: 'Answering from the earlier read.' }]);
+  await startTurn(session.id, 'how many components?', undefined, { adapter: second });
+  const history = second.histories[0] as { role: string; text?: string; toolName?: string }[];
+  assert.ok(history.some((e) => e.role === 'user' && e.text === 'what is in the plan?'), 'the earlier question is carried');
+  assert.ok(history.some((e) => e.role === 'tool' && e.toolName === 'plan_read'), 'the earlier tool result is carried');
+  assert.ok(history.some((e) => e.role === 'assistant' && /19 components/.test(e.text ?? '')), 'the earlier answer is carried');
+  assert.equal(history[history.length - 1].text, 'how many components?', 'the new question is last');
+});
+
+test('an approval suspension keeps the proposal in the transcript', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'plan', 'Low');
+    await startTurn(session.id, 'change R1 to 10k');
+    const state = getSession(session.id)!;
+    const last = state.transcript[state.transcript.length - 1];
+    assert.equal(last.role, 'assistant', 'the turn stops after the assistant asked for the write');
+    assert.ok(last.toolCalls?.some((call) => call.name === 'plan_propose'), 'the pending write is what the model last proposed');
+  } finally {
+    restore(before);
+  }
+});
+
+test('an approved write answers the suspended call in the transcript', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'plan', 'Low');
+    await startTurn(session.id, 'change R1 to 10k');
+    const proposalId = getSession(session.id)!.pendingProposal!.id;
+    await approveProposal(session.id, proposalId, true, { regenerateSchematic: stubRegenerate });
+    const last = getSession(session.id)!.transcript.at(-1)!;
+    assert.equal(last.role, 'tool', 'the model sees the outcome of the call it made');
+    assert.equal(last.toolName, 'plan_propose');
+    assert.match(last.text, /Plan applied/);
+  } finally {
+    restore(before);
+  }
+});
+
+test('the approval answer is tagged with the model call it answers', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'plan', 'Low');
+    const adapter = scriptedAdapter([
+      {
+        text: 'Proposing the change.',
+        toolCalls: [{ name: 'plan_propose', args: { edits: [{ op: 'set_value', ref: 'R1', value: '10k' }] }, callId: 'call-7' }],
+      },
+    ]);
+    await startTurn(session.id, 'change R1 to 10k', undefined, { adapter });
+    const proposalId = getSession(session.id)!.pendingProposal!.id;
+    await approveProposal(session.id, proposalId, true, { regenerateSchematic: stubRegenerate });
+    const answer = getSession(session.id)!.transcript.at(-1)!;
+    assert.equal(answer.callId, 'call-7', 'a provider matches a tool message to the call id it issued');
+  } finally {
+    restore(before);
+  }
+});
+
+test('a rejected write answers the suspended call in the transcript', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'plan', 'Low');
+    await startTurn(session.id, 'change R1 to 10k');
+    const proposalId = getSession(session.id)!.pendingProposal!.id;
+    await approveProposal(session.id, proposalId, false);
+    const last = getSession(session.id)!.transcript.at(-1)!;
+    assert.equal(last.role, 'tool', 'the refusal is what the next turn is built on');
+    assert.equal(last.text, 'proposal rejected');
+  } finally {
+    restore(before);
+  }
+});
+
+test('an abandoned approval is not remembered as an unanswered call', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'plan', 'Low');
+    await startTurn(session.id, 'change R1 to 10k');
+    cancelSession(session.id);
+    const adapter = scriptedAdapter([{ text: 'Nothing pending.' }]);
+    await startTurn(session.id, 'never mind', undefined, { adapter });
+    const history = adapter.histories[0] as { role: string; toolCalls?: unknown[] }[];
+    assert.ok(
+      !history.some((entry) => entry.role === 'assistant' && entry.toolCalls?.length),
+      'a provider rejects an assistant tool call that was never answered',
+    );
+  } finally {
+    restore(before);
+  }
+});
+
+test('boundTranscript never leaves a tool result without its call', () => {
+  const long = 'y'.repeat(1_500);
+  const entries: HistoryEntry[] = [];
+  for (let i = 0; i < 8; i++) {
+    entries.push({ role: 'assistant', text: long, toolCalls: [{ name: 'plan_read', args: {}, callId: `call-${i}` }] });
+    entries.push({ role: 'tool', text: long, callId: `call-${i}`, toolName: 'plan_read' });
+  }
+  const bounded = boundTranscript(entries);
+  assert.ok(bounded.length < entries.length, 'the sample is long enough to be pruned');
+  const orphaned = bounded.some(
+    (entry, index) =>
+      entry.role === 'tool' &&
+      !bounded.slice(0, index).some((earlier) => earlier.toolCalls?.some((call) => call.callId === entry.callId)),
+  );
+  assert.equal(orphaned, false, 'a tool result cannot outlive the assistant call it answers');
+});
+
+test('the transcript stays bounded as the chat grows', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  for (let i = 0; i < 40; i++) {
+    const adapter = scriptedAdapter([
+      { text: `Reading the plan for question ${i}.`, toolCalls: [{ name: 'plan_read', args: {} }] },
+      { text: `Noted ${i}.` },
+    ]);
+    await startTurn(session.id, `question ${i}`, undefined, { adapter });
+  }
+  const state = getSession(session.id)!;
+  assert.ok(state.transcript.length <= MAX_TRANSCRIPT_ENTRIES, `entries stay under ${MAX_TRANSCRIPT_ENTRIES}`);
+  const chars = state.transcript.reduce((total, entry) => total + entry.text.length, 0);
+  assert.ok(chars <= MAX_TRANSCRIPT_CHARS, `characters stay under ${MAX_TRANSCRIPT_CHARS}`);
+  assert.equal(state.transcript[state.transcript.length - 1].text, 'Noted 39.', 'the newest turn survives pruning');
+});
+
+test('an oversized turn cannot outgrow the session store', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  const rambling = 'x'.repeat(20_000);
+  const adapter = scriptedAdapter([{ text: rambling }]);
+  await startTurn(session.id, rambling, undefined, { adapter });
+  const state = getSession(session.id)!;
+  assert.ok(state.transcript.length > 0, 'the exchange is remembered for the next turn');
+  const chars = state.transcript.reduce((total, entry) => total + entry.text.length, 0);
+  assert.ok(chars <= MAX_TRANSCRIPT_CHARS, 'a long exchange is clipped to the transcript budget');
+  assert.ok(state.events.some((e) => e.text === rambling), 'the streamed answer stays complete for the user');
+});
+
+test('a cancelled turn contributes nothing to the transcript', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  let release: (value: unknown) => void = () => {};
+  const blocked = new Promise((resolve) => { release = resolve; });
+  let calls = 0;
+  const adapter = {
+    async proposeTurn() {
+      calls++;
+      if (calls === 1) {
+        await blocked;
+        return { text: 'late answer', toolCalls: [] };
+      }
+      return { text: 'kept answer', toolCalls: [] };
+    },
+  };
+  const first = startTurn(session.id, 'start', undefined, { adapter });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  cancelSession(session.id);
+  await startTurn(session.id, 'next question', undefined, { adapter });
+  release(undefined);
+  await first;
+  const state = getSession(session.id)!;
+  assert.ok(!state.transcript.some((e) => e.text === 'late answer'), 'a superseded turn is not remembered');
+  assert.ok(state.transcript.some((e) => e.text === 'kept answer'), 'the live turn is remembered');
 });

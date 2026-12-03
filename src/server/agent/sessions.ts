@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { HistoryEntry } from './provider.ts';
 import type { PlanEdit } from './tools.ts';
 
 export type AgentEventType =
@@ -24,6 +25,8 @@ export interface AgentEvent {
 export interface PendingProposal {
   id: string;
   tool: string;
+  /** Model call id, so the approval outcome can answer the suspended call in the transcript. */
+  callId?: string;
   edits?: PlanEdit[];
   args?: Record<string, unknown>;
   summary: string;
@@ -45,14 +48,31 @@ export interface AgentSession {
   turn: number;
   steps: number;
   tokens: number;
+  /** Model transcript sent on later turns; never serialised to the browser. */
+  transcript: HistoryEntry[];
   updatedAt: number;
   status: 'idle' | 'running' | 'awaiting_approval' | 'done' | 'error';
 }
 
 export const SESSION_TTL_MS = 30 * 60 * 1000;
 export const MAX_SESSIONS = 200;
+export const MAX_TRANSCRIPT_ENTRIES = 24;
+export const MAX_TRANSCRIPT_CHARS = 8000;
 const MODES = ['agent', 'plan', 'ask', 'comment'];
 const EFFORTS = ['Low', 'High'];
+
+export function boundTranscript(entries: HistoryEntry[]): HistoryEntry[] {
+  let chars = entries.reduce((total, entry) => total + entry.text.length, 0);
+  let start = Math.max(0, entries.length - MAX_TRANSCRIPT_ENTRIES);
+  const last = entries.length - 1;
+  while (start < last && chars > MAX_TRANSCRIPT_CHARS) {
+    chars -= entries[start].text.length;
+    start++;
+  }
+  // A tool result may not outlive the assistant call it answers.
+  while (start < last && entries[start].role === 'tool') start++;
+  return entries.slice(start);
+}
 
 const globalForSessions = globalThis as typeof globalThis & {
   __imaanAgentSessions?: Map<string, AgentSession>;
@@ -81,6 +101,7 @@ export function createSession(project: string, mode: string, effort: string): Ag
     turn: 0,
     steps: 0,
     tokens: 0,
+    transcript: [],
     updatedAt: Date.now(),
     status: 'idle',
   };
