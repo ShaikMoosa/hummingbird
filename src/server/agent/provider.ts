@@ -4,18 +4,21 @@ export interface ToolCallProposal {
   callId?: string;
 }
 
+/** A call kept in the transcript already carries the id its answer must name. */
+export interface TranscriptCall {
+  name: string;
+  args: Record<string, unknown>;
+  callId: string;
+}
+
 export interface TurnProposal {
   text: string;
   toolCalls: ToolCallProposal[];
 }
 
-export interface HistoryEntry {
-  role: 'user' | 'assistant' | 'tool';
-  text: string;
-  toolCalls?: ToolCallProposal[];
-  callId?: string;
-  toolName?: string;
-}
+export type HistoryEntry =
+  | { role: 'user' | 'assistant'; text: string; toolCalls?: TranscriptCall[] }
+  | { role: 'tool'; text: string; callId: string; toolName?: string };
 
 export interface AdapterInput {
   system: string;
@@ -105,13 +108,13 @@ class OpenAiCompatibleAdapter implements ModelAdapter {
     const messages: Record<string, unknown>[] = [{ role: 'system', content: input.system }];
     for (const entry of input.history) {
       if (entry.role === 'tool') {
-        messages.push({ role: 'tool', tool_call_id: entry.callId ?? entry.toolName ?? 'tool', content: entry.text });
+        messages.push({ role: 'tool', tool_call_id: entry.callId, content: entry.text });
         continue;
       }
       const message: Record<string, unknown> = { role: entry.role, content: entry.text };
       if (entry.role === 'assistant' && entry.toolCalls?.length) {
-        message.tool_calls = entry.toolCalls.map((call, index) => ({
-          id: call.callId ?? `${call.name}-${index}`,
+        message.tool_calls = entry.toolCalls.map((call) => ({
+          id: call.callId,
           type: 'function',
           function: { name: call.name, arguments: JSON.stringify(call.args ?? {}) },
         }));

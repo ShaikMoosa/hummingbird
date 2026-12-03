@@ -1,0 +1,62 @@
+
+> hummingpcb@0.0.1 web:test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/Admin/Documents/hummingpcb[39m
+
+ [32m✓[39m tests/web/use-online-status.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 77[2mms[22m[39m
+ [32m✓[39m tests/web/editor-states.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 613[2mms[22m[39m
+   [32m✓[39m editor states [2m(2)[22m
+     [33m[2m✓[22m[39m shows an offline notice when the browser is offline[33m 425[2mms[22m[39m
+ [32m✓[39m tests/web/editor-shell.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 663[2mms[22m[39m
+   [32m✓[39m EditorShell [2m(1)[22m
+     [33m[2m✓[22m[39m renders the primary editor regions[33m 658[2mms[22m[39m
+ [32m✓[39m tests/web/editor-navigation.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1561[2mms[22m[39m
+   [32m✓[39m editor navigation [2m(2)[22m
+     [33m[2m✓[22m[39m switches tabs through editor state[33m 975[2mms[22m[39m
+     [33m[2m✓[22m[39m opens the command palette with the keyboard[33m 584[2mms[22m[39m
+ [32m✓[39m tests/web/inspector-dialogs.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1906[2mms[22m[39m
+   [32m✓[39m inspector and dialogs [2m(2)[22m
+     [33m[2m✓[22m[39m shows selected component properties[33m 1228[2mms[22m[39m
+     [33m[2m✓[22m[39m opens and closes the share dialog with Escape[33m 675[2mms[22m[39m
+ [32m✓[39m tests/web/imaan-panel.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 2048[2mms[22m[39m
+   [32m✓[39m Imaan panel [2m(1)[22m
+     [33m[2m✓[22m[39m disables send for whitespace and streams a real agent reply[33m 2044[2mms[22m[39m
+ [32m✓[39m tests/web/download-dialog.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 2069[2mms[22m[39m
+   [32m✓[39m download dialog [2m(2)[22m
+     [33m[2m✓[22m[39m downloads a real export through the browser helper[33m 1426[2mms[22m[39m
+     [33m[2m✓[22m[39m shows export failures inline[33m 638[2mms[22m[39m
+ [32m✓[39m tests/web/imaan-routes.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/web/canvas-stage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 2251[2mms[22m[39m
+   [32m✓[39m canvas stages [2m(3)[22m
+     [33m[2m✓[22m[39m renders the real schematic preview and changes zoom[33m 1207[2mms[22m[39m
+     [33m[2m✓[22m[39m switches to the PCB stage[33m 428[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the model and code stages[33m 613[2mms[22m[39m
+ [32m✓[39m tests/web/reference-assets.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/web/engine-actions.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 3901[2mms[22m[39m
+   [32m✓[39m editor engine commands [2m(5)[22m
+     [33m[2m✓[22m[39m runs ERC from the Tools menu and shows the live result[33m 1564[2mms[22m[39m
+     [33m[2m✓[22m[39m regenerates the schematic and cache-busts the preview[33m 722[2mms[22m[39m
+     [33m[2m✓[22m[39m starts a build and route job from the command palette[33m 685[2mms[22m[39m
+     [33m[2m✓[22m[39m refreshes an open PCB preview after the native build completes[33m 473[2mms[22m[39m
+     [33m[2m✓[22m[39m shows a DRC API failure in the status bar[33m 453[2mms[22m[39m
+ [32m✓[39m tests/web/engine-state.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 6431[2mms[22m[39m
+   [32m✓[39m editor engine state [2m(4)[22m
+     [33m[2m✓[22m[39m retries transient job polling failures without abandoning the server job[33m 4128[2mms[22m[39m
+     [33m[2m✓[22m[39m polls build jobs until completion and stores final DRC[33m 2093[2mms[22m[39m
+ [32m✓[39m tests/web/imaan-agent.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 7894[2mms[22m[39m
+   [32m✓[39m Imaan agent streaming [2m(2)[22m
+     [33m[2m✓[22m[39m streams tool calls, gates a plan proposal behind approval, and resumes after approve[33m 2726[2mms[22m[39m
+     [33m[2m✓[22m[39m aborts in-flight event polling when the panel unmounts[33m 1013[2mms[22m[39m
+   [32m✓[39m Imaan turn lifecycle [2m(4)[22m
+     [33m[2m✓[22m[39m resolves the running tool card instead of leaving a spinner behind[33m 919[2mms[22m[39m
+     [33m[2m✓[22m[39m sends the selected mode with every turn[33m 867[2mms[22m[39m
+     [33m[2m✓[22m[39m starts a fresh session after Stop and posts the next message[33m 1473[2mms[22m[39m
+     [33m[2m✓[22m[39m stops polling when the session has been pruned[33m 890[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m13 passed[39m[22m[90m (13)[39m
+[2m      Tests [22m [1m[32m35 passed[39m[22m[90m (35)[39m
+[2m   Start at [22m 09:42:29
+[2m   Duration [22m 12.52s[2m (environment 40%, tests 38%, setup 11%, import 10%, transform 1%)[22m
+

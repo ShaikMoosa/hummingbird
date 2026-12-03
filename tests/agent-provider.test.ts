@@ -119,8 +119,8 @@ test('offline planner narrates a tool result instead of calling the same tool ag
     ...input('what is in the plan?'),
     history: [
       { role: 'user', text: 'what is in the plan?' },
-      { role: 'assistant', text: 'Reading the plan.', toolCalls: [{ name: 'plan_read', args: {} }] },
-      { role: 'tool', text: '{"components":19}', toolName: 'plan_read' },
+      { role: 'assistant', text: 'Reading the plan.', toolCalls: [{ name: 'plan_read', args: {}, callId: 'call-read' }] },
+      { role: 'tool', text: '{"components":19}', callId: 'call-read', toolName: 'plan_read' },
     ],
   });
   assert.deepEqual(followUp.toolCalls, [], 'an agent turn must terminate without a live model');

@@ -1,6 +1,12 @@
 import { regenerateSchematic, resolveProject, type ProjectWorkspace } from '../engine.ts';
 import { appendAudit } from './audit.ts';
-import { createAdapter, type HistoryEntry, type ModelAdapter } from './provider.ts';
+import {
+  createAdapter,
+  type HistoryEntry,
+  type ModelAdapter,
+  type ToolCallProposal,
+  type TranscriptCall,
+} from './provider.ts';
 import {
   appendEvent,
   boundTranscript,
@@ -94,18 +100,27 @@ function clip(text: string): string {
   return text.length <= MAX_HISTORY_TEXT ? text : text.slice(0, MAX_HISTORY_TEXT);
 }
 
-/** A provider rejects an assistant tool call that was never answered, so an abandoned approval is remembered as prose. */
+/** A provider rejects an assistant call it never let the model answer, and a tool answer with no call to answer. */
 function answeredTranscript(entries: HistoryEntry[]): HistoryEntry[] {
-  const last = entries[entries.length - 1];
-  return last?.role === 'assistant' && last.toolCalls?.length
-    ? entries.slice(0, -1).concat({ role: 'assistant', text: last.text })
-    : entries;
+  const issued = new Set(
+    entries.flatMap((entry) => (entry.role === 'assistant' ? (entry.toolCalls ?? []).map((call) => call.callId) : [])),
+  );
+  const answered = new Set(
+    entries.flatMap((entry) => (entry.role === 'tool' && issued.has(entry.callId) ? [entry.callId] : [])),
+  );
+  return entries
+    .filter((entry) => entry.role !== 'tool' || answered.has(entry.callId))
+    .map((entry) => {
+      if (entry.role !== 'assistant' || !entry.toolCalls?.length) return entry;
+      const kept = entry.toolCalls.filter((call) => answered.has(call.callId));
+      return { ...entry, toolCalls: kept.length ? kept : undefined };
+    });
 }
 
 function rememberOutcome(session: AgentSession, pending: PendingProposal, text: string): void {
   session.transcript = boundTranscript(session.transcript.concat({
     role: 'tool',
-    callId: pending.callId ?? pending.tool,
+    callId: pending.callId,
     toolName: pending.tool,
     text: clip(text),
   }));
@@ -116,6 +131,10 @@ async function runTurn(session: AgentSession, turn: number, text: string, deps: 
   const project = resolveProject(session.project);
   const adapter = deps.adapter ?? createAdapter();
   const history: HistoryEntry[] = answeredTranscript(session.transcript).concat({ role: 'user', text: clip(text) });
+  // Providers that omit tool_call ids still need an addressable call, and the id has to survive to the answer.
+  let issued = 0;
+  const withCallIds = (calls: ToolCallProposal[]): TranscriptCall[] =>
+    calls.map((call) => ({ ...call, callId: call.callId ?? `call-${turn}-${++issued}` }));
   try {
     while (session.steps < MAX_STEPS) {
       const proposal = await adapter.proposeTurn({
@@ -128,13 +147,14 @@ async function runTurn(session: AgentSession, turn: number, text: string, deps: 
       session.steps++;
       if (stale()) return;
       if (proposal.text) appendEvent(session, { type: 'message', text: proposal.text });
-      history.push({ role: 'assistant', text: clip(proposal.text), toolCalls: proposal.toolCalls });
-      if (proposal.toolCalls.length === 0) {
+      const calls = withCallIds(proposal.toolCalls);
+      history.push({ role: 'assistant', text: clip(proposal.text), toolCalls: calls });
+      if (calls.length === 0) {
         session.status = 'done';
         appendEvent(session, { type: 'done' });
         return;
       }
-      for (const call of proposal.toolCalls) {
+      for (const call of calls) {
         appendEvent(session, { type: 'tool_call', tool: call.name, status: 'running' });
         const validated = validateToolCall(call.name, call.args, session.project);
         if (!validated.ok) {
@@ -248,7 +268,9 @@ export async function approveProposal(
       appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'done', text: outcome });
     }
   } catch (error) {
+    // The plan was already mutated by this approval, so it is restored even if nobody is listening any more.
     rollback?.();
+    if (stale()) return;
     failure = safeMessage(error);
     outcome = failure;
     appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'error', text: failure });
@@ -264,13 +286,10 @@ export async function approveProposal(
 }
 
 export {
-  boundTranscript,
   cancelSession,
   createSession,
   getSession,
   MAX_SESSIONS,
-  MAX_TRANSCRIPT_CHARS,
-  MAX_TRANSCRIPT_ENTRIES,
   SESSION_TTL_MS,
   validateTurnMode,
 } from './sessions.ts';

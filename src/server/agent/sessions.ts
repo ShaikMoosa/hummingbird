@@ -26,7 +26,7 @@ export interface PendingProposal {
   id: string;
   tool: string;
   /** Model call id, so the approval outcome can answer the suspended call in the transcript. */
-  callId?: string;
+  callId: string;
   edits?: PlanEdit[];
   args?: Record<string, unknown>;
   summary: string;
@@ -61,16 +61,21 @@ export const MAX_TRANSCRIPT_CHARS = 8000;
 const MODES = ['agent', 'plan', 'ask', 'comment'];
 const EFFORTS = ['Low', 'High'];
 
+/** The replayed cost of an entry is its whole payload: a tool call carries its arguments too. */
+function entrySize(entry: HistoryEntry): number {
+  const payload = entry.role === 'assistant' && entry.toolCalls ? JSON.stringify(entry.toolCalls).length : 0;
+  return entry.text.length + payload;
+}
+
 export function boundTranscript(entries: HistoryEntry[]): HistoryEntry[] {
-  let chars = entries.reduce((total, entry) => total + entry.text.length, 0);
+  let chars = entries.reduce((total, entry) => total + entrySize(entry), 0);
   let start = Math.max(0, entries.length - MAX_TRANSCRIPT_ENTRIES);
-  const last = entries.length - 1;
-  while (start < last && chars > MAX_TRANSCRIPT_CHARS) {
-    chars -= entries[start].text.length;
+  while (start < entries.length && chars > MAX_TRANSCRIPT_CHARS) {
+    chars -= entrySize(entries[start]);
     start++;
   }
-  // A tool result may not outlive the assistant call it answers.
-  while (start < last && entries[start].role === 'tool') start++;
+  // Pruning is contiguous from the head, so a tool answer whose call was dropped can only sit here.
+  while (start < entries.length && entries[start].role === 'tool') start++;
   return entries.slice(start);
 }
 

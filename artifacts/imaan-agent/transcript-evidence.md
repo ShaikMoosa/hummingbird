@@ -95,3 +95,84 @@ fails that test alone (27 pass / 1 fail), and the restored tree is 27 / 0.
 - No token or wall-clock budget yet: `session.tokens` is still never accumulated (SMO-177).
 - Per-session `events` grow with the conversation; the store is bounded by `MAX_SESSIONS` (200) and the
   30-minute idle prune, not by an event cap.
+
+## Independent review outcome (PR #26)
+
+A reviewer worked from `git diff 728035b a672949` and reported 3 Critical, 3 Important, 2 Minor. Each claim
+was reproduced against the committed tree before anything was changed. The reproduction harness lived in
+`%TEMP%\imaan-verify` (outside the repo); all five defect claims reproduced, so all five were fixed
+test-first rather than argued about.
+
+Accepted and fixed:
+
+- An abandoned suspension that followed a read left the write call unanswered in the next turn's history.
+  `answeredTranscript` only demoted a trailing assistant entry, so `[plan_read, plan_propose]` → read
+  answered → Stop → seed carried `call-write` with no answer. It now heals the whole window: an assistant
+  entry keeps only the calls that were answered, and a tool answer whose call is gone is dropped. Proven
+  first by `an abandoned suspension after a read leaves no call unanswered` (RED showed
+  `dangling: ["call-write"]`).
+- A late approval failure wrote into the transcript its replacement had already committed. The `catch` in
+  `approveProposal` rolled the plan back and then called `rememberOutcome` without checking the turn token,
+  so the live transcript gained a `tool` answer for a call that no longer existed. The plan is still
+  restored (the file was mutated before the failure) and the turn token is now re-checked before any write.
+  Reproduced as `5 entries` where `4` was committed; covered by
+  `a late approval failure does not touch the replacement transcript`.
+- Call ids were guessed twice, differently. The adapter synthesized `${name}-${index}` on the assistant
+  side and `toolName` on the answer side, so a provider that omits ids produced `plan_read-0` answered by
+  `plan_read` — and that mismatch was persisted into the transcript. The transcript now carries a
+  `TranscriptCall` whose `callId` is required, `runTurn` assigns an id when the provider did not, and
+  `HistoryEntry` is a discriminated union, so an adapter cannot build an unpairable message. Covered by
+  `a call without a provider id is given one the transcript can answer` and
+  `the committed transcript pairs on the wire for a real provider` (the transcript is serialized through
+  `OpenAiCompatibleAdapter` and every `tool_call_id` must name a carried call).
+- `boundTranscript` measured `entry.text` only, so a tool-call payload the model returned survived the
+  budget: 6 entries with large `args` serialized to 360,595 characters while the text total was 41. The
+  budget now counts the replayed payload (`entrySize`). Reachable in production: `parts_search.query` is
+  validated as a string without a length cap, so a bloated argument would have been replayed every turn.
+- The pruning loops were capped at `start < last`, which let `boundTranscript` return a lone orphaned tool
+  answer — invalid for a provider and over the cap at the same time. Both loops can now empty the window.
+- `boundTranscript` and the transcript limits were re-exported through the orchestrator; tests now import
+  them from `sessions.ts`, which owns them.
+
+Rejected after verification:
+
+- "The success path should still remember an applied write when the turn was superseded." That is the
+  contract the issue and README state: a cancelled or replaced turn commits nothing, and the next turn sees
+  the real plan through `plan_read` rather than through a stale transcript entry.
+- "Transcript validity is only asserted against mocked adapters." Partly true before this pass; the wire
+  pairing now goes through the real adapter. Whether a live endpoint accepts the transcript is the SMO-175
+  soak, still open.
+
+### Gates after the review fixes
+
+Exit codes measured on the command itself, logs are the full output. The first gate run was interrupted by
+a session restart and left `fixtures/reference-plan.json` holding a test's `R1 → 10k` edit; the fixture was
+restored from `HEAD` and every gate below was re-run on the clean tree.
+
+| Command | Result | Log |
+| --- | --- | --- |
+| `npm run test:all` | exit 0 — 94 Node tests (92 passed, 2 opt-in skipped, 0 failed), 35 web tests across 13 files | `review-test-all.log` |
+| `cargo test --workspace` | exit 0 — 198 passed, 0 failed across 34 targets | `review-cargo-workspace.log` |
+| `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 | `review-clippy.log` |
+| `npm run web:build` | exit 0 — TypeScript clean, static generation finished | `review-web-build.log` |
+| `npm audit --omit=dev` | exit 0 — 0 vulnerabilities | `review-npm-audit.log` |
+| `node --test tests/*.test.ts` on the restored tree | exit 0 — 94 / 92 pass / 0 fail / 2 skipped | `review-node-final.log` |
+| `npm run web:test` on the restored tree | exit 0 — 13 files passed | `review-web-final.log` |
+
+### Guard proof for the review fixes
+
+Each fix was reverted on its own and the suite re-run:
+
+| Mutation | Failing test |
+| --- | --- |
+| seed history taken from `session.transcript` without healing | an abandoned approval is not remembered as an unanswered call, an abandoned suspension after a read leaves no call unanswered |
+| `if (stale()) return;` removed from the approval `catch` | a late approval failure does not touch the replacement transcript |
+| `callId: call.callId ?? synthesized` replaced by a cast | a call without a provider id is given one the transcript can answer |
+| `entrySize` returning text length only | boundTranscript counts the tool arguments it replays |
+| head-skip capped at `entries.length - 1` | boundTranscript drops an oversized orphan instead of keeping it |
+
+The last row needed a second attempt: the first orphan test passed under the mutation because the character
+loop emptied the window before the head-skip ran. The case was reshaped (7,900-character call plus a
+600-character orphan, total just over the cap) so only the head-skip can remove the orphan; it then failed
+under the mutation, 37 pass / 1 fail.
+

@@ -64,11 +64,14 @@ Sessions are capped at 200 and finished sessions are pruned after 30 minutes idl
 HTTP 429. Approved plan edits are re-validated against the current plan and rolled back if the
 schematic regeneration fails.
 
-Each session keeps a bounded server-side transcript (last 24 entries, 8,000 characters, per-entry text
-clipped to 1,200 characters) so a later turn can reference an earlier answer or tool result. Approval is
-answered inside the transcript, so the model learns whether its write applied, failed, or was rejected. The
-transcript is never part of the `/api/agent/events` payload, and a turn that is cancelled or replaced commits
-nothing, so a late model reply cannot leak into the next turn's context.
+Each session keeps a bounded server-side transcript (last 24 entries, 8,000 characters counting each
+entry's tool-call payload, per-entry text clipped to 1,200 characters) so a later turn can reference an
+earlier answer or tool result. Approval is answered inside the transcript, so the model learns whether its
+write applied, failed, or was rejected. Every carried call is addressable and answered: a call the provider
+did not identify is given a session-unique id, and a proposal abandoned by Stop is dropped from the carried
+history rather than replayed unanswered. The transcript is never part of the `/api/agent/events` payload, and
+a turn that is cancelled or replaced commits nothing, so a late model or approval reply cannot leak into the
+next turn's context.
 
 Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pdf`. The manufacturing ZIP includes Gerbers, Excellon drill, BOM, CPL, and a manifest. 3D STEP is explicitly unavailable in this milestone.
 
