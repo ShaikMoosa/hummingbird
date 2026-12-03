@@ -117,6 +117,7 @@ function validateEdit(edit: unknown, plan: Plan): string | null {
 export type ValidationResult = { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
 
 export const MAX_PROPOSAL_EDITS = 50;
+export const MAX_PARTS_QUERY_CHARS = 200;
 
 export function validatePlanEdits(edits: unknown[], project: ProjectWorkspace): string | null {
   const plan = readPlan(project);
@@ -144,6 +145,7 @@ export function validateToolCall(name: string, args: unknown, projectId = 'refer
   }
   if (name === 'parts_search') {
     if (typeof a.query !== 'string') return { ok: false, error: 'parts_search query must be a string' };
+    if (a.query.length > MAX_PARTS_QUERY_CHARS) return { ok: false, error: `parts_search query is at most ${MAX_PARTS_QUERY_CHARS} characters` };
     if (a.limit !== undefined && (typeof a.limit !== 'number' || a.limit > 50 || a.limit < 1)) return { ok: false, error: 'parts_search limit must be 1..50' };
     if (Object.keys(a).some((k) => !['query', 'limit'].includes(k))) return { ok: false, error: 'parts_search has unexpected fields' };
     return { ok: true, args: a };

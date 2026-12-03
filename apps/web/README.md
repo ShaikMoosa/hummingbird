@@ -65,11 +65,13 @@ HTTP 429. Approved plan edits are re-validated against the current plan and roll
 schematic regeneration fails.
 
 Each session keeps a bounded server-side transcript (last 24 entries, 8,000 characters counting each
-entry's tool-call payload, per-entry text clipped to 1,200 characters) so a later turn can reference an
-earlier answer or tool result. Approval is answered inside the transcript, so the model learns whether its
-write applied, failed, or was rejected. Every carried call is addressable and answered: a call the provider
-did not identify is given a session-unique id, and a proposal abandoned by Stop is dropped from the carried
-history rather than replayed unanswered. The transcript is never part of the `/api/agent/events` payload, and
+entry's tool-call payload, per-entry text clipped to 1,200 characters, one call's replayed arguments capped
+at 2,000 characters) so a later turn can reference an earlier answer or tool result. Approval is answered
+inside the transcript, so the model learns whether its write applied, failed, or was rejected. Every carried
+call is addressable and answered: ids come from the session, not the provider (a provider that numbers calls
+per request would otherwise collide across turns), a proposal abandoned by Stop is dropped from the carried
+history rather than replayed unanswered, and an argument set too large to replay is clipped so it cannot
+push the earlier turns out of the window. The transcript is never part of the `/api/agent/events` payload, and
 a turn that is cancelled or replaced commits nothing, so a late model or approval reply cannot leak into the
 next turn's context.
 

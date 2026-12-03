@@ -4,7 +4,6 @@ import {
   createAdapter,
   type HistoryEntry,
   type ModelAdapter,
-  type ToolCallProposal,
   type TranscriptCall,
 } from './provider.ts';
 import {
@@ -33,7 +32,11 @@ import {
 
 export const MAX_STEPS = 8;
 /** Model and user text can be long; the remembered transcript is not. */
-const MAX_HISTORY_TEXT = 1_200;
+export const MAX_HISTORY_TEXT = 1_200;
+/** A replayed call must fit in the transcript budget on its own, or it would evict the turns around it. */
+const MAX_CALL_ARGS_CHARS = 2_000;
+const MAX_CALL_NAME_CHARS = 64;
+const MAX_PROVIDER_ID_CHARS = 32;
 
 const SYSTEM = [
   'You are Imaan, a PCB design agent for HummingPCB.',
@@ -114,7 +117,8 @@ function answeredTranscript(entries: HistoryEntry[]): HistoryEntry[] {
       if (entry.role !== 'assistant' || !entry.toolCalls?.length) return entry;
       const kept = entry.toolCalls.filter((call) => answered.has(call.callId));
       return { ...entry, toolCalls: kept.length ? kept : undefined };
-    });
+    })
+    .filter((entry) => entry.role !== 'assistant' || entry.text || entry.toolCalls?.length);
 }
 
 function rememberOutcome(session: AgentSession, pending: PendingProposal, text: string): void {
@@ -126,15 +130,25 @@ function rememberOutcome(session: AgentSession, pending: PendingProposal, text: 
   }));
 }
 
+/** Providers number calls per request, so their ids collide across turns; the transcript owns the id and keeps theirs as a suffix. */
+function mintCallId(turn: number, seq: number, providerId: string | undefined): string {
+  return providerId
+    ? `call-${turn}-${seq}:${providerId.slice(0, MAX_PROVIDER_ID_CHARS)}`
+    : `call-${turn}-${seq}`;
+}
+
+/** The replayed copy of a call. The arguments the tool runs on are never rewritten, only the ones the model is shown again. */
+function transcriptCall(call: TranscriptCall): TranscriptCall {
+  const json = JSON.stringify(call.args);
+  if (json !== undefined && json.length <= MAX_CALL_ARGS_CHARS) return call;
+  return { ...call, args: { clipped: (json ?? String(call.args)).slice(0, MAX_CALL_ARGS_CHARS) } };
+}
+
 async function runTurn(session: AgentSession, turn: number, text: string, deps: TurnDeps): Promise<void> {
   const stale = () => session.turn !== turn;
   const project = resolveProject(session.project);
   const adapter = deps.adapter ?? createAdapter();
   const history: HistoryEntry[] = answeredTranscript(session.transcript).concat({ role: 'user', text: clip(text) });
-  // Providers that omit tool_call ids still need an addressable call, and the id has to survive to the answer.
-  let issued = 0;
-  const withCallIds = (calls: ToolCallProposal[]): TranscriptCall[] =>
-    calls.map((call) => ({ ...call, callId: call.callId ?? `call-${turn}-${++issued}` }));
   try {
     while (session.steps < MAX_STEPS) {
       const proposal = await adapter.proposeTurn({
@@ -147,8 +161,13 @@ async function runTurn(session: AgentSession, turn: number, text: string, deps: 
       session.steps++;
       if (stale()) return;
       if (proposal.text) appendEvent(session, { type: 'message', text: proposal.text });
-      const calls = withCallIds(proposal.toolCalls);
-      history.push({ role: 'assistant', text: clip(proposal.text), toolCalls: calls });
+      // Every carried call needs an id the answer can name, and it has to be unique inside this session.
+      const calls: TranscriptCall[] = proposal.toolCalls.map((call, index) => ({
+        ...call,
+        name: call.name.slice(0, MAX_CALL_NAME_CHARS),
+        callId: mintCallId(turn, index + 1, call.callId),
+      }));
+      history.push({ role: 'assistant', text: clip(proposal.text), toolCalls: calls.map(transcriptCall) });
       if (calls.length === 0) {
         session.status = 'done';
         appendEvent(session, { type: 'done' });
@@ -160,7 +179,7 @@ async function runTurn(session: AgentSession, turn: number, text: string, deps: 
         if (!validated.ok) {
           appendAudit({ session: session.id, tool: call.name, ok: false, error: validated.error });
           appendEvent(session, { type: 'tool_result', tool: call.name, status: 'error', text: validated.error });
-          history.push({ role: 'tool', callId: call.callId, toolName: call.name, text: validated.error });
+          history.push({ role: 'tool', callId: call.callId, toolName: call.name, text: clip(validated.error) });
           continue;
         }
         appendAudit({ session: session.id, tool: call.name, ok: true });

@@ -176,3 +176,97 @@ loop emptied the window before the head-skip ran. The case was reshaped (7,900-c
 600-character orphan, total just over the cap) so only the head-skip can remove the orphan; it then failed
 under the mutation, 37 pass / 1 fail.
 
+## Second independent review (of `728035b..77c8d38`)
+
+A second reviewer worked the fixed tree and reported 1 Critical, 3 Important, 3 Minor. Each claim was
+reproduced test-first: the failing test was written, run, and observed to fail for the reported reason
+before any production line changed. Four defects reproduced; the fifth (budget ignoring `toolName`/`callId`)
+measured as immaterial and was left alone.
+
+Accepted and fixed:
+
+- **Ids were paired globally, so a provider that reuses them corrupts the window forever.** `answeredTranscript`
+  built `issued`/`answered` as sets over the whole window, so a second turn whose provider handed back the same
+  `call_1` (per-request numbering is what Ollama, vLLM, LM Studio and gateways do) counted as "already answered".
+  The abandoned write was replayed unanswered *and* the duplicate id itself is rejected. Reproduced with the real
+  adapter: `duplicate tool_call id call_1 appears 2x` plus `assistant call call_1 has no immediately following
+  tool message`, and because the collision stays in the window until it prunes out, every later turn 400s. The
+  transcript now owns identity: `mintCallId` builds `call-<turn>-<seq>` with the provider's id kept as a bounded
+  suffix, so pairing cannot depend on a value the provider controls. Covered by
+  `a provider that reuses a call id still answers each call of its own`.
+- **One oversized argument erased the conversation.** `clip()` covered `text` only, and `boundTranscript` prunes
+  from the head, so a 9,000-character `parts_search.query` evicted every earlier entry and then itself: the next
+  turn carried a single 13-character assistant message and nothing else, which is the ticket's headline behaviour
+  lost. Replay payload is now bounded at ingest (`transcriptCall`: 2,000 characters of arguments, 64 of tool name,
+  32 of provider id), so no entry can exceed the 8,000-character budget and the newest turns always survive.
+  Executed arguments are untouched — only the copy the model is shown again is clipped, which is why a legal
+  50-edit proposal still applies in full. Covered by `a bloated tool-call payload cannot evict the earlier turns`
+  (asserts the earlier user turn is still there, every carried entry fits the budget, and pairing holds).
+- **A provider-controlled error was replayed unclipped.** `validateToolCall` embeds the model's own text in
+  messages such as `unsupported edit op: …`, and that string went into the transcript verbatim. Now
+  `clip(validated.error)`; the streamed event keeps the full text. Covered by
+  `a tool error is clipped before it is replayed`.
+- **A healed assistant entry could be replayed blank.** A tool-call-only reply (no prose, the common shape) that
+  lost its stripped call survived as `{role: 'assistant', content: ''}`. `answeredTranscript` now drops an
+  assistant entry with neither text nor calls. Covered by
+  `a healed assistant entry with nothing left is not replayed`.
+- **The "real provider" guard could not fail.** It fed the raw committed transcript (not the healed seed) through
+  the adapter, in a flow that needed no healing, and checked one direction with a set — so it returned true for
+  the exact payload that 400s. Rewritten as `the transcript a real provider is shown is pairable on the wire`: a
+  reused-id turn followed by an abandoned suspension, seeded through `createAdapter`, asserting id uniqueness,
+  that every call is answered by tool messages immediately after its own assistant message, and that no tool
+  message precedes an unrelated call. `boundTranscript counts the tool arguments it replays` was also vacuous
+  (the function returned `[]`, whose JSON is 2 characters); it now keeps a trailing small entry and asserts the
+  window is non-empty and ends with the newest entry.
+- `parts_search.query` had no length cap, which was the production route for the bloat above. Capped at 200
+  characters in `validateToolCall` (`MAX_PARTS_QUERY_CHARS`).
+
+Rejected after verification:
+
+- "An approval that lands after Stop should still write its outcome into the transcript." Reproduced as described:
+  the plan is mutated, the turn returns without an answer, and the next turn sees the real plan through `plan_read`.
+  That is the contract SMO-176 states and the README documents — a cancelled or superseded turn commits nothing.
+  The reporting gap is real and is now SMO-178 rather than a silent exception to the invariant.
+- "`approveProposal` can leave the session stuck in `running` if `validatePlanEdits`/`backupPlan` throws."
+  Confirmed, and pre-existing in the SMO-172 orchestration rather than introduced here; filed as SMO-178 so this
+  PR stays scoped to the transcript.
+
+### Guard proof for the second pass
+
+Each new guard was reverted on its own and the targeted file re-run. Every one broke the test that guards it;
+the id mutation breaks two because the wire test asserts identity as well as adjacency.
+
+| Mutation | Failing test |
+| --- | --- |
+| `callId: call.callId ?? mintCallId(…)` (trust the provider id) | a provider that reuses a call id still answers each call of its own, the transcript a real provider is shown is pairable on the wire |
+| `transcriptCall` returns the call unchanged | a bloated tool-call payload cannot evict the earlier turns |
+| `text: validated.error` (no clip) | a tool error is clipped before it is replayed |
+| blank-assistant filter removed | a healed assistant entry with nothing left is not replayed |
+| query length check removed | parts search query has a length cap |
+
+### Gates after the second pass
+
+Exit codes measured on the command itself (no pipe), logs are the full output, run on the restored tree:
+
+| Command | Result | Log |
+| --- | --- | --- |
+| `npm run test:all` | exit 0 — 99 Node tests (97 passed, 2 opt-in skipped, 0 failed), 35 web tests across 13 files | `review2-test-all.log` |
+| `cargo test --workspace` | exit 0 — 198 passed, 0 failed across 34 targets | `review2-cargo-workspace.log` |
+| `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 | `review2-clippy.log` |
+| `npm run web:build` | exit 0 — Next 16.4.6 compiled successfully, TypeScript clean | `review2-web-build.log` |
+| `npm audit --omit=dev` | exit 0 — 0 vulnerabilities | `review2-npm-audit.log` |
+
+`fixtures/reference-plan.json` was byte-identical to `HEAD` after every run; no gate needed a fixture restore
+this pass.
+
+### What this pass changed about the design
+
+The transcript no longer trusts any identity that comes from the provider. Before this pass a provider-supplied
+`tool_calls[].id` was used verbatim as the transcript key, which is only safe if the provider makes it unique per
+session — several make it unique per request instead. `call-<turn>-<seq>:<provider-id>` keeps the provider's value
+readable in the audit trail without letting it decide pairing, and the same reasoning bounded the payload size
+(64 characters of tool name, 32 of provider id, 2,000 of arguments). Size bounds therefore no longer depend on
+validating provider output; they hold for any response a provider can send.
+
+
+

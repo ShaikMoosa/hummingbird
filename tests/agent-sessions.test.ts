@@ -124,8 +124,12 @@ test('boundTranscript counts the tool arguments it replays', () => {
     text: 'ok',
     toolCalls: [{ name: 'parts_search', args: { query: 'x'.repeat(60_000), tag: index }, callId: `call-${index}` }],
   }));
-  const kept = JSON.stringify(boundTranscript(bloated)).length;
+  bloated.push({ role: 'user', text: 'and the board size?' });
+  const bounded = boundTranscript(bloated);
+  const kept = JSON.stringify(bounded).length;
   assert.ok(kept <= MAX_TRANSCRIPT_CHARS, `the budget covers the payload, not just prose; kept ${kept} characters`);
+  assert.ok(bounded.length > 0, 'the budget is spent on the newest turns, not on an empty window');
+  assert.equal(bounded.at(-1)!.text, 'and the board size?', 'the newest entry is the one that survives');
 });
 
 test('boundTranscript drops an oversized orphan instead of keeping it', () => {

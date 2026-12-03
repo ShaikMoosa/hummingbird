@@ -8,6 +8,7 @@ import {
   cancelSession,
   createSession,
   getSession,
+  MAX_HISTORY_TEXT,
   MAX_STEPS,
   redactPaths,
   startTurn,
@@ -360,8 +361,12 @@ test('the approval answer is tagged with the model call it answers', async () =>
     await startTurn(session.id, 'change R1 to 10k', undefined, { adapter });
     const proposalId = getSession(session.id)!.pendingProposal!.id;
     await approveProposal(session.id, proposalId, true, { regenerateSchematic: stubRegenerate });
-    const answer = getSession(session.id)!.transcript.at(-1)!;
-    assert.equal(answer.callId, 'call-7', 'a provider matches a tool message to the call id it issued');
+    const transcript = getSession(session.id)!.transcript;
+    const answer = transcript.at(-1) as { role: string; callId?: string };
+    const carried = transcript
+      .flatMap((entry) => (entry.role === 'assistant' ? (entry.toolCalls ?? []).map((call) => call.callId) : []))[0];
+    assert.equal(answer.callId, carried, 'a provider matches a tool message to the call it follows');
+    assert.ok(carried.includes('call-7'), 'the id the provider issued stays visible on the call it came from');
   } finally {
     restore(before);
   }
@@ -420,7 +425,7 @@ test('an abandoned suspension after a read leaves no call unanswered', async () 
 
     const second = scriptedAdapter([{ text: 'Nothing pending.' }]);
     await startTurn(session.id, 'what did you read?', undefined, { adapter: second });
-    const history = second.histories[0] as { role: string; toolCalls?: { callId?: string }[]; callId?: string }[];
+    const history = second.histories[0] as { role: string; toolName?: string; toolCalls?: { callId?: string }[]; callId?: string }[];
     const answered = new Set(history.filter((entry) => entry.role === 'tool').map((entry) => entry.callId));
     const dangling = history
       .filter((entry) => entry.role === 'assistant')
@@ -428,7 +433,7 @@ test('an abandoned suspension after a read leaves no call unanswered', async () 
       .filter((callId) => !answered.has(callId));
     assert.deepEqual(dangling, [], 'a provider rejects a carried call it was never allowed to answer');
     assert.ok(
-      history.some((entry) => entry.role === 'tool' && entry.callId === 'call-read'),
+      history.some((entry) => entry.role === 'tool' && entry.toolName === 'plan_read'),
       'the read that did complete stays available',
     );
   } finally {
@@ -463,7 +468,10 @@ test('a late approval failure does not touch the replacement transcript', async 
     await approval;
     const state = getSession(session.id)!;
     assert.equal(state.transcript.length, carried, 'a superseded approval appends nothing to the live transcript');
-    assert.ok(!state.transcript.some((entry) => entry.role === 'tool' && entry.callId === 'call-1'), 'the dead call is not answered in a turn that never made it');
+    assert.ok(
+      !state.transcript.some((entry) => entry.role === 'tool' && entry.toolName === 'plan_propose'),
+      'the dead call is not answered in a turn that never made it',
+    );
     assert.equal(state.transcript.at(-1)?.text, 'Reading again.', 'the live turn owns the transcript');
   } finally {
     restore(before);
@@ -484,37 +492,197 @@ test('a call without a provider id is given one the transcript can answer', asyn
   );
 });
 
-test('the committed transcript pairs on the wire for a real provider', async () => {
-  const session = createSession('reference', 'agent', 'Low');
-  await startTurn(session.id, 'what is in the plan?');
-  const transcript = getSession(session.id)!.transcript;
-  const previousFetch = globalThis.fetch;
-  let sent: Record<string, unknown>[] = [];
-  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
-    sent = (JSON.parse(String(init?.body)) as { messages: Record<string, unknown>[] }).messages;
-    return Response.json({ choices: [{ message: { content: 'Noted.', tool_calls: [] } }] });
-  }) as typeof fetch;
+test('the transcript a real provider is shown is pairable on the wire', async () => {
+  const before = snapshot();
   try {
+    const session = createSession('reference', 'agent', 'Low');
+    // Two turns that both hand back the provider id "call_1": a read that answers, a write that is abandoned.
+    const first = scriptedAdapter([
+      { text: 'Reading.', toolCalls: [{ name: 'plan_read', args: {}, callId: 'call_1' }] },
+      { text: 'Nineteen components.' },
+    ]);
+    await startTurn(session.id, 'what is in the plan?', undefined, { adapter: first });
+    const second = scriptedAdapter([
+      {
+        text: 'Proposing.',
+        toolCalls: [{ name: 'plan_propose', args: { edits: [{ op: 'set_value', ref: 'R1', value: '10k' }] }, callId: 'call_1' }],
+      },
+    ]);
+    await startTurn(session.id, 'change R1 to 10k', undefined, { adapter: second });
+    cancelSession(session.id);
+
+    // The healed seed now goes through the real adapter, so the assertions are about the request body.
     const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test', IMAAN_BASE_URL: 'https://example.invalid/v1' });
-    await adapter.proposeTurn({
-      system: 'You are Imaan.',
-      history: transcript,
-      tools: [{ name: 'plan_read', description: 'read the plan', write: false }],
-      mode: 'agent',
-      effort: 'Low',
+    const previousFetch = globalThis.fetch;
+    let sent: Record<string, unknown>[] = [];
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      sent = (JSON.parse(String(init?.body)) as { messages: Record<string, unknown>[] }).messages;
+      return Response.json({ choices: [{ message: { content: 'Noted.', tool_calls: [] } }] });
+    }) as typeof fetch;
+    let faults: string[] = [];
+    try {
+      await startTurn(session.id, 'what did the plan say?', undefined, { adapter });
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+    const seen: string[] = [];
+    sent.forEach((message, index) => {
+      if (message.role === 'assistant') {
+        const calls = (message.tool_calls as { id: string }[] | undefined) ?? [];
+        for (const call of calls) {
+          if (seen.includes(call.id)) faults.push(`duplicate tool_call id ${call.id}`);
+          seen.push(call.id);
+        }
+        if (!calls.length) return;
+        const following: string[] = [];
+        for (let i = index + 1; i < sent.length && sent[i].role === 'tool'; i++) {
+          following.push(sent[i].tool_call_id as string);
+        }
+        const unanswered = calls.map((call) => call.id).filter((id) => !following.includes(id));
+        if (unanswered.length) faults.push(`calls ${JSON.stringify(unanswered)} have no tool message after them`);
+        return;
+      }
+      if (message.role !== 'tool') return;
+      const owner = index > 0 && sent[index - 1].role === 'assistant'
+        && ((sent[index - 1].tool_calls as { id: string }[] | undefined) ?? []).some((call) => call.id === message.tool_call_id);
+      if (!owner) faults.push(`tool message ${String(message.tool_call_id)} does not follow its call`);
     });
+    assert.ok(seen.length > 0, 'the read that completed is replayed');
+    assert.ok(sent.some((message) => message.role === 'tool'), 'the read result is replayed');
+    assert.equal(faults.length, 0, `provider-invalid transcript: ${JSON.stringify({ faults, ids: seen })}`);
+    assert.equal(snapshot(), before, 'the abandoned write never reached the plan');
   } finally {
-    globalThis.fetch = previousFetch;
+    restore(before);
   }
-  const issued = new Set(
-    sent.flatMap((message) => ((message.tool_calls as { id: string }[] | undefined) ?? []).map((call) => call.id)),
-  );
-  const answers = sent.filter((message) => message.role === 'tool').map((message) => message.tool_call_id as string);
-  assert.ok(answers.length > 0, 'the read result is replayed');
+});
+
+type Carried = { role: string; text?: string; callId?: string; toolCalls?: { callId: string }[] };
+
+/** The pairing a provider can actually accept: every call answered after its own message, and no id used twice. */
+const pairingFaults = (history: Carried[]) => {
+  const faults: string[] = [];
+  const seen = new Set<string>();
+  history.forEach((entry, index) => {
+    for (const call of entry.toolCalls ?? []) {
+      if (seen.has(call.callId)) faults.push(`duplicate call id ${call.callId}`);
+      seen.add(call.callId);
+      const answered = history
+        .slice(index + 1)
+        .some((later) => later.role === 'tool' && later.callId === call.callId);
+      if (!answered) faults.push(`unanswered call ${call.callId}`);
+    }
+  });
+  for (const [index, entry] of history.entries()) {
+    if (entry.role !== 'tool') continue;
+    const owner = history.slice(0, index).some((earlier) => (earlier.toolCalls ?? []).some((call) => call.callId === entry.callId));
+    if (!owner) faults.push(`orphaned answer ${entry.callId}`);
+  }
+  return faults;
+};
+
+test('a provider that reuses a call id still answers each call of its own', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'agent', 'Low');
+    // Local-serving providers number calls per request, so "call_1" arrives in every turn.
+    const first = scriptedAdapter([
+      { text: 'Reading.', toolCalls: [{ name: 'plan_read', args: {}, callId: 'call_1' }] },
+      { text: 'Nineteen components.' },
+    ]);
+    await startTurn(session.id, 'what is in the plan?', undefined, { adapter: first });
+    const second = scriptedAdapter([
+      {
+        text: 'Proposing.',
+        toolCalls: [{ name: 'plan_propose', args: { edits: [{ op: 'set_value', ref: 'R1', value: '10k' }] }, callId: 'call_1' }],
+      },
+    ]);
+    await startTurn(session.id, 'change R1 to 10k', undefined, { adapter: second });
+    cancelSession(session.id);
+
+    const third = scriptedAdapter([{ text: 'Nothing pending.' }]);
+    await startTurn(session.id, 'what did the plan say?', undefined, { adapter: third });
+    const history = third.histories[0] as Carried[];
+    assert.deepEqual(pairingFaults(history), [], 'a carried call must be identifiable on its own');
+    assert.equal(snapshot(), before, 'the cancelled write never reached the plan');
+  } finally {
+    restore(before);
+  }
+});
+
+test('a bloated tool-call payload cannot evict the earlier turns', async () => {
+  const first = scriptedAdapter([{ text: 'Noted.' }]);
+  const session = createSession('reference', 'agent', 'Low');
+  await startTurn(session.id, 'the board is 50x40mm, remember that', undefined, { adapter: first });
+
+  const bloated = scriptedAdapter([
+    { text: 'Searching.', toolCalls: [{ name: 'parts_search', args: { query: 'x'.repeat(9_000) } }] },
+    { text: 'Nothing matched.' },
+  ]);
+  await startTurn(session.id, 'find a part', undefined, { adapter: bloated });
+
+  const third = scriptedAdapter([{ text: 'Right.' }]);
+  await startTurn(session.id, 'what is the board size?', undefined, { adapter: third });
+  const history = third.histories[0] as Carried[];
   assert.ok(
-    answers.every((id) => issued.has(id)),
-    `every tool answer names a call the assistant made: ${JSON.stringify({ issued: [...issued], answers })}`,
+    history.some((entry) => entry.role === 'user' && /50x40mm/.test(entry.text ?? '')),
+    'one oversized argument must not erase the turns before it',
   );
+  assert.deepEqual(pairingFaults(history), [], 'the trimmed payload still pairs with its answer');
+  for (const entry of history) {
+    assert.ok(
+      JSON.stringify(entry).length <= MAX_TRANSCRIPT_CHARS,
+      `no single entry can outgrow the whole budget: ${JSON.stringify(entry).length}`,
+    );
+  }
+});
+
+test('a tool error is clipped before it is replayed', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  const noisy = scriptedAdapter([
+    { text: 'Trying.', toolCalls: [{ name: 'plan_propose', args: { edits: [{ op: 'x'.repeat(3_000) }] } }] },
+    { text: 'Understood.' },
+  ]);
+  await startTurn(session.id, 'make this change', undefined, { adapter: noisy });
+  const rejected = getSession(session.id)!.events.filter((e) => e.type === 'tool_result' && e.status === 'error');
+  assert.ok(rejected.length > 0, 'the bad edit is reported to the model');
+  assert.ok(
+    rejected[0].text!.length > MAX_HISTORY_TEXT,
+    'the validation error itself is long, so the stream still shows it in full',
+  );
+
+  const next = scriptedAdapter([{ text: 'Right.' }]);
+  await startTurn(session.id, 'try again later', undefined, { adapter: next });
+  const history = next.histories[0] as Carried[];
+  const tool = history.find((entry) => entry.role === 'tool');
+  assert.ok(tool, 'the rejection is carried into the next turn');
+  assert.ok(
+    (tool!.text ?? '').length <= MAX_HISTORY_TEXT,
+    `a provider-controlled error is clipped like any other text: ${tool!.text?.length}`,
+  );
+});
+
+test('a healed assistant entry with nothing left is not replayed', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'agent', 'Low');
+    // A tool-call-only reply is the common shape: no prose, just the call that suspends.
+    const first = scriptedAdapter([
+      { toolCalls: [{ name: 'plan_propose', args: { edits: [{ op: 'set_value', ref: 'R1', value: '10k' }] }, callId: 'call-1' }] },
+    ]);
+    await startTurn(session.id, 'change R1 to 10k', undefined, { adapter: first });
+    assert.equal(getSession(session.id)!.status, 'awaiting_approval');
+    cancelSession(session.id);
+
+    const second = scriptedAdapter([{ text: 'Nothing pending.' }]);
+    await startTurn(session.id, 'forget it', undefined, { adapter: second });
+    const history = second.histories[0] as Carried[];
+    assert.ok(
+      !history.some((entry) => entry.role === 'assistant' && !entry.text && !entry.toolCalls?.length),
+      'a blank assistant message is not something a provider can continue from',
+    );
+  } finally {
+    restore(before);
+  }
 });
 
 test('the transcript stays bounded as the chat grows', async () => {
