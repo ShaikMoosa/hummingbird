@@ -29,7 +29,7 @@ export interface EditorMessage {
   id: string
   role: 'user' | 'imaan' | 'tool'
   text: string
-  status?: 'running' | 'done'
+  status?: 'running' | 'done' | 'error' | 'awaiting_approval'
 }
 
 export interface AsyncState<T> {

@@ -1,7 +1,7 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { ArrowUp, Bot, Box, ChevronDown, Maximize2, Paperclip, Plus, Wrench } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowUp, Bot, Box, ChevronDown, Maximize2, Paperclip, Plus, Square, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -11,8 +11,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { approveAgentProposal, cancelAgentTurn, createAgentSession, fetchAgentEvents, startAgentTurn, type AgentEvent } from '@/lib/agent-client'
 import { useEditor } from './editor-provider'
 import { ChatMessage } from './chat-message'
+import { ImaanProposalCard } from './imaan-proposal-card'
 import { ToolCallCard } from './tool-call-card'
 import type { EditorMode } from '@/types/editor'
 
@@ -34,17 +36,105 @@ export function ImaanPanel() {
   const { state, dispatch } = useEditor()
   const fileRef = useRef<HTMLInputElement>(null)
   const [attachment, setAttachment] = useState<string | null>(null)
-  const canSend = state.composer.trim().length > 0
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  const [running, setRunning] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<{ id: string; summary: string; tool: string } | null>(null)
+  const afterRef = useRef(0)
+  const aliveRef = useRef(true)
+  useEffect(() => () => { aliveRef.current = false }, [])
+  const canSend = state.composer.trim().length > 0 && !running
 
-  const send = () => {
+  const applyEvent = useCallback((event: AgentEvent) => {
+    const id = `ev-${event.seq}`
+    switch (event.type) {
+      case 'message':
+        dispatch({ type: 'ADD_MESSAGE', message: { id, role: 'imaan', text: event.text ?? '' } })
+        break
+      case 'tool_call':
+        dispatch({ type: 'ADD_MESSAGE', message: { id, role: 'tool', text: event.tool ?? 'tool', status: 'running' } })
+        break
+      case 'tool_result':
+        dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-r`, role: 'tool', text: `${event.tool}: ${event.text ?? ''}`, status: event.status === 'error' ? 'error' : 'done' } })
+        break
+      case 'proposal':
+      case 'approval_required':
+        if (event.proposalId) {
+          setPending((prev) => ({
+            id: event.proposalId!,
+            summary: event.summary ?? prev?.summary ?? '',
+            tool: event.tool ?? prev?.tool ?? 'plan_propose',
+          }))
+        }
+        break
+      case 'error':
+        dispatch({ type: 'ADD_MESSAGE', message: { id, role: 'imaan', text: `Agent error: ${event.error ?? 'unknown'}` } })
+        break
+      case 'done':
+        break
+    }
+  }, [dispatch])
+
+  const poll = useCallback(async (sid: string) => {
+    while (aliveRef.current) {
+      let response
+      try {
+        response = await fetchAgentEvents(sid, afterRef.current)
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        continue
+      }
+      afterRef.current = response.nextAfter
+      for (const event of response.events) applyEvent(event)
+      if (response.status === 'awaiting_approval') { setRunning(false); return }
+      if (response.status === 'done' || response.status === 'error') { setRunning(false); setPending(null); return }
+      await new Promise((resolve) => setTimeout(resolve, 300))
+    }
+  }, [applyEvent])
+
+  const send = async () => {
     if (!canSend) return
     const text = state.composer.trim()
-    const id = `${Date.now()}`
-    dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-u`, role: 'user', text } })
-    dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-t`, role: 'tool', text: 'Reference design loaded', status: 'done' } })
-    dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-i`, role: 'imaan', text: 'Reference-only mode: this UI milestone does not execute engine work. Your message was captured locally.' } })
+    dispatch({ type: 'ADD_MESSAGE', message: { id: `${Date.now()}-u`, role: 'user', text } })
     dispatch({ type: 'SET_COMPOSER', value: '' })
     setAttachment(null)
+    setRunning(true)
+    try {
+      let sid = sessionId
+      if (!sid) {
+        const created = await createAgentSession(state.projectId, state.mode, state.effort)
+        sid = created.id
+        setSessionId(sid)
+        afterRef.current = 0
+      }
+      await startAgentTurn(sid, text)
+      await poll(sid)
+    } catch (error) {
+      dispatch({ type: 'ADD_MESSAGE', message: { id: `${Date.now()}-e`, role: 'imaan', text: `Agent error: ${error instanceof Error ? error.message : 'unknown'}` } })
+      setRunning(false)
+    }
+  }
+
+  const decide = async (approve: boolean) => {
+    if (!sessionId || !pending) return
+    setBusy(true)
+    try {
+      await approveAgentProposal(sessionId, pending.id, approve)
+      setPending(null)
+      setRunning(true)
+      await poll(sessionId)
+    } catch {
+      setRunning(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const cancel = async () => {
+    if (!sessionId) return
+    await cancelAgentTurn(sessionId).catch(() => {})
+    setRunning(false)
+    setPending(null)
   }
 
   return (
@@ -63,7 +153,7 @@ export function ImaanPanel() {
           <div className="rounded-lg border border-dashed border-border bg-card/40 p-4">
             <div className="mb-2 grid size-8 place-items-center rounded-lg bg-imaan/10 text-imaan"><Wrench className="size-4" /></div>
             <h2 className="text-sm font-medium">Click a part, then ask</h2>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Select a component on the Schematic or PCB stage. This first UI milestone keeps chat local and does not run the Rust engine.</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Select a component, then ask Imaan to plan, check, or build. Write actions always require your approval.</p>
             <Button variant="outline" size="sm" className="mt-3" onClick={() => dispatch({ type: 'SET_MODE', mode: 'comment' })}>Pin a question to a spot</Button>
           </div>
         ) : (
@@ -74,6 +164,15 @@ export function ImaanPanel() {
               ) : (
                 <ChatMessage key={message.id} message={message} />
               ),
+            )}
+            {pending && (
+              <ImaanProposalCard
+                summary={pending.summary}
+                tool={pending.tool}
+                busy={busy}
+                onApprove={() => void decide(true)}
+                onReject={() => void decide(false)}
+              />
             )}
           </div>
         )}
@@ -128,8 +227,9 @@ export function ImaanPanel() {
             </DropdownMenu>
 
             <Button variant="ghost" size="icon" aria-label="Mech mode" className={state.mechMode ? 'bg-imaan/15 text-imaan' : 'text-muted-foreground'} onClick={() => dispatch({ type: 'TOGGLE_MECH' })}><Box className="size-3.5" /></Button>
-            <span className="ml-auto font-mono text-[10px] text-muted-foreground">0%</span>
-            <Button size="icon" aria-label="Send message" disabled={!canSend} onClick={send}><ArrowUp className="size-4" /></Button>
+            <span className="ml-auto font-mono text-[10px] text-muted-foreground">{running ? 'running' : '0%'}</span>
+            {running && <Button variant="ghost" size="icon" aria-label="Stop agent" onClick={() => void cancel()}><Square className="size-3.5" /></Button>}
+            <Button size="icon" aria-label="Send message" disabled={!canSend} onClick={() => void send()}><ArrowUp className="size-4" /></Button>
           </div>
         </div>
       </div>

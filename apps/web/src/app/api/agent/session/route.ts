@@ -1,0 +1,16 @@
+import { createSession } from '@engine/server/agent/orchestrator';
+
+export const runtime = 'nodejs';
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as { project?: string; mode?: string; effort?: string };
+    const project = body.project ?? 'reference';
+    if (project !== 'reference') return Response.json({ error: 'Unknown project' }, { status: 400 });
+    const session = createSession(project, body.mode ?? 'plan', body.effort ?? 'Low');
+    return Response.json({ id: session.id }, { status: 201 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Agent session failed';
+    return Response.json({ error: message }, { status: 500 });
+  }
+}
