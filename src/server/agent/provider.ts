@@ -1,6 +1,7 @@
 export interface ToolCallProposal {
   name: string;
   args: Record<string, unknown>;
+  callId?: string;
 }
 
 export interface TurnProposal {
@@ -8,9 +9,17 @@ export interface TurnProposal {
   toolCalls: ToolCallProposal[];
 }
 
+export interface HistoryEntry {
+  role: 'user' | 'assistant' | 'tool';
+  text: string;
+  toolCalls?: ToolCallProposal[];
+  callId?: string;
+  toolName?: string;
+}
+
 export interface AdapterInput {
   system: string;
-  history: { role: 'user' | 'assistant'; text: string }[];
+  history: HistoryEntry[];
   tools: { name: string; description: string; write: boolean }[];
   mode: string;
   effort: string;
@@ -29,6 +38,11 @@ function lastUserText(input: AdapterInput): string {
 
 export class OfflinePlanner implements ModelAdapter {
   async proposeTurn(input: AdapterInput): Promise<TurnProposal> {
+    const last = input.history[input.history.length - 1];
+    // Read results are narrated once so an agent turn cannot loop on the same call.
+    if (last?.role === 'tool') {
+      return { text: `Here is what I found: ${last.text.slice(0, 300)}`, toolCalls: [] };
+    }
     const text = lastUserText(input);
     const value = text.match(/change\s+([A-Za-z0-9_]+)\s+to\s+([A-Za-z0-9_.+-]+)/i);
     if (value) {
@@ -67,6 +81,7 @@ interface OpenAiConfig {
   key: string;
   base: string;
   model: string;
+  timeoutMs: number;
 }
 
 function parseArgs(raw: unknown): Record<string, unknown> {
@@ -87,12 +102,25 @@ class OpenAiCompatibleAdapter implements ModelAdapter {
   }
 
   async proposeTurn(input: AdapterInput): Promise<TurnProposal> {
+    const messages: Record<string, unknown>[] = [{ role: 'system', content: input.system }];
+    for (const entry of input.history) {
+      if (entry.role === 'tool') {
+        messages.push({ role: 'tool', tool_call_id: entry.callId ?? entry.toolName ?? 'tool', content: entry.text });
+        continue;
+      }
+      const message: Record<string, unknown> = { role: entry.role, content: entry.text };
+      if (entry.role === 'assistant' && entry.toolCalls?.length) {
+        message.tool_calls = entry.toolCalls.map((call, index) => ({
+          id: call.callId ?? `${call.name}-${index}`,
+          type: 'function',
+          function: { name: call.name, arguments: JSON.stringify(call.args ?? {}) },
+        }));
+      }
+      messages.push(message);
+    }
     const body = {
       model: this.config.model,
-      messages: [
-        { role: 'system', content: input.system },
-        ...input.history.map((m) => ({ role: m.role, content: m.text })),
-      ],
+      messages,
       tools: input.tools.map((t) => ({
         type: 'function',
         function: { name: t.name, description: t.description, parameters: { type: 'object', properties: {}, additionalProperties: true } },
@@ -103,20 +131,31 @@ class OpenAiCompatibleAdapter implements ModelAdapter {
     };
     let lastStatus = 0;
     for (let attempt = 0; attempt < 3; attempt++) {
-      const response = await fetch(`${this.config.base}/chat/completions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.config.key}` },
-        body: JSON.stringify(body),
-      });
+      let response: Response;
+      try {
+        response = await fetch(`${this.config.base}/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.config.key}` },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(this.config.timeoutMs),
+        });
+      } catch {
+        throw new Error('Model request timed out');
+      }
       lastStatus = response.status;
       if (response.status === 429 || response.status >= 500) {
-        await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
         continue;
       }
       if (!response.ok) throw new Error(`Model request failed (${response.status})`);
-      const data = (await response.json()) as {
+      let data: {
         choices?: { message?: { content?: unknown; tool_calls?: { function?: { name?: unknown; arguments?: unknown } }[] } }[];
       };
+      try {
+        data = (await response.json()) as typeof data;
+      } catch {
+        throw new Error('Model response could not be parsed');
+      }
       const message = data.choices?.[0]?.message ?? {};
       const toolCalls = (message.tool_calls ?? [])
         .map((call) => ({ name: call.function?.name, args: parseArgs(call.function?.arguments) }))
@@ -135,5 +174,6 @@ export function createAdapter(env: NodeJS.ProcessEnv = process.env): ModelAdapte
     key,
     base: env.IMAAN_BASE_URL ?? 'https://api.openai.com/v1',
     model: env.IMAAN_MODEL ?? 'gpt-4o-mini',
+    timeoutMs: Number(env.IMAAN_TIMEOUT_MS) > 0 ? Number(env.IMAAN_TIMEOUT_MS) : 15_000,
   });
 }

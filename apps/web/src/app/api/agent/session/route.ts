@@ -1,4 +1,4 @@
-import { createSession } from '@engine/server/agent/orchestrator';
+import { createSession, MAX_SESSIONS, SESSION_TTL_MS } from '@engine/server/agent/orchestrator';
 
 export const runtime = 'nodejs';
 
@@ -11,6 +11,10 @@ export async function POST(request: Request) {
     return Response.json({ id: session.id }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Agent session failed';
+    if (message.startsWith('unsupported agent')) return Response.json({ error: message }, { status: 400 });
+    if (message === 'agent session limit reached') {
+      return Response.json({ error: message, retryAfterMs: SESSION_TTL_MS, maxSessions: MAX_SESSIONS }, { status: 429 });
+    }
     return Response.json({ error: message }, { status: 500 });
   }
 }

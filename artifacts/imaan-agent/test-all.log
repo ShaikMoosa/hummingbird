@@ -6,14 +6,14 @@
 > hummingpcb@0.0.1 test
 > cargo test --manifest-path crates/engine/Cargo.toml && npm run engine:build && npm run router:build && node --test --experimental-strip-types tests/*.test.ts
 
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
      Running unittests src\lib.rs (target\debug\build\humming-engine/6dd91b04ef8707af\out\humming_engine-6dd91b04ef8707af.exe)
 
 running 2 tests
-test autoroute::tests::publication_requires_complete_native_routing_and_clean_drc ... ok
 test autoroute::tests::atomic_copy_preserves_the_previous_output_on_failure ... ok
+test autoroute::tests::publication_requires_complete_native_routing_and_clean_drc ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running unittests src\main.rs (target\debug\build\humming-engine/c06f9d0ab4906a64\out\humming_engine-c06f9d0ab4906a64.exe)
 
@@ -31,76 +31,97 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 > hummingpcb@0.0.1 engine:build
 > cargo build --release --manifest-path crates/engine/Cargo.toml
 
-    Finished `release` profile [optimized] target(s) in 0.22s
+    Finished `release` profile [optimized] target(s) in 0.11s
 
 > hummingpcb@0.0.1 router:build
 > cargo build --release --manifest-path crates/router/cli/Cargo.toml
 
-    Finished `release` profile [optimized] target(s) in 0.09s
-﹣ live approved plan-to-schematic change completes with ERC clean (1.1763ms) # SKIP
-✔ a write tool suspends for approval and does not touch the plan (11.6458ms)
-✔ rejecting a proposal ends the turn without writing (3.9869ms)
-✔ approving a plan proposal applies the edit and regenerates (5.1049ms)
-✔ ask mode rejects write tools (2.2018ms)
-✔ cancellation stops the turn (0.54ms)
-✔ step cap ends the turn with a limit error (0.2953ms)
-✔ createAdapter falls back to the offline planner without a key (1.829ms)
-✔ offline planner maps a value change to a validated plan proposal (1.5554ms)
-✔ openai-compatible adapter parses tool calls and never leaks the key (42.2968ms)
-✔ unknown tools are rejected (1.495ms)
-✔ plan edits reject extra path or command fields (12.055ms)
-✔ export format is restricted to the allowlist (0.2992ms)
-✔ parts search limit is capped (0.2257ms)
-✔ valid plan edits pass and invalid references fail (2.4581ms)
-✔ write flags match the allowlist (0.2465ms)
-✔ autorouter routes a two-pad net to zero unconnected (11831.8771ms)
-✔ autorouter uses native Rust without invoking Java (7396.1919ms)
-✔ board builder turns a component/net plan into a KiCad board (879.2435ms)
-✔ project registry rejects paths and unknown project ids (1.9018ms)
-✔ engine status reports the real binary and KiCad installation (984.3631ms)
-✔ engine reports a kicad-cli version (1022.8689ms)
-✔ drc returns a structured result with numeric counts (10381.8053ms)
-✔ exportGerbers writes a fabrication package to disk (858.0868ms)
-✔ drill export produces an Excellon file for the reference board (1064.0417ms)
-✔ BOM includes LCSC identifiers from the parts catalog (1.9276ms)
-✔ CPL includes component positions, rotation, and side (0.6445ms)
-✔ export format allowlist rejects traversal and unknown formats (1.0327ms)
-✔ KiCad project export is a ZIP containing the fixed design files (28.5418ms)
-✔ build jobs move through fixed stages and retain results (109.1565ms)
-✔ concurrent starts reuse the active job and completed jobs release the project (215.4271ms)
-✔ build job failures retain a bounded useful error (107.029ms)
-✔ unknown projects cannot start build jobs (0.7677ms)
-﹣ real build and route job completes with zero DRC errors (0.2422ms) # SKIP
-✔ Tier-A quality regression fails the benchmark command and remains inspectable (66.8766ms)
-✔ benchmark errors still emit the complete numeric schema (50.1266ms)
-✔ routing errors fail complete-metrics and baseline-update safety gates (130.7948ms)
-✔ baseline updates fail when a Tier-A-only case cannot complete (45.4558ms)
-✔ benchmark output cannot overwrite its baseline input (49.1563ms)
-✔ corpus hash includes case provenance (91.1222ms)
-✔ baseline updates cannot overwrite the manifest or a DSN input (172.6361ms)
-✔ configured and per-case Tier-A membership must agree (58.66ms)
-✔ per-case acceptance membership must exist in configuration (45.3761ms)
-✔ native router benchmark emits complete metrics and passing quality gates (1647.4547ms)
-✔ native router completes 2-layer board (11024.8381ms)
-✔ native router completes 4-layer board (8160.9041ms)
-✔ native router completes 6-layer board (5697.5156ms)
-✔ native Rust router completes the ATtiny85 reference board with zero DRC errors (24862.2792ms)
-✔ parts catalog finds ATtiny85 by part number (1.3108ms)
-✔ parts catalog finds WS2812B by part number (0.4943ms)
-✔ parts catalog returns exact part by MPN (0.3506ms)
-✔ PCB SVG export produces front and back previews (3053.94ms)
-✔ reference brief builds, routes, verifies and exports a fab package (25208.3964ms)
-✔ router bridge exports DSN and imports SES through KiCad (1368.8424ms)
-✔ schematic SVG export produces a valid standalone preview (2973.1379ms)
-✔ schematic generation from plan passes KiCad ERC and exports PDF (13440.3546ms)
-ℹ tests 56
+    Finished `release` profile [optimized] target(s) in 0.10s
+﹣ live approved plan-to-schematic change completes with ERC clean (1.1814ms) # SKIP
+✔ a write tool suspends for approval and does not touch the plan (9.2948ms)
+✔ rejecting a proposal ends the turn without writing (4.7412ms)
+✔ approving a plan proposal applies the edit and regenerates (24.1128ms)
+✔ ask mode rejects write tools (1.5077ms)
+✔ cancellation stops the turn (1.5053ms)
+✔ an approved plan apply streams the ERC result and flags errors (4.5995ms)
+✔ a per-turn mode overrides the session mode for write gating (3.2887ms)
+✔ a second turn cannot run while one is in flight (4.0993ms)
+✔ redactPaths strips filesystem locations from streamed errors (0.6296ms)
+✔ a runaway model loop is cut off at the per-turn step cap (8.2164ms)
+✔ the step budget resets for each turn in the same session (9.627ms)
+✔ agent mode keeps reasoning after a read result instead of stopping at one call (1.2546ms)
+✔ a turn suspended at an await cannot stream into a later turn (11.5182ms)
+✔ a stopped session runs the next turn instead of dead-ending (4.6108ms)
+✔ an approval whose plan drifted is rejected without writing (4.4699ms)
+✔ a plan apply is rolled back when the schematic regeneration fails (8.9315ms)
+✔ a proposal can only be consumed once (5.6006ms)
+✔ createAdapter falls back to the offline planner without a key (1.4048ms)
+✔ offline planner maps a value change to a validated plan proposal (1.0288ms)
+✔ openai-compatible adapter retries rate limits and gives up with a generic error (651.654ms)
+✔ openai-compatible adapter turns an unparseable body into a safe error (3.4651ms)
+✔ openai-compatible adapter parses tool calls and never leaks the key (0.9534ms)
+✔ offline planner narrates a tool result instead of calling the same tool again (1.1935ms)
+✔ openai-compatible adapter sends the tool transcript with call ids and a timeout (0.8339ms)
+✔ pruneSessions drops finished sessions past the idle ttl (2.2969ms)
+✔ pruneSessions never evicts a session that is still working (0.2774ms)
+✔ createSession evicts the oldest finished session at the cap (5.6176ms)
+✔ createSession accepts only the allowlisted modes and efforts (0.9584ms)
+✔ createSession refuses new sessions while every slot is live (4.7551ms)
+✔ unknown tools are rejected (11.3774ms)
+✔ plan edits reject extra path or command fields (15.2181ms)
+✔ export format is restricted to the allowlist (0.365ms)
+✔ parts search limit is capped (0.342ms)
+✔ valid plan edits pass and invalid references fail (2.6869ms)
+✔ plan edits reject non-finite positions, oversized batches, and runaway values (6.5536ms)
+✔ write flags match the allowlist (0.8188ms)
+✔ autorouter routes a two-pad net to zero unconnected (13656.8307ms)
+✔ autorouter uses native Rust without invoking Java (8790.8444ms)
+✔ board builder turns a component/net plan into a KiCad board (787.2233ms)
+✔ project registry rejects paths and unknown project ids (1.7955ms)
+✔ engine status reports the real binary and KiCad installation (971.2043ms)
+✔ engine reports a kicad-cli version (917.7678ms)
+✔ drc returns a structured result with numeric counts (12135.6905ms)
+✔ exportGerbers writes a fabrication package to disk (959.9218ms)
+✔ drill export produces an Excellon file for the reference board (1011.6782ms)
+✔ BOM includes LCSC identifiers from the parts catalog (1.5512ms)
+✔ CPL includes component positions, rotation, and side (0.4741ms)
+✔ export format allowlist rejects traversal and unknown formats (0.9358ms)
+✔ KiCad project export is a ZIP containing the fixed design files (24.9719ms)
+✔ build jobs move through fixed stages and retain results (110.5387ms)
+✔ concurrent starts reuse the active job and completed jobs release the project (229.9248ms)
+✔ build job failures retain a bounded useful error (111.7122ms)
+✔ unknown projects cannot start build jobs (0.9858ms)
+﹣ real build and route job completes with zero DRC errors (0.2809ms) # SKIP
+✔ Tier-A quality regression fails the benchmark command and remains inspectable (63.3567ms)
+✔ benchmark errors still emit the complete numeric schema (49.9832ms)
+✔ routing errors fail complete-metrics and baseline-update safety gates (96.6082ms)
+✔ baseline updates fail when a Tier-A-only case cannot complete (88.9201ms)
+✔ benchmark output cannot overwrite its baseline input (148.924ms)
+✔ corpus hash includes case provenance (144.2102ms)
+✔ baseline updates cannot overwrite the manifest or a DSN input (225.7517ms)
+✔ configured and per-case Tier-A membership must agree (62.9476ms)
+✔ per-case acceptance membership must exist in configuration (109.3948ms)
+✔ native router benchmark emits complete metrics and passing quality gates (2077.8529ms)
+✔ native router completes 2-layer board (12748.4146ms)
+✔ native router completes 4-layer board (9861.3367ms)
+✔ native router completes 6-layer board (7003.8648ms)
+✔ native Rust router completes the ATtiny85 reference board with zero DRC errors (30371.001ms)
+✔ parts catalog finds ATtiny85 by part number (1.4039ms)
+✔ parts catalog finds WS2812B by part number (0.4855ms)
+✔ parts catalog returns exact part by MPN (0.573ms)
+✔ PCB SVG export produces front and back previews (5042.8326ms)
+✔ reference brief builds, routes, verifies and exports a fab package (30694.1202ms)
+✔ router bridge exports DSN and imports SES through KiCad (1698.9441ms)
+✔ schematic SVG export produces a valid standalone preview (3908.947ms)
+✔ schematic generation from plan passes KiCad ERC and exports PDF (15998.4911ms)
+ℹ tests 77
 ℹ suites 0
-ℹ pass 54
+ℹ pass 75
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 2
 ℹ todo 0
-ℹ duration_ms 26275.0408
+ℹ duration_ms 32058.2183
 
 > hummingpcb@0.0.1 web:test
 > vitest run
@@ -108,50 +129,59 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 [1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/Admin/Documents/hummingpcb[39m
 
- [32m✓[39m tests/web/use-online-status.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 42[2mms[22m[39m
- [32m✓[39m tests/web/editor-states.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 486[2mms[22m[39m
+ [32m✓[39m tests/web/use-online-status.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 98[2mms[22m[39m
+ [32m✓[39m tests/web/editor-states.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 599[2mms[22m[39m
    [32m✓[39m editor states [2m(2)[22m
-     [33m[2m✓[22m[39m shows an offline notice when the browser is offline[33m 335[2mms[22m[39m
- [32m✓[39m tests/web/editor-shell.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 525[2mms[22m[39m
+     [33m[2m✓[22m[39m shows an offline notice when the browser is offline[33m 427[2mms[22m[39m
+ [32m✓[39m tests/web/editor-shell.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 653[2mms[22m[39m
    [32m✓[39m EditorShell [2m(1)[22m
-     [33m[2m✓[22m[39m renders the primary editor regions[33m 522[2mms[22m[39m
- [32m✓[39m tests/web/editor-navigation.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1083[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the primary editor regions[33m 642[2mms[22m[39m
+ [32m✓[39m tests/web/editor-navigation.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1692[2mms[22m[39m
    [32m✓[39m editor navigation [2m(2)[22m
-     [33m[2m✓[22m[39m switches tabs through editor state[33m 691[2mms[22m[39m
-     [33m[2m✓[22m[39m opens the command palette with the keyboard[33m 389[2mms[22m[39m
- [32m✓[39m tests/web/inspector-dialogs.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1353[2mms[22m[39m
+     [33m[2m✓[22m[39m switches tabs through editor state[33m 943[2mms[22m[39m
+     [33m[2m✓[22m[39m opens the command palette with the keyboard[33m 747[2mms[22m[39m
+ [32m✓[39m tests/web/inspector-dialogs.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 2488[2mms[22m[39m
    [32m✓[39m inspector and dialogs [2m(2)[22m
-     [33m[2m✓[22m[39m shows selected component properties[33m 791[2mms[22m[39m
-     [33m[2m✓[22m[39m opens and closes the share dialog with Escape[33m 560[2mms[22m[39m
- [32m✓[39m tests/web/download-dialog.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1565[2mms[22m[39m
+     [33m[2m✓[22m[39m shows selected component properties[33m 1385[2mms[22m[39m
+     [33m[2m✓[22m[39m opens and closes the share dialog with Escape[33m 1101[2mms[22m[39m
+ [32m✓[39m tests/web/download-dialog.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 2503[2mms[22m[39m
    [32m✓[39m download dialog [2m(2)[22m
-     [33m[2m✓[22m[39m downloads a real export through the browser helper[33m 973[2mms[22m[39m
-     [33m[2m✓[22m[39m shows export failures inline[33m 590[2mms[22m[39m
- [32m✓[39m tests/web/imaan-panel.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 1618[2mms[22m[39m
+     [33m[2m✓[22m[39m downloads a real export through the browser helper[33m 1451[2mms[22m[39m
+     [33m[2m✓[22m[39m shows export failures inline[33m 1050[2mms[22m[39m
+ [32m✓[39m tests/web/imaan-routes.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m tests/web/imaan-panel.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 2687[2mms[22m[39m
    [32m✓[39m Imaan panel [2m(1)[22m
-     [33m[2m✓[22m[39m disables send for whitespace and streams a real agent reply[33m 1615[2mms[22m[39m
- [32m✓[39m tests/web/canvas-stage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1725[2mms[22m[39m
+     [33m[2m✓[22m[39m disables send for whitespace and streams a real agent reply[33m 2684[2mms[22m[39m
+ [32m✓[39m tests/web/canvas-stage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 2691[2mms[22m[39m
    [32m✓[39m canvas stages [2m(3)[22m
-     [33m[2m✓[22m[39m renders the real schematic preview and changes zoom[33m 839[2mms[22m[39m
-     [33m[2m✓[22m[39m switches to the PCB stage[33m 365[2mms[22m[39m
-     [33m[2m✓[22m[39m renders the model and code stages[33m 518[2mms[22m[39m
- [32m✓[39m tests/web/reference-assets.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
- [32m✓[39m tests/web/imaan-agent.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 1946[2mms[22m[39m
-   [32m✓[39m Imaan agent streaming [2m(1)[22m
-     [33m[2m✓[22m[39m streams tool calls, gates a plan proposal behind approval, and resumes after approve[33m 1944[2mms[22m[39m
- [32m✓[39m tests/web/engine-actions.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2695[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the real schematic preview and changes zoom[33m 1203[2mms[22m[39m
+     [33m[2m✓[22m[39m switches to the PCB stage[33m 528[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the model and code stages[33m 957[2mms[22m[39m
+ [32m✓[39m tests/web/reference-assets.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/web/engine-actions.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 4738[2mms[22m[39m
    [32m✓[39m editor engine commands [2m(5)[22m
-     [33m[2m✓[22m[39m runs ERC from the Tools menu and shows the live result[33m 1032[2mms[22m[39m
-     [33m[2m✓[22m[39m regenerates the schematic and cache-busts the preview[33m 654[2mms[22m[39m
-     [33m[2m✓[22m[39m starts a build and route job from the command palette[33m 329[2mms[22m[39m
-     [33m[2m✓[22m[39m refreshes an open PCB preview after the native build completes[33m 411[2mms[22m[39m
- [32m✓[39m tests/web/engine-state.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 6437[2mms[22m[39m
+     [33m[2m✓[22m[39m runs ERC from the Tools menu and shows the live result[33m 1615[2mms[22m[39m
+     [33m[2m✓[22m[39m regenerates the schematic and cache-busts the preview[33m 1147[2mms[22m[39m
+     [33m[2m✓[22m[39m starts a build and route job from the command palette[33m 687[2mms[22m[39m
+     [33m[2m✓[22m[39m refreshes an open PCB preview after the native build completes[33m 740[2mms[22m[39m
+     [33m[2m✓[22m[39m shows a DRC API failure in the status bar[33m 547[2mms[22m[39m
+ [32m✓[39m tests/web/engine-state.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 6515[2mms[22m[39m
    [32m✓[39m editor engine state [2m(4)[22m
-     [33m[2m✓[22m[39m retries transient job polling failures without abandoning the server job[33m 4142[2mms[22m[39m
-     [33m[2m✓[22m[39m polls build jobs until completion and stores final DRC[33m 2105[2mms[22m[39m
+     [33m[2m✓[22m[39m retries transient job polling failures without abandoning the server job[33m 4150[2mms[22m[39m
+     [33m[2m✓[22m[39m polls build jobs until completion and stores final DRC[33m 2091[2mms[22m[39m
+ [32m✓[39m tests/web/imaan-agent.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 9479[2mms[22m[39m
+   [32m✓[39m Imaan agent streaming [2m(2)[22m
+     [33m[2m✓[22m[39m streams tool calls, gates a plan proposal behind approval, and resumes after approve[33m 3394[2mms[22m[39m
+     [33m[2m✓[22m[39m aborts in-flight event polling when the panel unmounts[33m 1105[2mms[22m[39m
+   [32m✓[39m Imaan turn lifecycle [2m(4)[22m
+     [33m[2m✓[22m[39m resolves the running tool card instead of leaving a spinner behind[33m 1172[2mms[22m[39m
+     [33m[2m✓[22m[39m sends the selected mode with every turn[33m 1169[2mms[22m[39m
+     [33m[2m✓[22m[39m starts a fresh session after Stop and posts the next message[33m 1462[2mms[22m[39m
+     [33m[2m✓[22m[39m stops polling when the session has been pruned[33m 1174[2mms[22m[39m
 
-[2m Test Files [22m [1m[32m12 passed[39m[22m[90m (12)[39m
-[2m      Tests [22m [1m[32m25 passed[39m[22m[90m (25)[39m
-[2m   Start at [22m 08:22:30
-[2m   Duration [22m 9.95s[2m (environment 46%, tests 30%, setup 12%, import 10%, transform 1%)[22m
+[2m Test Files [22m [1m[32m13 passed[39m[22m[90m (13)[39m
+[2m      Tests [22m [1m[32m34 passed[39m[22m[90m (34)[39m
+[2m   Start at [22m 08:49:57
+[2m   Duration [22m 14.71s[2m (environment 41%, tests 38%, setup 11%, import 8%, transform 1%)[22m
 
+test_all_exit=0

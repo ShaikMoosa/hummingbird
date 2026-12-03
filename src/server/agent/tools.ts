@@ -61,6 +61,15 @@ function isIdentifier(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_+-]+$/.test(value);
 }
 
+function isBoundedString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 64;
+}
+
+// Board outlines are capped at 200 mm by set_board, so placements must stay inside that frame.
+function isBoardCoordinate(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 200;
+}
+
 function validateEdit(edit: unknown, plan: Plan): string | null {
   if (!edit || typeof edit !== 'object') return 'edit must be an object';
   const e = edit as Record<string, unknown>;
@@ -69,17 +78,17 @@ function validateEdit(edit: unknown, plan: Plan): string | null {
   switch (e.op) {
     case 'set_value':
       if (!isIdentifier(e.ref) || !refs.has(e.ref)) return 'set_value ref must exist';
-      if (typeof e.value !== 'string' || e.value.length === 0) return 'set_value value must be a non-empty string';
+      if (!isBoundedString(e.value)) return 'set_value value must be a short non-empty string';
       if (Object.keys(e).some((k) => !['op', 'ref', 'value'].includes(k))) return 'set_value has unexpected fields';
       return null;
     case 'set_position':
       if (!isIdentifier(e.ref) || !refs.has(e.ref)) return 'set_position ref must exist';
-      if (typeof e.x !== 'number' || typeof e.y !== 'number') return 'set_position x/y must be numbers';
+      if (!isBoardCoordinate(e.x) || !isBoardCoordinate(e.y)) return 'set_position x/y must be coordinates within the board';
       if (Object.keys(e).some((k) => !['op', 'ref', 'x', 'y'].includes(k))) return 'set_position has unexpected fields';
       return null;
     case 'add_component':
       if (!isIdentifier(e.ref) || refs.has(e.ref)) return 'add_component ref must be new';
-      if (typeof e.value !== 'string' || e.value.length === 0) return 'add_component value required';
+      if (!isBoundedString(e.value)) return 'add_component value must be a short non-empty string';
       if (Object.keys(e).some((k) => !['op', 'ref', 'value'].includes(k))) return 'add_component has unexpected fields';
       return null;
     case 'remove_component':
@@ -107,7 +116,24 @@ function validateEdit(edit: unknown, plan: Plan): string | null {
 
 export type ValidationResult = { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
 
-export function validateToolCall(name: string, args: unknown): ValidationResult {
+export const MAX_PROPOSAL_EDITS = 50;
+
+export function validatePlanEdits(edits: unknown[], project: ProjectWorkspace): string | null {
+  const plan = readPlan(project);
+  for (const edit of edits) {
+    const error = validateEdit(edit, plan);
+    if (error) return error;
+  }
+  return null;
+}
+
+// A proposal is validated when it is made and applied later, so the plan is checked again at apply time.
+export function backupPlan(project: ProjectWorkspace): () => void {
+  const snapshot = readFileSync(project.planPath, 'utf8');
+  return () => writeFileSync(project.planPath, snapshot);
+}
+
+export function validateToolCall(name: string, args: unknown, projectId = 'reference'): ValidationResult {
   const spec = TOOL_SPECS.find((t) => t.name === name);
   if (!spec) return { ok: false, error: `unknown tool: ${name}` };
   if (!args || typeof args !== 'object') return { ok: false, error: 'args must be an object' };
@@ -129,8 +155,9 @@ export function validateToolCall(name: string, args: unknown): ValidationResult 
   }
   if (name === 'plan_propose') {
     if (!Array.isArray(a.edits) || a.edits.length === 0) return { ok: false, error: 'plan_propose edits must be a non-empty array' };
+    if (a.edits.length > 50) return { ok: false, error: 'plan_propose accepts at most 50 edits' };
     if (Object.keys(a).some((k) => k !== 'edits')) return { ok: false, error: 'plan_propose has unexpected fields' };
-    const plan = readPlan(resolveProject('reference'));
+    const plan = readPlan(resolveProject(projectId));
     for (const edit of a.edits) {
       const error = validateEdit(edit, plan);
       if (error) return { ok: false, error };
@@ -147,8 +174,11 @@ export interface PlanProposal {
   summary: string;
 }
 
-export function buildPlanProposal(edits: PlanEdit[], project: ProjectWorkspace): PlanProposal {
-  const plan = readPlan(project);
+export function newProposalId(): string {
+  return `prop-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function buildPlanProposal(edits: PlanEdit[]): PlanProposal {
   const summary = edits
     .map((e) => {
       switch (e.op) {
@@ -162,8 +192,7 @@ export function buildPlanProposal(edits: PlanEdit[], project: ProjectWorkspace):
       }
     })
     .join('; ');
-  void plan;
-  return { id: `prop-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, tool: 'plan_propose', edits, summary };
+  return { id: newProposalId(), tool: 'plan_propose', edits, summary };
 }
 
 export function applyPlanEdits(edits: PlanEdit[], project: ProjectWorkspace): void {

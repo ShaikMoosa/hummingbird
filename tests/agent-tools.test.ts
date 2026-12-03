@@ -31,6 +31,20 @@ test('valid plan edits pass and invalid references fail', () => {
   assert.equal(validateToolCall('plan_propose', { edits: [{ op: 'rename_net', from: 'GND', to: 'GROUND' }] }).ok, true);
 });
 
+test('plan edits reject non-finite positions, oversized batches, and runaway values', () => {
+  const parsed = JSON.parse('{"edits":[{"op":"set_position","ref":"R1","x":1e999,"y":0}]}') as { edits: unknown[] };
+  assert.equal(validateToolCall('plan_propose', parsed.edits.length ? { edits: parsed.edits } : {}).ok, false);
+  assert.equal(validateToolCall('plan_propose', { edits: [{ op: 'set_position', ref: 'R1', x: NaN, y: 10 }] }).ok, false);
+  assert.equal(validateToolCall('plan_propose', { edits: [{ op: 'set_position', ref: 'R1', x: 50, y: 40 }] }).ok, true);
+  assert.equal(validateToolCall('plan_propose', { edits: [{ op: 'set_position', ref: 'R1', x: 50, y: 9999 }] }).ok, false);
+  assert.equal(
+    validateToolCall('plan_propose', { edits: Array.from({ length: 51 }, () => ({ op: 'set_value', ref: 'R1', value: '10k' })) }).ok,
+    false,
+    'a proposal batch is capped',
+  );
+  assert.equal(validateToolCall('plan_propose', { edits: [{ op: 'set_value', ref: 'R1', value: 'x'.repeat(65) }] }).ok, false);
+});
+
 test('write flags match the allowlist', () => {
   assert.equal(isWrite('plan_propose'), true);
   assert.equal(isWrite('build_route'), true);

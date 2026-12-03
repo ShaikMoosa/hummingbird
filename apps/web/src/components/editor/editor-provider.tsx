@@ -34,6 +34,7 @@ type Action =
   | { type: 'TOGGLE_MECH' }
   | { type: 'SET_COMPOSER'; value: string }
   | { type: 'ADD_MESSAGE'; message: EditorMessage }
+  | { type: 'RESOLVE_TOOL_CALL'; tool: string; status: NonNullable<EditorMessage['status']>; text: string }
   | { type: 'CLEAR_CHAT' }
   | { type: 'OPEN_DIALOG'; dialog: Exclude<EditorDialog, null> }
   | { type: 'CLOSE_DIALOG' }
@@ -121,6 +122,17 @@ function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, composer: action.value }
     case 'ADD_MESSAGE':
       return { ...state, messages: [...state.messages, action.message] }
+    case 'RESOLVE_TOOL_CALL': {
+      for (let i = state.messages.length - 1; i >= 0; i -= 1) {
+        const message = state.messages[i]
+        if (message.role === 'tool' && message.tool === action.tool && message.status !== 'done' && message.status !== 'error') {
+          const messages = [...state.messages]
+          messages[i] = { ...message, status: action.status, text: action.text }
+          return { ...state, messages }
+        }
+      }
+      return { ...state, messages: [...state.messages, { id: `tool-${action.tool}-${state.messages.length}`, role: 'tool', tool: action.tool, text: action.text, status: action.status }] }
+    }
     case 'CLEAR_CHAT':
       return { ...state, messages: [], composer: '' }
     case 'OPEN_DIALOG':

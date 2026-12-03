@@ -1,3 +1,4 @@
+artifacts/imaan-agent/audit.jsonl
 node_modules/
 *.log
 !artifacts/native-router/*.log

@@ -29,12 +29,15 @@ export function createAgentSession(project: string, mode: string, effort: string
   return post<{ id: string }>('/api/agent/session', { project, mode, effort })
 }
 
-export function startAgentTurn(sessionId: string, text: string): Promise<{ ok: boolean }> {
-  return post<{ ok: boolean }>('/api/agent/turn', { sessionId, text })
+export function startAgentTurn(sessionId: string, text: string, mode?: string): Promise<{ ok: boolean }> {
+  return post<{ ok: boolean }>('/api/agent/turn', { sessionId, text, mode })
 }
 
-export async function fetchAgentEvents(sessionId: string, after: number): Promise<AgentEventsResponse> {
-  const response = await fetch(`/api/agent/events?sessionId=${encodeURIComponent(sessionId)}&after=${after}`)
+export class AgentSessionGoneError extends Error {}
+
+export async function fetchAgentEvents(sessionId: string, after: number, signal?: AbortSignal): Promise<AgentEventsResponse> {
+  const response = await fetch(`/api/agent/events?sessionId=${encodeURIComponent(sessionId)}&after=${after}`, { signal })
+  if (response.status === 404) throw new AgentSessionGoneError('Agent session expired, start a new chat')
   if (!response.ok) throw new Error(`Agent events failed (${response.status})`)
   return response.json() as Promise<AgentEventsResponse>
 }

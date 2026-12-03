@@ -29,6 +29,7 @@ export interface EditorMessage {
   id: string
   role: 'user' | 'imaan' | 'tool'
   text: string
+  tool?: string
   status?: 'running' | 'done' | 'error' | 'awaiting_approval'
 }
 

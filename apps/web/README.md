@@ -49,19 +49,34 @@ The browser talks only to server-only App Router routes. Project IDs are allowli
 | GET | `/api/exports/:format` | KiCad ZIP, manufacturing ZIP, BOM, CPL, PDF |
 | POST | `/api/jobs/build` | Start or reuse the active build → route → verify job |
 | GET | `/api/jobs/:id` | Poll job stage and result |
+| POST | `/api/agent/session` | Create an allowlisted agent session (400 on unknown mode/effort, 429 when full) |
+| POST | `/api/agent/turn` | Start a turn with the composer mode; 409 while a turn is in flight |
+| GET | `/api/agent/events` | Poll streamed events since an offset (404 once the session is pruned) |
+| POST | `/api/agent/approve` | Approve or reject the suspended write, each proposal exactly once |
+| POST | `/api/agent/cancel` | Stop the active turn; the session can then start a new turn |
+
+Agent configuration is read from server environment only and is never sent to the browser:
+`IMAAN_PROVIDER` (`offline` forces the deterministic planner), `IMAAN_API_KEY`, `IMAAN_BASE_URL`,
+`IMAAN_MODEL`, and `IMAAN_TIMEOUT_MS` (per model request, default 15000). With no key set, Imaan runs
+on the offline planner. A turn keeps reasoning until the model stops calling tools or 8 steps are used;
+read tools stream results back to the model, and the first write tool suspends the turn for approval.
+Sessions are capped at 200 and finished sessions are pruned after 30 minutes idle; a full store returns
+HTTP 429. Approved plan edits are re-validated against the current plan and rolled back if the
+schematic regeneration fails.
 
 Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pdf`. The manufacturing ZIP includes Gerbers, Excellon drill, BOM, CPL, and a manifest. 3D STEP is explicitly unavailable in this milestone.
 
 ## Verification
 
-Verified on 2026-11-30 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
+Verified on 2026-12-03 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
 
-- Rust workspace tests and strict Clippy passed.
-- 39 Node engine/benchmark tests passed; 1 opt-in real-job test skipped in the default suite.
-- 24 web tests passed.
+- Rust workspace tests (198) and strict Clippy passed.
+- 54 Node engine/benchmark/agent tests passed; 2 opt-in tests (real job, live agent) skipped in the default suite.
+- 26 web tests passed.
 - Production build passed.
 - Production dependency audit reported 0 vulnerabilities.
 - Browser flows passed for status, ERC, DRC, regeneration, all five exports, and a full build/route job.
+- Imaan browser flow passed: streamed tool calls → approval card → approved plan applied → refreshed schematic preview → ERC 0, with the audit trail in `artifacts/imaan-agent/`.
 - Forced DRC failure recovered to a real `DRC 0`.
 - 430px layout had no horizontal overflow and no console errors.
 

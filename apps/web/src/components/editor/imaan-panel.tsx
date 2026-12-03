@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import { approveAgentProposal, cancelAgentTurn, createAgentSession, fetchAgentEvents, startAgentTurn, type AgentEvent } from '@/lib/agent-client'
+import { approveAgentProposal, cancelAgentTurn, createAgentSession, fetchAgentEvents, startAgentTurn, AgentSessionGoneError, type AgentEvent } from '@/lib/agent-client'
 import { useEditor } from './editor-provider'
 import { ChatMessage } from './chat-message'
 import { ImaanProposalCard } from './imaan-proposal-card'
@@ -42,9 +42,13 @@ export function ImaanPanel() {
   const [pending, setPending] = useState<{ id: string; summary: string; tool: string } | null>(null)
   const afterRef = useRef(0)
   const aliveRef = useRef(true)
+  const abortRef = useRef<AbortController | null>(null)
   useEffect(() => {
     aliveRef.current = true
-    return () => { aliveRef.current = false }
+    return () => {
+      aliveRef.current = false
+      abortRef.current?.abort()
+    }
   }, [])
   const canSend = state.composer.trim().length > 0 && !running
 
@@ -55,22 +59,36 @@ export function ImaanPanel() {
         dispatch({ type: 'ADD_MESSAGE', message: { id, role: 'imaan', text: event.text ?? '' } })
         break
       case 'tool_call':
-        dispatch({ type: 'ADD_MESSAGE', message: { id, role: 'tool', text: event.tool ?? 'tool', status: 'running' } })
+        dispatch({ type: 'ADD_MESSAGE', message: { id, role: 'tool', tool: event.tool, text: event.tool ?? 'tool', status: 'running' } })
         break
       case 'tool_result':
-        dispatch({ type: 'ADD_MESSAGE', message: { id: `${id}-r`, role: 'tool', text: `${event.tool}: ${event.text ?? ''}`, status: event.status === 'error' ? 'error' : 'done' } })
+        dispatch({
+          type: 'RESOLVE_TOOL_CALL',
+          tool: event.tool ?? 'tool',
+          status: event.status === 'error' ? 'error' : 'done',
+          text: `${event.tool}: ${event.text ?? ''}`,
+        })
         if (event.status === 'done' && (event.tool === 'plan_propose' || event.tool === 'schematic_regenerate')) {
           dispatch({ type: 'REFRESH_PREVIEW' })
         }
         break
       case 'proposal':
-      case 'approval_required':
         if (event.proposalId) {
           setPending((prev) => ({
             id: event.proposalId!,
             summary: event.summary ?? prev?.summary ?? '',
             tool: event.tool ?? prev?.tool ?? 'plan_propose',
           }))
+        }
+        break
+      case 'approval_required':
+        if (event.proposalId) {
+          setPending((prev) => ({
+            id: event.proposalId!,
+            summary: prev?.summary ?? '',
+            tool: event.tool ?? prev?.tool ?? 'plan_propose',
+          }))
+          dispatch({ type: 'RESOLVE_TOOL_CALL', tool: event.tool ?? 'tool', status: 'awaiting_approval', text: `${event.tool}: awaiting approval` })
         }
         break
       case 'error':
@@ -81,12 +99,28 @@ export function ImaanPanel() {
     }
   }, [dispatch])
 
-  const poll = useCallback(async (sid: string) => {
-    while (aliveRef.current) {
+  const resetSession = useCallback(() => {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setSessionId(null)
+    setPending(null)
+    afterRef.current = 0
+  }, [])
+
+  const poll = useCallback(async (sid: string, signal: AbortSignal) => {
+    while (aliveRef.current && !signal.aborted) {
       let response
       try {
-        response = await fetchAgentEvents(sid, afterRef.current)
-      } catch {
+        response = await fetchAgentEvents(sid, afterRef.current, signal)
+      } catch (error) {
+        if (!aliveRef.current || signal.aborted) return
+        if (error instanceof AgentSessionGoneError) {
+          setRunning(false)
+          setPending(null)
+          dispatch({ type: 'ADD_MESSAGE', message: { id: `${Date.now()}-gone`, role: 'imaan', text: error.message } })
+          resetSession()
+          return
+        }
         await new Promise((resolve) => setTimeout(resolve, 500))
         continue
       }
@@ -96,7 +130,7 @@ export function ImaanPanel() {
       if (response.status === 'done' || response.status === 'error') { setRunning(false); setPending(null); return }
       await new Promise((resolve) => setTimeout(resolve, 300))
     }
-  }, [applyEvent])
+  }, [applyEvent, resetSession])
 
   const send = async () => {
     if (!canSend) return
@@ -113,8 +147,10 @@ export function ImaanPanel() {
         setSessionId(sid)
         afterRef.current = 0
       }
-      await startAgentTurn(sid, text)
-      await poll(sid)
+      await startAgentTurn(sid, text, state.mode)
+      const controller = new AbortController()
+      abortRef.current = controller
+      await poll(sid, controller.signal)
     } catch (error) {
       dispatch({ type: 'ADD_MESSAGE', message: { id: `${Date.now()}-e`, role: 'imaan', text: `Agent error: ${error instanceof Error ? error.message : 'unknown'}` } })
       setRunning(false)
@@ -128,7 +164,9 @@ export function ImaanPanel() {
       await approveAgentProposal(sessionId, pending.id, approve)
       setPending(null)
       setRunning(true)
-      await poll(sessionId)
+      const controller = new AbortController()
+      abortRef.current = controller
+      await poll(sessionId, controller.signal)
     } catch {
       setRunning(false)
     } finally {
@@ -138,9 +176,10 @@ export function ImaanPanel() {
 
   const cancel = async () => {
     if (!sessionId) return
-    await cancelAgentTurn(sessionId).catch(() => {})
+    const sid = sessionId
+    resetSession()
+    await cancelAgentTurn(sid).catch(() => {})
     setRunning(false)
-    setPending(null)
   }
 
   return (
@@ -149,7 +188,7 @@ export function ImaanPanel() {
         <Bot className="size-3.5 text-imaan" />
         <span className="text-xs font-medium">Imaan</span>
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label="New chat" onClick={() => dispatch({ type: 'CLEAR_CHAT' })}><Plus className="size-3.5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="New chat" onClick={() => { dispatch({ type: 'CLEAR_CHAT' }); resetSession() }}><Plus className="size-3.5" /></Button>
           <Button variant="ghost" size="icon" aria-label="Full screen" onClick={() => document.documentElement.requestFullscreen?.()}><Maximize2 className="size-3.5" /></Button>
         </div>
       </div>

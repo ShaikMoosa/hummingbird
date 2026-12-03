@@ -1,11 +1,11 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.75s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
      Running unittests src\lib.rs (target\debug\build\humming-engine/6dd91b04ef8707af\out\humming_engine-6dd91b04ef8707af.exe)
 
 running 2 tests
 test autoroute::tests::publication_requires_complete_native_routing_and_clean_drc ... ok
 test autoroute::tests::atomic_copy_preserves_the_previous_output_on_failure ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running unittests src\main.rs (target\debug\build\humming-engine/c06f9d0ab4906a64\out\humming_engine-c06f9d0ab4906a64.exe)
 
@@ -21,7 +21,7 @@ test visibility::tests::foreign_vias_only_block_layers_in_their_span ... ok
 test visibility::tests::obstacle_margin_uses_the_stricter_net_clearance ... ok
 test visibility::tests::track_forbidden_keepouts_are_obstacles_even_when_vias_are_allowed ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests\differential.rs (target\debug\build\humming-router-algorithms/9787aed3b230231f\out\differential-9787aed3b230231f.exe)
 
@@ -33,9 +33,9 @@ test route_length_and_delta_use_exact_integer_geometry ... ok
 test tuning_rejects_route_id_exhaustion_without_panicking ... ok
 test tuning_rule_bounds_amplitude_and_meander_count ... ok
 test zero_length_tuning_leaves_routes_unchanged ... ok
+test pair_gap_is_exact_for_odd_widths ... ok
 test pair_routing_rejects_impossible_gap ... ok
 test pair_routing_rejects_skew_when_meandering_is_impossible ... ok
-test pair_gap_is_exact_for_odd_widths ... ok
 test pair_routing_uses_obstacle_derived_paths_and_tunes_skew ... ok
 test pair_routing_applies_stricter_rule_clearance ... ok
 test pair_routes_preserve_gap_and_length_tolerance ... ok
@@ -46,24 +46,24 @@ test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running tests\expansion.rs (target\debug\build\humming-router-algorithms/601696dda35d9327\out\expansion-601696dda35d9327.exe)
 
 running 24 tests
-test expansion_rejects_unknown_nets_and_missing_outlines ... ok
-test concave_board_outlines_are_rejected ... ok
-test expansion_rejects_invalid_track_rules ... ok
-test branched_keepout_loops_are_rejected ... ok
 test arc_keepouts_are_rejected ... ok
 test a_full_obstacle_wall_separates_the_room_graph ... ok
-test doors_reject_obstacle_overlap ... ok
+test branched_keepout_loops_are_rejected ... ok
+test closed_keepouts_block_their_interior ... ok
+test concave_board_outlines_are_rejected ... ok
 test door_validation_binds_the_registered_geometry ... ok
-test doors_reject_insufficient_clearance ... ok
-test exact_clearance_boundary_contact_is_allowed ... ok
 test door_validation_requires_the_registered_full_shared_edge ... ok
+test doors_reject_insufficient_clearance ... ok
+test doors_reject_obstacle_overlap ... ok
+test exact_clearance_boundary_contact_is_allowed ... ok
+test expansion_rejects_invalid_track_rules ... ok
+test expansion_rejects_unknown_nets_and_missing_outlines ... ok
 test expansion_space_ids_do_not_depend_on_obstacle_input_order ... ok
-test expansion_uses_the_first_signal_layer ... ok
 test expansion_space_is_deterministic ... ok
+test expansion_uses_the_first_signal_layer ... ok
 test foreign_circular_pads_are_safe_obstacles ... ok
 test foreign_clearance_includes_the_trace_half_width ... ok
 test foreign_vias_only_block_layers_in_their_span ... ok
-test closed_keepouts_block_their_interior ... ok
 test malformed_copper_dimensions_and_unknown_vias_are_rejected ... ok
 test mid_edge_keepout_attachments_are_rejected ... ok
 test obstacles_create_separated_rooms_and_valid_doors ... ok
@@ -76,108 +76,108 @@ test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running tests\fanout.rs (target\debug\build\humming-router-algorithms/aca3c079c687831b\out\fanout-aca3c079c687831b.exe)
 
 running 15 tests
-test fanout_rejects_unknown_class_via_stacks ... ok
-test fanout_rejects_invalid_config_and_missing_via_stacks ... ok
 test fanout_detection_accepts_dense_bga_and_rejects_sparse_boards ... ok
-test fanout_requires_microvia_rules ... ok
-test fanout_chooses_a_reachable_target_for_bottom_side_pads ... ok
-test fanout_ignores_unrelated_non_smd_pads ... ok
-test fanout_tries_a_farther_target_when_the_nearest_layer_has_no_stack ... ok
+test fanout_rejects_invalid_config_and_missing_via_stacks ... ok
 test explicit_fanout_stack_still_tries_farther_compatible_targets ... ok
+test fanout_rejects_unknown_class_via_stacks ... ok
 test bga_escape_assigns_stable_layers_and_vias ... ok
-test fanout_skips_pads_with_existing_escape_copper ... ok
-test fixed_via_only_counts_as_escape_when_it_touches_the_pad_layer ... ok
+test fanout_chooses_a_reachable_target_for_bottom_side_pads ... ok
+test bga_fanout_is_deterministic_under_pad_reordering ... ok
+test fanout_ignores_unrelated_non_smd_pads ... ok
+test fanout_requires_microvia_rules ... ok
 test fanout_honors_configured_clearance_without_classes ... ok
+test fanout_tries_a_farther_target_when_the_nearest_layer_has_no_stack ... ok
+test fixed_via_only_counts_as_escape_when_it_touches_the_pad_layer ... ok
+test fanout_skips_pads_with_existing_escape_copper ... ok
 test fanout_stack_choice_is_deterministic_under_via_reordering ... ok
 test insert_fanout_remaps_ids_and_preserves_fixed_escape_routes ... ok
-test bga_fanout_is_deterministic_under_pad_reordering ... ok
 
-test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests\layers.rs (target\debug\build\humming-router-algorithms/e65e1458784c9337\out\layers-e65e1458784c9337.exe)
 
 running 14 tests
-test same_layer_path_is_cheaper_than_unnecessary_via ... ok
+test class_via_wins_equal_cost_ties ... ok
+test cost_overflow_is_rejected ... ok
 test direction_and_layer_change_preferences_are_applied ... ok
 test direction_detection_rejects_diagonal_and_zero_length_segments ... ok
-test via_selection_rejects_unknown_nets_and_layers ... ok
 test invalid_cost_models_are_rejected ... ok
 test invalid_drill_size_candidates_are_skipped ... ok
-test cost_overflow_is_rejected ... ok
+test same_layer_path_is_cheaper_than_unnecessary_via ... ok
 test single_duplicate_and_unknown_span_layers_are_rejected ... ok
 test via_candidates_require_exact_clearance_validation ... ok
-test via_cost_includes_diameter_and_drill_penalties ... ok
 test via_choice_between_layers_rejects_incompatible_class_via ... ok
 test via_choice_respects_padstack_span_and_validates ... ok
-test class_via_wins_equal_cost_ties ... ok
+test via_cost_includes_diameter_and_drill_penalties ... ok
 test via_selection_is_deterministic_under_stack_reordering ... ok
+test via_selection_rejects_unknown_nets_and_layers ... ok
 
 test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests\optimizer.rs (target\debug\build\humming-router-algorithms/5a81c0ae8d7b1d41\out\optimizer-5a81c0ae8d7b1d41.exe)
 
 running 16 tests
-test optimizer_honors_cancellation_before_evaluating_candidates ... ok
 test disabled_or_zero_pass_optimizer_returns_routes_unchanged ... ok
-test optimizer_score_counts_branched_orientation_changes ... ok
-test optimizer_rejects_unsupported_pad_geometry ... ok
+test optimizer_honors_cancellation_before_evaluating_candidates ... ok
+test optimizer_honors_midstream_cancellation_before_candidate_construction ... ok
+test optimizer_keeps_detour_when_straightening_would_violate_drc ... ok
+test optimizer_never_changes_fixed_routes ... ok
+test optimizer_output_is_deterministic ... ok
+test optimizer_preserves_connectivity_of_immutable_branches ... ok
 test optimizer_rejects_candidate_that_disconnects_net ... ok
 test optimizer_rejects_routes_that_touch_no_pads ... ok
-test optimizer_never_changes_fixed_routes ... ok
-test optimizer_honors_midstream_cancellation_before_candidate_construction ... ok
-test optimizer_preserves_connectivity_of_immutable_branches ... ok
-test optimizer_removes_redundant_bend_without_regression ... ok
-test optimizer_keeps_detour_when_straightening_would_violate_drc ... ok
-test optimizer_output_is_deterministic ... ok
+test optimizer_rejects_unsupported_pad_geometry ... ok
 test optimizer_removes_a_redundant_via_without_disconnecting_layers ... ok
+test optimizer_removes_redundant_bend_without_regression ... ok
 test optimizer_respects_the_configured_pass_bound ... ok
+test optimizer_score_counts_branched_orientation_changes ... ok
 test optimizer_score_counts_unsplit_trunk_junctions ... ok
 test optimizer_score_is_deterministic_and_includes_length_vias_bends_and_conflicts ... ok
 
-test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests\ratsnest.rs (target\debug\build\humming-router-algorithms/69ea35a5eba3861c\out\ratsnest-69ea35a5eba3861c.exe)
 
 running 3 tests
-test two_pad_net_produces_one_connection ... ok
 test ratsnest_is_deterministic_and_ids_are_stable ... ok
 test multi_pad_net_forms_a_spanning_forest_without_cycles ... ok
+test two_pad_net_produces_one_connection ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\ripup.rs (target\debug\build\humming-router-algorithms/f6b4fc4629acf1f3\out\ripup-f6b4fc4629acf1f3.exe)
 
 running 9 tests
-test ripup_budget_grows_per_pass_and_is_capped ... ok
-test higher_blocking_conflict_receives_higher_price ... ok
-test ripup_selection_is_bounded_and_deterministic ... ok
 test applying_ripups_removes_only_selected_owners ... ok
-test ripup_eligibility_resets_each_pass_without_erasing_history ... ok
-test repeated_ripup_is_penalized_for_the_connection_and_net ... ok
-test over_ripup_blockers_are_not_selected ... ok
-test history_restore_returns_immutable_deterministic_snapshots ... ok
 test bounded_history_evicts_oldest_snapshots_with_stable_ids ... ok
+test higher_blocking_conflict_receives_higher_price ... ok
+test history_restore_returns_immutable_deterministic_snapshots ... ok
+test over_ripup_blockers_are_not_selected ... ok
+test repeated_ripup_is_penalized_for_the_connection_and_net ... ok
+test ripup_budget_grows_per_pass_and_is_capped ... ok
+test ripup_eligibility_resets_each_pass_without_erasing_history ... ok
+test ripup_selection_is_bounded_and_deterministic ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests\search.rs (target\debug\build\humming-router-algorithms/630fa12af9e9443a\out\search-630fa12af9e9443a.exe)
 
 running 3 tests
-test missing_goal_returns_no_path ... ok
 test equal_cost_paths_use_stable_tie_breaking ... ok
+test missing_goal_returns_no_path ... ok
 test routes_around_rectangular_obstacle ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\zones.rs (target\debug\build\humming-router-algorithms/07dcb5a4ad5d6adc\out\zones-07dcb5a4ad5d6adc.exe)
 
 running 19 tests
 test connected_plane_is_transparent_to_its_own_net ... ok
-test direct_via_insertion_and_validation_enforce_microvia_rules ... ok
-test degenerate_microvia_rule_does_not_authorize_insertion ... ok
-test disjoint_plane_contours_do_not_join_pads ... ok
 test connected_plane_joins_pads_in_the_ratsnest ... ok
+test degenerate_microvia_rule_does_not_authorize_insertion ... ok
+test direct_via_insertion_and_validation_enforce_microvia_rules ... ok
 test disconnected_plane_blocks_even_its_own_net ... ok
+test disjoint_plane_contours_do_not_join_pads ... ok
 test final_validation_allows_connected_own_plane_but_blocks_disconnected_plane ... ok
 test final_validation_allows_exact_plane_clearance_boundary ... ok
 test final_validation_checks_vias_against_every_zone_layer ... ok
@@ -192,14 +192,14 @@ test signal_doors_avoid_plane_keepouts ... ok
 test zone_obstacles_use_the_strictest_plane_clearance ... ok
 test visibility_graphs_respect_plane_clearance_with_or_without_net ... ok
 
-test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running unittests src\lib.rs (target\debug\build\humming-router-cli/4741b5cf6d3c61b6\out\humming_router_cli-4741b5cf6d3c61b6.exe)
 
 running 1 test
 test benchmark::tests::regression_thresholds_use_exact_inclusive_bounds ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running unittests src\bin\bench.rs (target\debug\build\humming-router-cli/d4d17cbb14b6773f\out\bench-d4d17cbb14b6773f.exe)
 
@@ -219,7 +219,7 @@ running 2 tests
 test inspect_emits_stable_board_counts ... ok
 test benchmark_report_emits_complete_metrics_and_passing_gates ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.34s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.50s
 
      Running tests\native-route.rs (target\debug\build\humming-router-cli/8fd1260d5cced4ea\out\native_route-8fd1260d5cced4ea.exe)
 
@@ -227,28 +227,28 @@ running 2 tests
 test route_native_writes_ses_and_metrics ... ok
 test route_native_is_deterministic ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
      Running unittests src\lib.rs (target\debug\build\humming-router-engine/d57db10270f6a5a4\out\humming_router_engine-d57db10270f6a5a4.exe)
 
 running 15 tests
-test pipeline::tests::net_rules_reads_the_assigned_class ... ok
-test pipeline::tests::class_via_must_connect_the_pad_and_target_layers ... ok
-test pipeline::tests::pipeline_optimizer_reduces_completed_routes_without_regression ... ok
 test pipeline::negotiation_tests::connected_plane_completes_its_net_without_inserted_routes ... ok
-test pipeline::tests::route_plan_chooses_the_shortest_valid_layer ... ok
-test pipeline::tests::negotiation_keeps_current_graph_candidates_for_exact_conflict_pricing ... ok
 test pipeline::negotiation_tests::negotiated_pass_rips_up_a_blocker_within_budget ... ok
 test pipeline::negotiation_tests::congestion_aggregation_checks_cancellation_between_connections ... ok
-test pipeline::negotiation_tests::repeated_ping_pong_is_bounded ... ok
-test pipeline::negotiation_tests::congestion_pricing_accounts_for_all_unrouted_connections ... ok
-test pipeline::negotiation_tests::second_pass_restores_best_snapshot_and_uses_the_growing_budget ... ok
+test pipeline::tests::class_via_must_connect_the_pad_and_target_layers ... ok
+test pipeline::tests::net_rules_reads_the_assigned_class ... ok
+test pipeline::tests::negotiation_keeps_current_graph_candidates_for_exact_conflict_pricing ... ok
+test pipeline::tests::pipeline_optimizer_reduces_completed_routes_without_regression ... ok
 test pipeline::tests::route_plan_requires_microvia_rules ... ok
+test pipeline::tests::route_plan_chooses_the_shortest_valid_layer ... ok
 test pipeline::tests::routed_percentage_handles_empty_partial_and_complete_results ... ok
 test pipeline::tests::route_plan_tries_exact_valid_via_stacks_without_an_explicit_class_via ... ok
+test pipeline::negotiation_tests::congestion_pricing_accounts_for_all_unrouted_connections ... ok
+test pipeline::negotiation_tests::repeated_ping_pong_is_bounded ... ok
 test pipeline::tests::via_only_keepouts_allow_endpoint_vias_on_other_layers ... ok
+test pipeline::negotiation_tests::second_pass_restores_best_snapshot_and_uses_the_growing_budget ... ok
 
-test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests\pipeline.rs (target\debug\build\humming-router-engine/ef39a5769a97f673\out\pipeline-ef39a5769a97f673.exe)
 
@@ -256,19 +256,19 @@ running 7 tests
 test immediate_cancellation_leaves_no_published_directory ... ok
 test invalid_rules_are_not_published_as_unrouted_results ... ok
 test routing_runs_a_second_pass_then_stops_on_stagnation ... ok
-test routing_is_deterministic ... ok
 test routes_all_fixture_connections_and_reports_metrics ... ok
+test routing_is_deterministic ... ok
 test staged_results_are_atomically_published ... ok
 test dense_bga_runs_fanout_before_general_routing ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
      Running tests\validate.rs (target\debug\build\humming-router-engine/8cee3d9c9af09c54\out\validate-8cee3d9c9af09c54.exe)
 
 running 11 tests
 test conflicting_route_ids_identify_foreign_copper ... ok
-test copper_on_opposite_layers_does_not_conflict ... ok
 test clean_route_has_no_violations ... ok
+test copper_on_opposite_layers_does_not_conflict ... ok
 test empty_route_paths_are_rejected_without_panicking ... ok
 test negative_clearance_uses_a_full_obstacle_scan ... ok
 test pairwise_clearance_uses_the_stricter_net_rule ... ok
@@ -278,7 +278,7 @@ test shorting_another_net_is_reported ... ok
 test via_insertion_uses_the_declared_stack_and_validates_cleanly ... ok
 test violations_are_stable_and_width_rules_are_enforced ... ok
 
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src\lib.rs (target\debug\build\humming-router-geometry/1d4a9f40220f7868\out\humming_router_geometry-1d4a9f40220f7868.exe)
 
@@ -293,8 +293,8 @@ running 6 tests
 test clearance_uses_integer_distances ... ok
 test polygon_bounds_include_every_vertex ... ok
 test segment_rectangle_intersection_is_exact ... ok
-test seeded_geometry_properties_are_symmetric ... ok
 test spatial_queries_are_sorted_and_exact_at_the_envelope_boundary ... ok
+test seeded_geometry_properties_are_symmetric ... ok
 test spatial_query_reuses_a_sorted_buffer ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
@@ -308,25 +308,25 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests\roundtrip.rs (target\debug\build\humming-router-io/5063d2fbb83dc52f\out\roundtrip-5063d2fbb83dc52f.exe)
 
 running 19 tests
-test kicad_bridge_builds_argument_arrays_without_shell_interpolation ... ok
-test kicad_string_quote_directive_is_normalized ... ok
-test dsn_rejects_unsupported_capsule_paths_without_approximation ... ok
-test dsn_imports_round_capsule_pad_shapes ... ok
-test malformed_short_paths_return_errors_without_panicking ... ok
-test dsn_microvia_adjacency_uses_stack_order_for_sparse_layer_indices ... ok
-test dsn_imports_layers_pads_nets_and_existing_routes ... ok
 test dsn_expands_via_layer_ranges ... ok
-test dsn_imports_zones_plane_rules_and_microvia_rules ... ok
 test dsn_entity_order_does_not_change_the_canonical_board ... ok
-test dsn_zone_rules_validate_their_references ... ok
-test dsn_zone_contour_order_does_not_change_the_canonical_board ... ok
+test dsn_imports_layers_pads_nets_and_existing_routes ... ok
+test dsn_imports_round_capsule_pad_shapes ... ok
+test dsn_imports_zones_plane_rules_and_microvia_rules ... ok
+test dsn_microvia_adjacency_uses_stack_order_for_sparse_layer_indices ... ok
+test dsn_rejects_unsupported_capsule_paths_without_approximation ... ok
 test dsn_via_and_class_order_does_not_change_the_canonical_board ... ok
+test kicad_bridge_builds_argument_arrays_without_shell_interpolation ... ok
+test dsn_zone_contour_order_does_not_change_the_canonical_board ... ok
+test kicad_string_quote_directive_is_normalized ... ok
+test dsn_zone_rules_validate_their_references ... ok
+test malformed_short_paths_return_errors_without_panicking ... ok
+test dsn_via_ranges_validate_mixed_and_invalid_spans ... ok
 test malformed_via_names_return_errors_without_panicking ... ok
-test track_route_items_keep_their_identity ... ok
-test unknown_dsn_construct_is_reported_explicitly ... ok
 test ses_round_trip_preserves_vias ... ok
 test ses_write_read_round_trip_preserves_routes_exactly ... ok
-test dsn_via_ranges_validate_mixed_and_invalid_spans ... ok
+test track_route_items_keep_their_identity ... ok
+test unknown_dsn_construct_is_reported_explicitly ... ok
 
 test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
@@ -340,7 +340,7 @@ test reports_unclosed_list_with_location ... ok
 test reports_unexpected_close_and_unterminated_string ... ok
 test supports_escapes_and_line_comments ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running unittests src\lib.rs (target\debug\build\humming-router-types/561dc33401cd65d1\out\humming_router_types-561dc33401cd65d1.exe)
 
@@ -357,7 +357,7 @@ test empty_routing_metrics_report_complete_percentage ... ok
 test nanometres_are_exact_and_serialize_as_integers ... ok
 test severity_serializes_for_the_engine_api ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
    Doc-tests humming_engine
 
@@ -401,3 +401,4 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
+cargo_exit=0
