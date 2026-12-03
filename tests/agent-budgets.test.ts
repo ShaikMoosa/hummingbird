@@ -18,10 +18,20 @@ test('readBudgets takes positive overrides and floors them to whole units', () =
   );
 });
 
+test('readBudgets floors an override before it checks it, so a fraction cannot switch the agent off', () => {
+  const fractional = { IMAAN_MAX_TURN_TOKENS: '0.9', IMAAN_MAX_SESSION_TOKENS: '0.5', IMAAN_MAX_TURN_MS: '1e-7' };
+  assert.deepEqual(readBudgets(fractional), DEFAULT_BUDGETS, 'a floored zero would refuse every turn before any model call');
+});
+
 test('overBudget names tokens ahead of time when both are spent', () => {
   const spent = { turnTokens: 5_000, sessionTokens: 5_000, elapsedMs: 9_000 };
   const budgets = { turnTokens: 4_000, sessionTokens: 8_000, turnMs: 1_000 };
-  assert.equal(overBudget(spent, budgets), 'tokens', 'a stop has to report the spend, not the softer clock');
+  assert.equal(overBudget(spent, budgets), 'turn-tokens', 'a stop has to report the spend, not the softer clock');
+});
+
+test('overBudget tells the turn budget and the session budget apart', () => {
+  const budgets = { turnTokens: 4_000, sessionTokens: 8_000, turnMs: 60_000 };
+  assert.equal(overBudget({ turnTokens: 1_000, sessionTokens: 8_000, elapsedMs: 1 }, budgets), 'session-tokens');
 });
 
 test('overBudget names time when only the clock is spent', () => {

@@ -1,3 +1,5 @@
+import { wholeSpend } from './budgets.ts';
+
 export interface ToolCallProposal {
   name: string;
   args: Record<string, unknown>;
@@ -105,15 +107,11 @@ interface UsageBlock {
   total_tokens?: unknown;
 }
 
-function wholeNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : null;
-}
-
 /** Providers disagree on which usage fields they fill, so trust the total and otherwise add the parts. */
 function chargedTokens(usage: UsageBlock | null | undefined): number {
-  const total = wholeNumber(usage?.total_tokens);
+  const total = wholeSpend(usage?.total_tokens);
   if (total !== null) return total;
-  return (wholeNumber(usage?.prompt_tokens) ?? 0) + (wholeNumber(usage?.completion_tokens) ?? 0);
+  return (wholeSpend(usage?.prompt_tokens) ?? 0) + (wholeSpend(usage?.completion_tokens) ?? 0);
 }
 
 class OpenAiCompatibleAdapter implements ModelAdapter {

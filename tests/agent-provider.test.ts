@@ -200,3 +200,14 @@ test('a usage block the provider cannot vouch for reports no spend', async () =>
     globalThis.fetch = previousFetch;
   }
 });
+
+test('a response with no usage block reports no spend', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({ choices: [{ message: { content: 'All clear.' } }] })) as typeof fetch;
+  try {
+    const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test-secret', IMAAN_BASE_URL: 'https://example.invalid/v1' });
+    assert.equal((await adapter.proposeTurn(input('check the plan'))).tokens, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});

@@ -752,7 +752,7 @@ const meteredAdapter = (tokensPerCall: number, msPerCall = 0) => ({
 const lastError = (sessionId: string) =>
   getSession(sessionId)!.events.filter((event) => event.type === 'error').at(-1)?.error ?? '';
 
-test('a token budget stops the turn before the step cap and names tokens', async () => {
+test('a turn token budget stops the turn before the step cap and names the turn', async () => {
   const session = createSession('reference', 'agent', 'Low');
   const adapter = meteredAdapter(500);
   await startTurn(session.id, 'keep reading', undefined, {
@@ -762,22 +762,38 @@ test('a token budget stops the turn before the step cap and names tokens', async
   const state = getSession(session.id)!;
   assert.ok(adapter.calls < MAX_STEPS, `tokens must bind before the step cap (used ${adapter.calls} calls)`);
   assert.equal(state.status, 'error');
-  assert.match(lastError(session.id), /token/i);
+  assert.match(lastError(session.id), /token limit reached/);
+  assert.match(lastError(session.id), /this turn used 1500 of its 1200-token budget/);
   assert.equal(state.tokens, 1_500, 'the spend that tripped the budget is still recorded on the session');
+});
+
+test('a session token budget names the session rather than blaming the turn', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  const adapter = meteredAdapter(500);
+  await startTurn(session.id, 'keep reading', undefined, {
+    adapter,
+    budgets: { turnTokens: 1_000_000, sessionTokens: 1_200, turnMs: 600_000 },
+  });
+  const stop = lastError(session.id);
+  assert.match(stop, /token limit reached/);
+  assert.match(stop, /this session used 1500 of its 1200-token budget/);
+  assert.ok(!/this turn used/.test(stop), 'the turn is nowhere near its own budget, so saying so is a lie');
 });
 
 test('a wall-clock budget stops the turn after the call in flight and names time', async () => {
   const session = createSession('reference', 'agent', 'Low');
-  const adapter = meteredAdapter(0, 12);
+  // One call takes longer than the whole budget, so a correct stop happens exactly after it.
+  const adapter = meteredAdapter(0, 40);
   await startTurn(session.id, 'keep reading', undefined, {
     adapter,
     budgets: { turnTokens: 1_000_000, sessionTokens: 1_000_000, turnMs: 20 },
   });
   const state = getSession(session.id)!;
-  assert.ok(adapter.calls >= 1, 'the clock cannot preempt a call that was already in flight');
-  assert.ok(adapter.calls < MAX_STEPS, `time must bind before the step cap (used ${adapter.calls} calls)`);
+  assert.equal(adapter.calls, 1, 'the in-flight call finishes and the loop does not buy another');
+  assert.equal(state.steps, 1);
   assert.equal(state.status, 'error');
-  assert.match(lastError(session.id), /time/i);
+  assert.match(lastError(session.id), /time limit reached/);
+  assert.match(lastError(session.id), /against a 20 ms budget/);
 });
 
 test('a session that spent its token budget ends the next turn without asking the model', async () => {
@@ -791,13 +807,113 @@ test('a session that spent its token budget ends the next turn without asking th
   const state = getSession(session.id)!;
   assert.equal(second.calls, 0, 'an exhausted session cannot spend on a new turn');
   assert.equal(state.status, 'error');
-  assert.match(lastError(session.id), /token/i);
+  assert.match(lastError(session.id), /this session used/);
   assert.ok(state.events.some((event) => event.type === 'done'), 'the refusal still closes the stream');
 });
 
 test('a stop that runs out of model calls names steps as its budget', async () => {
   const session = createSession('reference', 'agent', 'Low');
   const adapter = { async proposeTurn() { return { text: '', toolCalls: [{ name: 'plan_read', args: {} }] }; } };
-  await startTurn(session.id, 'keep reading', undefined, { adapter });
-  assert.match(lastError(session.id), /steps/i);
+  // Generous budgets, so the only thing that can end this turn is the step cap.
+  await startTurn(session.id, 'keep reading', undefined, {
+    adapter,
+    budgets: { turnTokens: 10_000_000, sessionTokens: 10_000_000, turnMs: 600_000 },
+  });
+  assert.match(lastError(session.id), /turn limit reached after 8 steps/);
+});
+
+test('a budget stop keeps the answer a finished model already gave', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  const adapter = {
+    async proposeTurn() {
+      return { text: 'Done. R1 is now 10k and ERC is clean.', toolCalls: [], tokens: 5_000 };
+    },
+  };
+  await startTurn(session.id, 'change R1 to 10k', undefined, {
+    adapter,
+    budgets: { turnTokens: 1_200, sessionTokens: 100_000, turnMs: 600_000 },
+  });
+  const state = getSession(session.id)!;
+  assert.equal(state.status, 'done', 'a turn the model finished is not an error just because it cost something');
+  assert.ok(
+    state.events.some((event) => event.type === 'message' && event.text === 'Done. R1 is now 10k and ERC is clean.'),
+    'the streamed answer must survive the stop',
+  );
+  assert.ok(
+    state.transcript.some((entry) => entry.text === 'Done. R1 is now 10k and ERC is clean.'),
+    'the next turn has to remember the answer',
+  );
+});
+
+test('a budget stop seeds the next turn with a history a provider can accept', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  const stopper = {
+    async proposeTurn() {
+      return { text: 'Let me read the plan.', toolCalls: [{ name: 'plan_read', args: {} }], tokens: 5_000 };
+    },
+  };
+  await startTurn(session.id, 'keep reading', undefined, {
+    adapter: stopper,
+    budgets: { turnTokens: 1_200, sessionTokens: 100_000, turnMs: 600_000 },
+  });
+  const stopped = getSession(session.id)!;
+  assert.ok(
+    !stopped.events.some((event) => event.type === 'tool_call'),
+    'a step already over budget is stopped before its tools run',
+  );
+  const next = scriptedAdapter([{ text: 'Noted.' }]);
+  await startTurn(session.id, 'and now?', undefined, {
+    adapter: next,
+    budgets: { turnTokens: 100_000, sessionTokens: 100_000, turnMs: 600_000 },
+  });
+  const seeded = next.histories[0] as Carried[];
+  assert.deepEqual(pairingFaults(seeded), [], 'the healed seed must be pairable, not just bounded');
+  assert.ok(
+    seeded.some((entry) => entry.text === 'Let me read the plan.'),
+    'the next turn still remembers what the stopped turn decided',
+  );
+});
+
+test('a superseded turn cannot spend the live turn steps but is still paid for', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  let release: () => void = () => {};
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  const slow = {
+    calls: 0,
+    async proposeTurn() {
+      this.calls++;
+      if (this.calls === 1) await blocked;
+      return { text: 'late answer', toolCalls: [], tokens: 900 };
+    },
+  };
+  const budgets = { turnTokens: 10_000_000, sessionTokens: 10_000_000, turnMs: 600_000 };
+  const first = startTurn(session.id, 'start', undefined, { adapter: slow, budgets });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  cancelSession(session.id);
+  const next = { calls: 0, async proposeTurn() { this.calls++; return { text: 'kept answer', toolCalls: [], tokens: 10 }; } };
+  await startTurn(session.id, 'again', undefined, { adapter: next, budgets });
+  release();
+  await first;
+  const state = getSession(session.id)!;
+  assert.equal(state.steps, 1, 'the turn the user replaced must not eat the live turn steps');
+  assert.equal(state.tokens, 910, 'a cancelled model call was charged all the same, or cancelling evades the budget');
+});
+
+test('an unusable token count cannot switch the budget off', async () => {
+  const session = createSession('reference', 'agent', 'Low');
+  const broken = {
+    calls: 0,
+    async proposeTurn() {
+      this.calls++;
+      return { text: '', toolCalls: [{ name: 'plan_read', args: {} }], tokens: NaN };
+    },
+  };
+  await startTurn(session.id, 'keep reading', undefined, {
+    adapter: broken,
+    budgets: { turnTokens: 1_200, sessionTokens: 1_200, turnMs: 600_000 },
+  });
+  const state = getSession(session.id)!;
+  assert.ok(Number.isFinite(state.tokens), 'NaN in the running total makes every later comparison false forever');
+  assert.equal(state.status, 'error', 'the turn still has to end on some budget');
+  assert.match(lastError(session.id), /steps/);
 });
