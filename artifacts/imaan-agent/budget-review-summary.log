@@ -1,0 +1,7 @@
+run started 2026-12-03T10:41:19+05:30
+test:all exit=0 log=artifacts/imaan-agent/budget-test-all.log 2026-12-03T10:42:20+05:30
+cargo-workspace exit=0 log=artifacts/imaan-agent/budget-cargo-workspace.log 2026-12-03T10:42:44+05:30
+clippy exit=0 log=artifacts/imaan-agent/budget-clippy.log 2026-12-03T10:42:45+05:30
+web-build exit=0 log=artifacts/imaan-agent/budget-web-build.log 2026-12-03T10:43:07+05:30
+npm-audit exit=0 log=artifacts/imaan-agent/budget-npm-audit.log 2026-12-03T10:43:09+05:30
+run finished 2026-12-03T10:43:09+05:30

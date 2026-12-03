@@ -60,9 +60,19 @@ Agent configuration is read from server environment only and is never sent to th
 `IMAAN_MODEL`, and `IMAAN_TIMEOUT_MS` (per model request, default 15000). With no key set, Imaan runs
 on the offline planner. A turn keeps reasoning until the model stops calling tools or 8 steps are used;
 read tools stream results back to the model, and the first write tool suspends the turn for approval.
-Sessions are capped at 200 and finished sessions are pruned after 30 minutes idle; a full store returns
-HTTP 429. Approved plan edits are re-validated against the current plan and rolled back if the
-schematic regeneration fails.
+Each provider call also reports the tokens it was billed for, and a turn stops early on any of
+`IMAAN_MAX_TURN_TOKENS` (default 40000), `IMAAN_MAX_SESSION_TOKENS` (default 200000) or
+`IMAAN_MAX_TURN_MS` (default 300000); the offline planner has no bill, so it reports no spend. Spend is
+counted between steps, because a model call already in flight cannot be preempted, so a stop can overshoot
+its limit by the one call that was running. The streamed error names the budget that ended the turn, and it
+says whether the turn or the session ran out. A session that has already spent its token budget ends the next
+turn without asking the model, and a write the user already approved still runs even if the budget is crossed
+while it waits. Budgets are in tokens, not currency: per-model pricing is provider-specific, so no dollar
+figure is implied. Unusable values are ignored at both ends: an environment override that is not a whole
+number above zero falls back to the default, and a provider usage field that is not a positive number counts
+as unknown spend rather than free spend. Sessions are capped at 200 and finished sessions are pruned after
+30 minutes idle; a full store returns HTTP 429. Approved plan edits are re-validated against the current plan
+and rolled back if the schematic regeneration fails.
 
 Each session keeps a bounded server-side transcript (last 24 entries, 8,000 characters counting each
 entry's tool-call payload, per-entry text clipped to 1,200 characters, one call's replayed arguments capped
@@ -82,12 +92,12 @@ Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pd
 Verified on 2026-12-03 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
 
 - Rust workspace tests (198) and strict Clippy passed.
-- 54 Node engine/benchmark/agent tests passed; 2 opt-in tests (real job, live agent) skipped in the default suite.
-- 26 web tests passed.
+- 120 Node engine/benchmark/agent tests ran: 118 passed, 2 opt-in tests (real job, live agent) skipped in the default suite.
+- 35 web tests across 13 files passed.
 - Production build passed.
 - Production dependency audit reported 0 vulnerabilities.
 - Browser flows passed for status, ERC, DRC, regeneration, all five exports, and a full build/route job.
-- Imaan browser flow passed: streamed tool calls → approval card → approved plan applied → refreshed schematic preview → ERC 0, with the audit trail in `artifacts/imaan-agent/`.
+- Imaan browser flow passed: streamed tool calls → approval card → approved plan applied → refreshed schematic preview → ERC 0, with the audit trail in `artifacts/imaan-agent/`. Re-run after the budget change, and a second turn in the same session answered from the carried transcript.
 - Forced DRC failure recovered to a real `DRC 0`.
 - 430px layout had no horizontal overflow and no console errors.
 

@@ -1,3 +1,5 @@
+import { wholeSpend } from './budgets.ts';
+
 export interface ToolCallProposal {
   name: string;
   args: Record<string, unknown>;
@@ -14,6 +16,8 @@ export interface TranscriptCall {
 export interface TurnProposal {
   text: string;
   toolCalls: ToolCallProposal[];
+  /** Tokens the provider charged for this call; absent when there is no model to bill. */
+  tokens?: number;
 }
 
 export type HistoryEntry =
@@ -97,6 +101,19 @@ function parseArgs(raw: unknown): Record<string, unknown> {
   }
 }
 
+interface UsageBlock {
+  prompt_tokens?: unknown;
+  completion_tokens?: unknown;
+  total_tokens?: unknown;
+}
+
+/** Providers disagree on which usage fields they fill, so trust the total and otherwise add the parts. */
+function chargedTokens(usage: UsageBlock | null | undefined): number {
+  const total = wholeSpend(usage?.total_tokens);
+  if (total !== null) return total;
+  return (wholeSpend(usage?.prompt_tokens) ?? 0) + (wholeSpend(usage?.completion_tokens) ?? 0);
+}
+
 class OpenAiCompatibleAdapter implements ModelAdapter {
   private readonly config: OpenAiConfig;
 
@@ -153,6 +170,7 @@ class OpenAiCompatibleAdapter implements ModelAdapter {
       if (!response.ok) throw new Error(`Model request failed (${response.status})`);
       let data: {
         choices?: { message?: { content?: unknown; tool_calls?: { id?: unknown; function?: { name?: unknown; arguments?: unknown } }[] } }[];
+        usage?: UsageBlock | null;
       };
       try {
         data = (await response.json()) as typeof data;
@@ -170,7 +188,7 @@ class OpenAiCompatibleAdapter implements ModelAdapter {
           callId: typeof call.id === 'string' ? call.id : undefined,
         });
       }
-      return { text: typeof message.content === 'string' ? message.content : '', toolCalls };
+      return { text: typeof message.content === 'string' ? message.content : '', toolCalls, tokens: chargedTokens(data.usage) };
     }
     throw new Error(`Model request failed after retries (${lastStatus})`);
   }

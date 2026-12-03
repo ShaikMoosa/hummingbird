@@ -156,3 +156,58 @@ test('openai-compatible adapter sends the tool transcript with call ids and a ti
     globalThis.fetch = previousFetch;
   }
 });
+
+test('openai-compatible adapter reports the token usage the provider charged for the call', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({
+    choices: [{ message: { content: 'Reading the plan.' } }],
+    usage: { prompt_tokens: 120, completion_tokens: 30, total_tokens: 150 },
+  })) as typeof fetch;
+  try {
+    const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test-secret', IMAAN_BASE_URL: 'https://example.invalid/v1' });
+    const proposal = await adapter.proposeTurn(input('read the plan'));
+    assert.equal(proposal.tokens, 150, 'a budget cannot bind on usage the adapter throws away');
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('openai-compatible adapter adds prompt and completion when the provider omits a total', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({
+    choices: [{ message: { content: 'Reading the plan.' } }],
+    usage: { prompt_tokens: 120, completion_tokens: 30 },
+  })) as typeof fetch;
+  try {
+    const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test-secret', IMAAN_BASE_URL: 'https://example.invalid/v1' });
+    assert.equal((await adapter.proposeTurn(input('read the plan'))).tokens, 150);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('a usage block the provider cannot vouch for reports no spend', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({
+    choices: [{ message: { content: 'Reading the plan.' } }],
+    usage: { prompt_tokens: 'many', completion_tokens: -5 },
+  })) as typeof fetch;
+  try {
+    const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test-secret', IMAAN_BASE_URL: 'https://example.invalid/v1' });
+    const proposal = await adapter.proposeTurn(input('read the plan'));
+    assert.equal(proposal.tokens, 0, 'invented spend is as bad as a NaN that defeats every later check');
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('a response with no usage block reports no spend', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({ choices: [{ message: { content: 'All clear.' } }] })) as typeof fetch;
+  try {
+    const adapter = createAdapter({ IMAAN_API_KEY: 'sk-test-secret', IMAAN_BASE_URL: 'https://example.invalid/v1' });
+    assert.equal((await adapter.proposeTurn(input('check the plan'))).tokens, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});

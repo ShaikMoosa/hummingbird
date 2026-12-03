@@ -1,5 +1,6 @@
 import { regenerateSchematic, resolveProject, type ProjectWorkspace } from '../engine.ts';
 import { appendAudit } from './audit.ts';
+import { overBudget, readBudgets, wholeSpend, type BudgetCause, type Spend, type TurnBudgets } from './budgets.ts';
 import {
   createAdapter,
   type HistoryEntry,
@@ -47,9 +48,11 @@ const SYSTEM = [
 export interface TurnDeps {
   adapter?: ModelAdapter;
   regenerateSchematic?: (project: ProjectWorkspace) => Promise<unknown>;
+  budgets?: TurnBudgets;
 }
 
-export type ApproveDeps = TurnDeps;
+/** An approval runs a write the user already agreed to, so it is not a place to renegotiate model spend. */
+export type ApproveDeps = Pick<TurnDeps, 'regenerateSchematic'>;
 
 export function redactPaths(message: string): string {
   return message
@@ -71,10 +74,25 @@ function summarize(result: unknown): string {
   return text.slice(0, 400);
 }
 
-function limitError(session: AgentSession): void {
+function stopTurn(session: AgentSession, reason: string): void {
   session.status = 'error';
-  appendEvent(session, { type: 'error', error: `turn limit reached after ${MAX_STEPS} turns; start a new chat` });
+  appendEvent(session, { type: 'error', error: reason });
   appendEvent(session, { type: 'done' });
+}
+
+/** Names the budget that ended the turn: the user needs to know which limit to raise, and tokens are not dollars. */
+function stopReason(cause: BudgetCause, spend: Spend, budgets: TurnBudgets): string {
+  if (cause === 'time') {
+    return `time limit reached: this turn ran ${spend.elapsedMs} ms against a ${budgets.turnMs} ms budget; start a new chat`;
+  }
+  const perTurn = cause === 'turn-tokens';
+  const spent = perTurn ? spend.turnTokens : spend.sessionTokens;
+  const limit = perTurn ? budgets.turnTokens : budgets.sessionTokens;
+  return `token limit reached: ${perTurn ? 'this turn' : 'this session'} used ${spent} of its ${limit}-token budget; start a new chat`;
+}
+
+function limitError(session: AgentSession): void {
+  stopTurn(session, `turn limit reached after ${MAX_STEPS} steps; start a new chat`);
 }
 
 export async function startTurn(sessionId: string, text: string, mode?: string, deps: TurnDeps = {}): Promise<void> {
@@ -84,12 +102,18 @@ export async function startTurn(sessionId: string, text: string, mode?: string, 
   if (session.status === 'running' || session.status === 'awaiting_approval') {
     throw new Error('a turn is already in flight');
   }
+  const budgets = deps.budgets ?? readBudgets();
+  // Nothing the model would say next is worth paying for, so the turn ends before a request is made.
+  if (session.tokens >= budgets.sessionTokens) {
+    stopTurn(session, stopReason('session-tokens', { turnTokens: 0, sessionTokens: session.tokens, elapsedMs: 0 }, budgets));
+    return;
+  }
   session.cancelled = false;
   session.steps = 0;
   const turn = ++session.turn;
   session.status = 'running';
   try {
-    await runTurn(session, turn, text, deps);
+    await runTurn(session, turn, text, deps, budgets);
   } catch (error) {
     if (session.turn !== turn) return;
     session.status = 'error';
@@ -144,8 +168,10 @@ function transcriptCall(call: TranscriptCall): TranscriptCall {
   return { ...call, args: { clipped: (json ?? String(call.args)).slice(0, MAX_CALL_ARGS_CHARS) } };
 }
 
-async function runTurn(session: AgentSession, turn: number, text: string, deps: TurnDeps): Promise<void> {
+async function runTurn(session: AgentSession, turn: number, text: string, deps: TurnDeps, budgets: TurnBudgets): Promise<void> {
   const stale = () => session.turn !== turn;
+  const startedAt = Date.now();
+  let turnTokens = 0;
   const project = resolveProject(session.project);
   const adapter = deps.adapter ?? createAdapter();
   const history: HistoryEntry[] = answeredTranscript(session.transcript).concat({ role: 'user', text: clip(text) });
@@ -158,8 +184,12 @@ async function runTurn(session: AgentSession, turn: number, text: string, deps: 
         mode: session.mode,
         effort: session.effort,
       });
-      session.steps++;
+      const spent = wholeSpend(proposal.tokens) ?? 0;
+      turnTokens += spent;
+      // A superseded call was charged all the same, or Stop would be the way around the session budget.
+      session.tokens += spent;
       if (stale()) return;
+      session.steps++;
       if (proposal.text) appendEvent(session, { type: 'message', text: proposal.text });
       // Every carried call needs an id the answer can name, and it has to be unique inside this session.
       const calls: TranscriptCall[] = proposal.toolCalls.map((call, index) => ({
@@ -171,6 +201,13 @@ async function runTurn(session: AgentSession, turn: number, text: string, deps: 
       if (calls.length === 0) {
         session.status = 'done';
         appendEvent(session, { type: 'done' });
+        return;
+      }
+      const spend: Spend = { turnTokens, sessionTokens: session.tokens, elapsedMs: Date.now() - startedAt };
+      const cause = overBudget(spend, budgets);
+      // What the model already said is paid for and stays; running these calls would only buy another turn.
+      if (cause) {
+        stopTurn(session, stopReason(cause, spend, budgets));
         return;
       }
       for (const call of calls) {
