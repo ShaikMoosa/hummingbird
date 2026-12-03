@@ -24,6 +24,11 @@ test('parts search limit is capped', () => {
   assert.equal(validateToolCall('parts_search', { query: 'led', limit: 10 }).ok, true);
 });
 
+test('parts search query has a length cap', () => {
+  assert.equal(validateToolCall('parts_search', { query: 'led' }).ok, true);
+  assert.equal(validateToolCall('parts_search', { query: 'x'.repeat(201) }).ok, false);
+});
+
 test('valid plan edits pass and invalid references fail', () => {
   assert.equal(validateToolCall('plan_propose', { edits: [{ op: 'set_value', ref: 'R1', value: '10k' }] }).ok, true);
   assert.equal(validateToolCall('plan_propose', { edits: [{ op: 'set_value', ref: 'NOPE', value: '1' }] }).ok, false);
