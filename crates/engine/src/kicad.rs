@@ -43,12 +43,30 @@ pub struct PcbSvgResult {
     pub svg_path: PathBuf,
 }
 
-#[derive(Deserialize, Default)]
+/// The parts of a `kicad-cli pcb drc --format json` report the engine reads. KiCad 8-10 write missing
+/// connections under `unconnected_items`; a misspelt key here would silently count zero, so the key is
+/// required rather than defaulted.
+#[derive(Deserialize)]
 struct RawReport {
-    #[serde(default)]
     violations: Vec<DrcViolation>,
-    #[serde(default)]
-    unconnected: Vec<serde_json::Value>,
+    unconnected_items: Vec<serde_json::Value>,
+}
+
+fn parse_drc_report(text: &str) -> Result<DrcResult> {
+    let report: RawReport = serde_json::from_str(text)?;
+    let count = |severity: &str| {
+        report
+            .violations
+            .iter()
+            .filter(|v| v.severity == severity)
+            .count()
+    };
+    Ok(DrcResult {
+        errors: count("error"),
+        unconnected: report.unconnected_items.len(),
+        warnings: count("warning"),
+        violations: report.violations,
+    })
 }
 
 pub struct KicadEngine {
@@ -110,24 +128,8 @@ impl KicadEngine {
         }
         let text = std::fs::read_to_string(&report_path)
             .with_context(|| format!("failed to read DRC report {}", report_path.display()))?;
-        let report: RawReport = serde_json::from_str(&text)
-            .with_context(|| format!("failed to parse DRC report {}", report_path.display()))?;
-        let errors = report
-            .violations
-            .iter()
-            .filter(|v| v.severity == "error")
-            .count();
-        let warnings = report
-            .violations
-            .iter()
-            .filter(|v| v.severity == "warning")
-            .count();
-        Ok(DrcResult {
-            errors,
-            unconnected: report.unconnected.len(),
-            warnings,
-            violations: report.violations,
-        })
+        parse_drc_report(&text)
+            .with_context(|| format!("failed to parse DRC report {}", report_path.display()))
     }
 
     pub fn export_gerbers(&mut self, pcb: &Path, out: &Path) -> Result<GerberResult> {
@@ -225,5 +227,47 @@ impl KicadEngine {
         Ok(PcbSvgResult {
             svg_path: out.to_path_buf(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_drc_report;
+
+    // Trimmed from `kicad-cli 10.0.8 pcb drc --format json --severity-all` on fixtures/two-pad-board.kicad_pcb.
+    const UNROUTED_REPORT: &str = r#"{
+        "$schema": "https://schemas.kicad.org/drc.v1.json",
+        "coordinate_units": "mm",
+        "kicad_version": "10.0.8",
+        "schematic_parity": [],
+        "unconnected_items": [{
+            "description": "Missing connection between items",
+            "items": [
+                {"description": "PTH pad 1 [NET1] of J1", "pos": {"x": 10.0, "y": 8.0}, "uuid": "a"},
+                {"description": "PTH pad 2 [NET1] of J1", "pos": {"x": 10.0, "y": 10.54}, "uuid": "b"}
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        }],
+        "violations": [{
+            "description": "Footprint does not match copy in library",
+            "items": [],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        }]
+    }"#;
+
+    #[test]
+    fn drc_report_counts_kicad_unconnected_items() {
+        let result = parse_drc_report(UNROUTED_REPORT).unwrap();
+        assert_eq!(result.unconnected, 1);
+        assert_eq!(result.errors, 0);
+        assert_eq!(result.warnings, 1);
+        assert_eq!(result.violations.len(), 1);
+    }
+
+    #[test]
+    fn drc_report_without_unconnected_items_is_an_error_not_zero() {
+        assert!(parse_drc_report(r#"{"violations": [], "unconnected": []}"#).is_err());
     }
 }

@@ -144,8 +144,17 @@ for (const layers of [2, 4, 6]) {
       stdio: 'pipe',
     });
     assert.deepEqual(inspectKiCadBoard(routedBoard).tracks, baseInspection.tracks);
+    // The fixture's two locked OTHER tracks are obstacles that do not touch each other, so KiCad reports
+    // them as one missing connection on the base board too. Routing must close every connection it was
+    // given and open none: the routed board keeps exactly the base board's unconnected items minus those.
+    const baseDrc = await new KicadEngine().drc(baseBoard);
     const drc = await new KicadEngine().drc(routedBoard);
-    assert.equal(drc.unconnected, 0, 'KiCad should see every net connected');
+    assert.ok(first.result.metrics.connections > 0);
+    assert.equal(
+      drc.unconnected,
+      baseDrc.unconnected - first.result.metrics.connections,
+      'KiCad should see every routed connection closed and no new gap',
+    );
     assert.equal(drc.errors, 0, 'KiCad re-import should be DRC-clean');
   });
 }
