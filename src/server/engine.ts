@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { engineBinary, repoRoot, runEngine } from '../engine/client.ts';
 import { UnknownProjectError } from './errors.ts';
@@ -99,27 +99,36 @@ export function runDrc(project: ProjectWorkspace) {
   return runEngine<DrcResult>(['drc', '--pcb', project.pcbPath]);
 }
 
-export async function regeneratePcbPreview(project: ProjectWorkspace, pcbPath = project.pcbPath): Promise<void> {
+const PCB_PREVIEWS = [
+  { name: 'pcb-front.svg', layers: 'F.Cu,F.SilkS,F.Mask', mirror: false },
+  { name: 'pcb-back.svg', layers: 'B.Cu,B.SilkS,B.Mask', mirror: true },
+] as const;
+
+/**
+ * Render the front and back previews of `pcbPath` into `stagingDir`, without touching the published ones.
+ * `signal` kills the export when the job that asked for it is cancelled.
+ */
+export async function renderPcbPreviews(pcbPath: string, stagingDir: string, signal?: AbortSignal): Promise<void> {
+  for (const preview of PCB_PREVIEWS) {
+    await runEngine<{ svgPath: string }>([
+      'pcb-export-svg',
+      '--pcb',
+      pcbPath,
+      '--out',
+      join(stagingDir, preview.name),
+      '--layers',
+      preview.layers,
+      ...(preview.mirror ? ['--mirror'] : []),
+    ], { signal });
+  }
+}
+
+/** Move previews rendered by `renderPcbPreviews` over the published ones. Each rename replaces one file whole. */
+export function publishPcbPreviews(stagingDir: string): void {
   const previewDir = join(workspaceRoot(), 'apps', 'web', 'public', 'reference');
-  await runEngine<{ svgPath: string }>([
-    'pcb-export-svg',
-    '--pcb',
-    pcbPath,
-    '--out',
-    join(previewDir, 'pcb-front.svg'),
-    '--layers',
-    'F.Cu,F.SilkS,F.Mask',
-  ]);
-  await runEngine<{ svgPath: string }>([
-    'pcb-export-svg',
-    '--pcb',
-    pcbPath,
-    '--out',
-    join(previewDir, 'pcb-back.svg'),
-    '--layers',
-    'B.Cu,B.SilkS,B.Mask',
-    '--mirror',
-  ]);
+  for (const preview of PCB_PREVIEWS) {
+    renameSync(/* turbopackIgnore: true */ join(stagingDir, preview.name), join(previewDir, preview.name));
+  }
 }
 
 export function regenerateSchematic(project: ProjectWorkspace): Promise<SchematicRegenerationResult> {

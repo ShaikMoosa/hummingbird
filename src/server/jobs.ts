@@ -3,7 +3,13 @@ import { mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { runEngine } from '../engine/client.ts';
 import type { RouteResult } from '../engine/autoroute.ts';
-import { resolveProject, regeneratePcbPreview, type DrcResult, type ProjectWorkspace } from './engine.ts';
+import {
+  publishPcbPreviews,
+  renderPcbPreviews,
+  resolveProject,
+  type DrcResult,
+  type ProjectWorkspace,
+} from './engine.ts';
 import { detachFromProjectLocks, withProjectLock } from './locks.ts';
 
 export type JobStage = 'queued' | 'building' | 'routing' | 'verifying' | 'completed' | 'failed';
@@ -98,9 +104,11 @@ async function executeBuildRoute(project: ProjectWorkspace, setStage: (stage: Jo
     if (drc.errors > 0 || drc.unconnected > 0) {
       throw new Error(`Routed board failed DRC with ${drc.errors} errors and ${drc.unconnected} unconnected nets`);
     }
-    await regeneratePcbPreview(project, stagedRoutedPath);
-    // A job that timed out has already been reported failed, and a newer job may own the workspace now.
+    await renderPcbPreviews(stagedRoutedPath, workDir, signal);
+    // Everything is rendered into workDir first and published only here: a job that timed out has already
+    // been reported failed, so it must not change the previews or the boards after that.
     signal.throwIfAborted();
+    publishPcbPreviews(workDir);
     renameSync(stagedUnroutedPath, unroutedPath);
     renameSync(stagedRoutedPath, project.pcbPath);
     return {
