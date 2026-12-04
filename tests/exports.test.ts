@@ -8,14 +8,26 @@ const here = new URL('../', import.meta.url);
 const plan = JSON.parse(readFileSync(new URL('fixtures/reference-plan.json', here), 'utf8'));
 const catalog = JSON.parse(readFileSync(new URL('fixtures/parts.json', here), 'utf8'));
 
-test('BOM includes LCSC identifiers from the parts catalog', () => {
-  const bom = buildBom(plan, catalog);
-  assert.match(bom, /Reference,Value,MPN,LCSC ID,Footprint,Quantity/);
-  assert.match(bom, /U1,ATtiny85-20SU,ATtiny85-20SU,C31540447/);
-  assert.match(bom, /D1,WS2812B-B\/T,WS2812B-B\/T,C2761795/);
-  assert.match(bom, /R1,5\.1k,R_0603_5\.1k,C23186/);
-  assert.match(bom, /R3,10k,R_0603_10k,C25804/);
-  assert.match(bom, /R4,330R,R_0603_330R,C23138/);
+test('BOM includes LCSC identifiers and groups identical parts', () => {
+  const { csv, warnings } = buildBom(plan, catalog);
+  assert.match(csv, /^Reference,Value,MPN,LCSC ID,Footprint,Quantity\n/);
+  assert.match(csv, /\nU1,ATtiny85-20SU,ATtiny85-20SU,C31540447,[^,]+,1\n/);
+  assert.match(csv, /\nD1 D2 D3 D4,WS2812B-B\/T,WS2812B-B\/T,C2761795,[^,]+,4\n/);
+  assert.match(csv, /\nR1 R2,5\.1k,R_0603_5\.1k,C23186,[^,]+,2\n/);
+  assert.match(csv, /\nR3 R5,10k,R_0603_10k,C25804,[^,]+,2\n/);
+  assert.match(csv, /\nR4,330R,R_0603_330R,C23138,[^,]+,1\n/);
+  assert.deepEqual(warnings, []);
+  const quantities = csv.trim().split('\n').slice(1).map((line) => Number(line.split(',').at(-1)));
+  assert.equal(quantities.reduce((sum, quantity) => sum + quantity, 0), plan.components.length);
+});
+
+test('a part with no catalog match gets blank MPN and LCSC fields and a warning, never a guess', () => {
+  const resistor = plan.components.find((component: { ref: string }) => component.ref === 'R4');
+  // Same 0603 footprint as catalog resistors, but no catalog part has this value.
+  const unmatched = { ...resistor, ref: 'R9', value: '47k' };
+  const { csv, warnings } = buildBom({ ...plan, components: [...plan.components, unmatched] }, catalog);
+  assert.match(csv, /\nR9,47k,,,Resistor_SMD:R_0603_1608Metric,1\n/);
+  assert.deepEqual(warnings, ['R9 (47k, Resistor_SMD:R_0603_1608Metric) has no catalog part; MPN and LCSC ID are blank']);
 });
 
 test('CPL includes component positions, rotation, and side', () => {
