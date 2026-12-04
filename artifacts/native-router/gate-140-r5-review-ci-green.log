@@ -1,0 +1,80 @@
+repo: ShaikMoosa/hummingbird   pr: 34   branch: fix/gate-coverage-r5
+captured: 2026-12-04T09:59:13Z
+source: gh api repos/ShaikMoosa/hummingbird/actions/runs/47311152186 ; .../runs/47311152186/jobs ; .../actions/jobs/144966531845/logs
+raw_lines=1158 ; ANSI stripped ; step bodies sliced between the runner's echoed-command group headers
+run: id=47311152186 name=Native Router Benchmark event=pull_request head_sha=380c8b2cc99b167a945fd31e8d9277e25550ee12 head_branch=fix/gate-coverage-r5 status=completed conclusion=success attempt=1 created=2026-12-04T09:56:06Z updated=2026-12-04T09:57:50Z
+job: id=144966531845 name=benchmark runner=ubuntu-latest status=completed conclusion=success url=https://github.com/ShaikMoosa/hummingbird/actions/runs/47311152186/job/144966531845
+
+== step conclusions (job 144966531845) ==
+1 Set up job => success
+2 Run actions/checkout@v4 => success
+3 Run actions/setup-node@v4 => success
+4 Run dtolnay/rust-toolchain@stable => success
+5 Test Rust workspace => success
+6 Lint Rust workspace => success
+7 Guard the gate coverage itself => success
+8 Build release router => success
+9 Enforce benchmark quality gates => success
+10 Test benchmark contract and regressions => success
+11 Upload benchmark report => success
+21 Post Run actions/setup-node@v4 => success
+22 Post Run actions/checkout@v4 => success
+23 Complete job => success
+
+== commands the runner echoed (the gate steps) ==
+line 322: Run cargo test --workspace
+line 820: Run cargo clippy --workspace --all-targets -- -D warnings
+line 865: Run node --test --experimental-strip-types tests/gate-coverage.test.ts
+line 1034: Run node --test --experimental-strip-types tests/native-router-benchmark.test.ts
+
+== step 5, cargo test --workspace ==
+echoed_command="Run cargo test --workspace" lines=322-820
+test_result_lines=34
+passed=198
+failed=0
+result_FAILED_lines=0
+running_lines=27 doc_test_lines=7
+ignored=0
+grep_error_lines=0
+
+== step 6, cargo clippy --workspace --all-targets -- -D warnings ==
+echoed_command="Run cargo clippy --workspace --all-targets -- -D warnings" lines=820-865
+checking_lines=36
+workspace_checking_lines=7 of 7 packages (the rest are dependencies, rechecked because the runner starts with an empty cargo cache)
+Checking humming-router-types v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/types)
+Checking humming-router-io v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/io)
+Checking humming-router-geometry v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/geometry)
+Checking humming-router-algorithms v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/algorithms)
+Checking humming-router-engine v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/engine)
+Checking humming-router-cli v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/cli)
+Checking humming-engine v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/engine)
+warning_lines=0 error_lines=0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.70s
+
+== step 7, the guard step (node --test tests/gate-coverage.test.ts) ==
+echoed_command="Run node --test --experimental-strip-types tests/gate-coverage.test.ts" lines=865-973
+ok=15 not_ok=0
+# tests 15
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+
+== step 10, the benchmark contract guard ==
+echoed_command="Run node --test --experimental-strip-types tests/native-router-benchmark.test.ts" lines=1034-1112
+ok=10 not_ok=0
+# tests 10
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+
+== the three gate steps, as the workflow declares them ==
+5 | Test Rust workspace | success | started=2026-12-04T09:56:26Z completed=2026-12-04T09:57:07Z
+6 | Lint Rust workspace | success | started=2026-12-04T09:57:07Z completed=2026-12-04T09:57:13Z
+7 | Guard the gate coverage itself | success | started=2026-12-04T09:57:13Z completed=2026-12-04T09:57:13Z
+
+steps_skipped=0
+guard_step_present=yes
+finished: 2026-12-04T09:59:13.921Z
