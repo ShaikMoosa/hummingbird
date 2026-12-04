@@ -1,0 +1,64 @@
+### SMO-180 round 4: the discovered-writer guard, broken on purpose
+start: 2026-12-04T04:33:48Z  tree: ba4800d  cwd: /c/Users/Admin/Documents/hummingpcb
+cmd per row: node --test --experimental-strip-types tests/workspace-isolation.test.ts   (9 tests)
+Only the guard file is executed per row: a mutation must fail the guard, not a test that the mutated file itself runs.
+After every row the mutated file is restored and md5-checked against the saved copy; the synthetic file is deleted.
+landed=yes means the mutated file was verified to hold the change before the run started; rows with landed=control have no mutation.
+guard md5 at start: 52b3593dfba11efc38cde7c0682e3f17  triggers in the array at start: 7
+new in round 4: N7 deletes a single trigger the real writers depend on, N8 deletes one none of them use.
+line-deleting rows use \r?\n: this checkout is CRLF (git config core.autocrlf=true), and an LF-only pattern silently matches nothing.
+--- N0 control, unmutated tree
+control  exit=0  tests=9 pass=9 fail=0  triggers_left=7  mutation_landed=n/a
+--- N1 tests/agent-live.test.ts no longer calls the isolation helper
+  exit=1  tests=9 pass=8 fail=1  triggers_left=7  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: tests/agent-live.test.ts calls a workspace writer without claiming an isolated copy
+restore: agent-live md5 9de83738c52212650d3fdbd5397ce7d6
+pre-state rows (not counted as mutations):
+  before N2: exit=0 ℹ tests 9 ℹ pass 9 ℹ fail 0  — guard green with no synthetic file present
+--- N2 a new writer file calling applyPlanEdits( with no isolation helper
+  exit=1  tests=9 pass=8 fail=1  triggers_left=7  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: tests/zz-synthetic-writer.test.ts calls a workspace writer without claiming an isolated copy
+  repo creations visible to git while the synthetic file exists: created_files=1
+restore: synthetic writer deleted
+--- N3 an isolated new writer that still names the tracked fixture in prose
+  exit=1  tests=9 pass=8 fail=1  triggers_left=7  mutation_landed=yes
+  failing: ✖ no writer but the guard itself names the tracked fixture
+  failing: ✖ no writer but the guard itself names the tracked fixture
+  reason:   AssertionError [ERR_ASSERTION]: tests/zz-synthetic-writer.test.ts must not name the tracked fixture; the isolation helper owns that path
+restore: synthetic writer deleted
+--- N4 a new writer file calling regenerateSchematic( with no isolation helper
+  exit=1  tests=9 pass=8 fail=1  triggers_left=7  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: tests/zz-synthetic-writer.test.ts calls a workspace writer without claiming an isolated copy
+restore: synthetic writer deleted
+--- N5 every trigger renamed, so the scan sees only the guard file itself
+  exit=1  tests=9 pass=8 fail=1  triggers_left=0  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: the scan missed tests/agent-live.test.ts, so a broken scan would pass this guard green
+restore: guard md5 52b3593dfba11efc38cde7c0682e3f17
+--- N6 a new writer whose isolation evidence is a comment (limit demonstration, not a caught mutation)
+limit  exit=0  tests=9 pass=9 fail=0  triggers_left=7  mutation_landed=n/a
+  N6 expectation: exit 0, guard green. The marker is a text test, so a comment that names both the helper module and the call satisfies it.
+restore: synthetic writer deleted
+--- N7 the approveProposal( trigger deleted, so two live writers stop matching
+  exit=1  tests=9 pass=8 fail=1  triggers_left=6  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: the scan missed tests/agent-live.test.ts, so a broken scan would pass this guard green
+restore: guard md5 52b3593dfba11efc38cde7c0682e3f17
+--- N8 the executeWriteTool( trigger deleted; no live writer uses it (limit demonstration, not a caught mutation)
+limit  exit=0  tests=9 pass=9 fail=0  triggers_left=6  mutation_landed=n/a
+  N8 expectation: exit 0, guard green. The floor names today's writers, and each of them is still found through another trigger, so removing an unexercised trigger is invisible to this table.
+restore: guard md5 52b3593dfba11efc38cde7c0682e3f17
+--- final tree state
+guard md5 at end: 52b3593dfba11efc38cde7c0682e3f17 (start was 52b3593dfba11efc38cde7c0682e3f17), triggers back to 7
+untracked (non-local) paths: 0
+modified tracked (non-local) paths: 0
+mutations intended: 6; labelled applied: 6; labelled NOT APPLIED: 0; control rows: 1; limit rows: 2
+end: 2026-12-04T04:34:43Z

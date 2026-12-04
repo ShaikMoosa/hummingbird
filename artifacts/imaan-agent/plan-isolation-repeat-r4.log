@@ -1,0 +1,37 @@
+### SMO-180 round 4: 20 x the eight workspace-touching files on the self-cleaning guard, default parallel
+start: 2026-12-04T04:23:33Z  cwd: /c/Users/Admin/Documents/hummingpcb  tree: ba4800d
+cmd: node --test --experimental-strip-types tests/workspace-isolation.test.ts tests/agent-orchestrator.test.ts tests/agent-live.test.ts tests/agent-tools.test.ts tests/agent-tool-schemas.test.ts tests/exports.test.ts tests/engine-api.test.ts tests/jobs.test.ts
+fixture baseline: 47111824bde66d58969c9820f16611e7  guard md5: 52b3593dfba11efc38cde7c0682e3f17
+vs round 3: a third dirtiness column, ignored_rewritten, because git status --porcelain cannot see a gitignored path
+created_files = untracked paths outside .qoder/, docs/reviews/, research/; modified_tracked = tracked paths reported modified
+ignored_rewritten = paths under the gitignore rules whose md5 changed during that run (not restored: they are regenerated output, not the workspace this ticket protects)
+audit_appended = yes/no for artifacts/imaan-agent/audit.jsonl, which the agent tests append to by design
+run 1 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 2 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 3 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 4 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 5 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 6 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 7 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 8 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 9 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 10 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 11 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 12 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 13 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 14 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 15 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 16 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 17 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 18 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 19 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+run 20 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=0 audit_appended=yes
+RESULT: red=0/20 dirty_runs=0/20
+ignored paths tracked by this loop:  artifacts/reference-unrouted.kicad_pcb
+  artifacts/reference-unrouted.kicad_pro
+  artifacts/reference-schematic.kicad_sch
+  artifacts/reference-schematic-erc.json
+  artifacts/reference-schematic.pdf
+  artifacts/reference/routed.kicad_prl
+  fixtures/two-pad-board.kicad_prl
+end: 2026-12-04T04:26:25Z

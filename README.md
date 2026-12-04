@@ -92,7 +92,10 @@ tracked fixture stays read-only. The override is test-only: production leaves it
 repository root, and a relative value is ignored rather than resolved against the process cwd.
 `tests/workspace-isolation.test.ts` guards all of it. Its wiring test scans `tests/*.test.ts` for the
 workspace-writing entry points and fails any file that calls one without claiming a private copy, so a new writer is
-caught by the suite rather than by review; it also forbids a writer from naming the tracked fixture at all.
+caught by the suite rather than by review; it also forbids a writer from naming the tracked fixture at all. Three of
+its tests call the real writers, so the guard snapshots the plan and the two tracked outputs they can reach and puts
+them back in a `finally`: the check that "tests never write the repository" must not write the repository when it
+fails.
 
 Lint the workspace with:
 

@@ -1,0 +1,67 @@
+### SMO-180 round 4: the guard, with the seam broken, must fail without writing the repository
+start: 2026-12-04T04:28:51Z  tree: ba4800d  cwd: /c/Users/Admin/Documents/hummingpcb
+mutation (both rows): workspaceRoot() in src/server/engine.ts returns repoRoot, i.e. the override is ignored
+command (both rows): node --test --experimental-strip-types tests/workspace-isolation.test.ts   (9 tests)
+paths watched: the plan, artifacts/reference/design.kicad_sch and apps/web/public/reference/schematic.svg — the three a broken seam makes the guard write
+engine md5 at start: 9374761804892bf2112a8bf49d4674cd ; guard md5 at HEAD: 52b3593dfba11efc38cde7c0682e3f17
+baseline hashes: 47111824bde66d58969c9820f16611e7 1acd290b5dbaab2bec196ffd7d0632df fdb49046957dc354cec19489c5d10648 
+--- S1 guard as committed at 33a5b87 (the version round 3 merged)
+guard ref for this row: 33a5b87  md5: 6d3b7c73bdc490fb903f0dbc8fc095de
+before:
+  fixtures/reference-plan.json 47111824bde66d58969c9820f16611e7
+  artifacts/reference/design.kicad_sch 1acd290b5dbaab2bec196ffd7d0632df
+  apps/web/public/reference/schematic.svg fdb49046957dc354cec19489c5d10648
+mutation_landed=yes  exit=1
+ℹ tests 9 ℹ pass 5 ℹ fail 4 ℹ skipped 0 
+  failing: ✖ an absolute workspace override redirects every project path
+  failing: ✖ an applied plan edit writes the isolated copy and leaves the shared fixture untouched
+  failing: ✖ a plan rollback restores the isolated copy only
+  failing: ✖ a redirected workspace keeps regenerated previews out of the repository
+  failing: ✖ an absolute workspace override redirects every project path
+  failing: ✖ an applied plan edit writes the isolated copy and leaves the shared fixture untouched
+  failing: ✖ a plan rollback restores the isolated copy only
+  failing: ✖ a redirected workspace keeps regenerated previews out of the repository
+engine md5 restored after the run: yes
+after:
+  fixtures/reference-plan.json efc2f3a281452fcf75ab161e4a3e3f29
+  artifacts/reference/design.kicad_sch 610d4aec435a9bd9c92578a1af0eb5a7
+  apps/web/public/reference/schematic.svg f025115f3cfbeeb241bb7167c858192c
+dirty_now=3
+  status:  M apps/web/public/reference/schematic.svg
+  status:  M artifacts/reference/design.kicad_sch
+  status:  M fixtures/reference-plan.json
+  status: M  tests/workspace-isolation.test.ts
+result: watched paths differ from baseline; this row required git checkout HEAD -- <path> before the next row
+--- S2 guard as committed at ba4800d (round 4: snapshot + finally restore)
+guard ref for this row: HEAD  md5: 52b3593dfba11efc38cde7c0682e3f17
+before:
+  fixtures/reference-plan.json 47111824bde66d58969c9820f16611e7
+  artifacts/reference/design.kicad_sch 1acd290b5dbaab2bec196ffd7d0632df
+  apps/web/public/reference/schematic.svg fdb49046957dc354cec19489c5d10648
+mutation_landed=yes  exit=1
+ℹ tests 9 ℹ pass 5 ℹ fail 4 ℹ skipped 0 
+  failing: ✖ an absolute workspace override redirects every project path
+  failing: ✖ an applied plan edit writes the isolated copy and leaves the shared fixture untouched
+  failing: ✖ a plan rollback restores the isolated copy only
+  failing: ✖ a redirected workspace keeps regenerated previews out of the repository
+  failing: ✖ an absolute workspace override redirects every project path
+  failing: ✖ an applied plan edit writes the isolated copy and leaves the shared fixture untouched
+  failing: ✖ a plan rollback restores the isolated copy only
+  failing: ✖ a redirected workspace keeps regenerated previews out of the repository
+engine md5 restored after the run: yes
+after:
+  fixtures/reference-plan.json 47111824bde66d58969c9820f16611e7
+  artifacts/reference/design.kicad_sch 1acd290b5dbaab2bec196ffd7d0632df
+  apps/web/public/reference/schematic.svg fdb49046957dc354cec19489c5d10648
+dirty_now=0
+result: every watched path still matches its baseline hash — no cleanup was needed
+--- final tree state
+guard md5 at end: 52b3593dfba11efc38cde7c0682e3f17 (HEAD at start: 52b3593dfba11efc38cde7c0682e3f17)
+engine md5 at end: 9374761804892bf2112a8bf49d4674cd (start: 9374761804892bf2112a8bf49d4674cd)
+watched paths at end:
+  fixtures/reference-plan.json 47111824bde66d58969c9820f16611e7
+  artifacts/reference/design.kicad_sch 1acd290b5dbaab2bec196ffd7d0632df
+  apps/web/public/reference/schematic.svg fdb49046957dc354cec19489c5d10648
+dirt left after the whole script (local dirs omitted): 0
+git diff --quiet HEAD: clean
+end: 2026-12-04T04:29:23Z
