@@ -1,0 +1,71 @@
+repo: ShaikMoosa/hummingbird   pr: 32   branch: fix/router-test-gate
+captured: 2026-12-04T05:49:19Z
+source: gh api repos/ShaikMoosa/hummingbird/actions/runs/47275201701 ; .../runs/47275201701/jobs ; .../actions/jobs/144847158737/logs
+raw_lines=910 ansi_stripped=yes (counts below are read off the stripped copy)
+run: id=47275201701 name=Native Router Benchmark event=pull_request head_sha=c5034465700256874f9524b3767152287e0a9c07 head_branch=fix/router-test-gate status=completed conclusion=failure created=2026-12-04T05:37:10Z updated=2026-12-04T05:37:55Z
+
+== step conclusions (job 144847158737, ubuntu-latest) ==
+1 Set up job => success
+2 Run actions/checkout@v4 => success
+3 Run actions/setup-node@v4 => success
+4 Run dtolnay/rust-toolchain@stable => success
+5 Test Rust workspace => success
+6 Lint Rust workspace => failure
+7 Guard the gate coverage itself => skipped
+8 Build release router => skipped
+9 Enforce benchmark quality gates => skipped
+10 Test benchmark contract and regressions => skipped
+11 Upload benchmark report => success
+21 Post Run actions/setup-node@v4 => skipped
+22 Post Run actions/checkout@v4 => success
+23 Complete job => success
+
+== commands the runner echoed, so the steps are the committed steps ==
+322 ##[group]Run cargo test --workspace
+323 cargo test --workspace
+820 ##[group]Run cargo clippy --workspace --all-targets -- -D warnings
+821 cargo clippy --workspace --all-targets -- -D warnings
+
+== step 5, Test Rust workspace, read out of the job log ==
+runner_path: /home/runner/work/hummingbird/hummingbird
+test_result_lines=34
+passed=198
+failed=0
+result_FAILED_lines=0
+running_lines=27 doc_test_lines=7
+compiling_lines=7 (step 5 builds; step 6 checks)
+
+== step 6, Lint Rust workspace, the failure this ticket's widening produced ==
+checking_lines_total=7 first=856 last=863
+Checking humming-engine v0.1.0
+Checking humming-router-algorithms v0.1.0
+Checking humming-router-cli v0.1.0
+Checking humming-router-engine v0.1.0
+Checking humming-router-geometry v0.1.0
+Checking humming-router-io v0.1.0
+Checking humming-router-types v0.1.0
+
+error excerpt (stripped):
+2026-12-04T05:37:51.8243194Z     Checking humming-router-algorithms v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/algorithms)
+2026-12-04T05:37:52.4136394Z     Checking humming-router-engine v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/engine)
+2026-12-04T05:37:52.6112847Z     Checking humming-router-cli v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/router/cli)
+2026-12-04T05:37:52.6262592Z     Checking humming-engine v0.1.0 (/home/runner/work/hummingbird/hummingbird/crates/engine)
+2026-12-04T05:37:52.9412417Z error: clamp-like pattern without using clamp function
+2026-12-04T05:37:52.9441800Z    --> crates/router/cli/src/benchmark.rs:172:13
+2026-12-04T05:37:52.9471654Z     |
+2026-12-04T05:37:52.9472674Z 172 |             value.nanoseconds.max(0).min(999_999_999) as u32,
+2026-12-04T05:37:52.9474764Z     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace with clamp: `value.nanoseconds.clamp(0, 999_999_999)`
+2026-12-04T05:37:52.9475854Z     |
+2026-12-04T05:37:52.9476509Z     = note: clamp will panic if max < min
+2026-12-04T05:37:52.9477980Z     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_clamp
+2026-12-04T05:37:52.9480133Z     = note: `-D clippy::manual-clamp` implied by `-D warnings`
+2026-12-04T05:37:52.9481622Z     = help: to override `-D warnings` add `#[allow(clippy::manual_clamp)]`
+2026-12-04T05:37:52.9482227Z 
+2026-12-04T05:37:52.9812340Z error: could not compile `humming-router-cli` (lib) due to 1 previous error
+2026-12-04T05:37:52.9813889Z warning: build failed, waiting for other jobs to finish...
+2026-12-04T05:37:52.9817227Z error: could not compile `humming-router-cli` (lib test) due to 1 previous error
+2026-12-04T05:37:53.1858599Z ##[error]Process completed with exit code 101.
+2026-12-04T05:37:53.1955567Z ##[group]Run actions/upload-artifact@v4
+2026-12-04T05:37:53.1955881Z with:
+2026-12-04T05:37:53.1956113Z   name: native-router-benchmark-report
+2026-12-04T05:37:53.1956401Z   path: target/benchmark-report.json
