@@ -1,0 +1,52 @@
+### SMO-180 round 3: the discovered-writer guard, broken on purpose
+start: 2026-12-04T03:52:55Z  tree: 33a5b87  cwd: /c/Users/Admin/Documents/hummingpcb
+cmd per row: node --test --experimental-strip-types tests/workspace-isolation.test.ts   (9 tests)
+Only the guard file is executed per row: a mutation must fail the guard, not a test that the mutated file itself runs.
+After every row the mutated file is restored and md5-checked against the saved copy; the synthetic file is deleted.
+landed=yes means the mutated file was verified to hold the change before the run started; rows with landed=control have no mutation.
+guard md5 at start: 6d3b7c73bdc490fb903f0dbc8fc095de
+--- N0 control, unmutated tree
+control  exit=0  tests=9 pass=9 fail=0  mutation_landed=n/a
+--- N1 tests/agent-live.test.ts no longer calls the isolation helper
+  exit=1  tests=9 pass=8 fail=1  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: tests/agent-live.test.ts calls a workspace writer without claiming an isolated copy
+restore: agent-live md5 9de83738c52212650d3fdbd5397ce7d6
+pre-state rows (not counted as mutations):
+  before N2: exit=0 ℹ tests 9 ℹ pass 9 ℹ fail 0  — guard green with no synthetic file present
+--- N2 a new writer file calling applyPlanEdits( with no isolation helper
+  exit=1  tests=9 pass=8 fail=1  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: tests/zz-synthetic-writer.test.ts calls a workspace writer without claiming an isolated copy
+  repo creations visible to git while the synthetic file exists: created_files=1
+restore: synthetic writer deleted
+--- N3 an isolated new writer that still names the tracked fixture in prose
+  exit=1  tests=9 pass=8 fail=1  mutation_landed=yes
+  failing: ✖ no writer but the guard itself names the tracked fixture
+  failing: ✖ no writer but the guard itself names the tracked fixture
+  reason:   AssertionError [ERR_ASSERTION]: tests/zz-synthetic-writer.test.ts must not name the tracked fixture; the isolation helper owns that path
+restore: synthetic writer deleted
+--- N4 a new writer file calling regenerateSchematic( with no isolation helper
+  exit=1  tests=9 pass=8 fail=1  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: tests/zz-synthetic-writer.test.ts calls a workspace writer without claiming an isolated copy
+restore: synthetic writer deleted
+--- N5 every trigger renamed, so the scan sees only the guard file itself
+  exit=1  tests=9 pass=8 fail=1  mutation_landed=yes
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  failing: ✖ a test file that writes the workspace claims a private copy of it
+  reason:   AssertionError [ERR_ASSERTION]: the scan missed tests/agent-live.test.ts, so a broken scan would pass this guard green
+restore: guard md5 6d3b7c73bdc490fb903f0dbc8fc095de
+--- N6 a new writer whose isolation evidence is a comment (limit demonstration, not a caught mutation)
+limit  exit=0  tests=9 pass=9 fail=0  mutation_landed=n/a
+  N6 expectation: exit 0, guard green. The marker is a text test, so a comment that names both the helper module and the call satisfies it.
+restore: synthetic writer deleted
+--- final tree state
+guard md5 at end: 6d3b7c73bdc490fb903f0dbc8fc095de (start was 6d3b7c73bdc490fb903f0dbc8fc095de)
+untracked (non-local) paths: 0
+modified tracked (non-local) paths: 0
+mutations intended: 5; labelled applied: 5; labelled NOT APPLIED: 0; control rows: 1; limit rows: 1
+end: 2026-12-04T03:53:45Z

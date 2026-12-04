@@ -1,0 +1,25 @@
+### SMO-180 round 4: full suite (node --test --experimental-strip-types tests/*.test.ts) repeated 3x
+start: 2026-12-04T04:31:39Z  tree: ba4800d  fixture baseline: 47111824bde66d58969c9820f16611e7
+cmd: node --test --experimental-strip-types tests/*.test.ts   (one process per file, node default parallelism)
+run on a clean tree, so created_files/modified_tracked measure the run alone
+ignored_rewritten counts gitignored repo paths whose bytes changed during that run; they are listed by name, and not restored — they are regenerated output, not the workspace this ticket protects
+audit_appended = yes/no for artifacts/imaan-agent/audit.jsonl, which the agent tests append to by design
+run 1 exit=0 tests=141 pass=139 fail=0 skipped=2 duration_ms=31623 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=1 audit_appended=yes
+  rewritten, invisible to git status:artifacts/reference-unrouted.kicad_pcb
+  before/after hashes of every gitignored path watched (run 1):
+    artifacts/reference-unrouted.kicad_pcb before=b37d4e6a3453637fb6f4e54c5f54e6ac after=222006d915aa7566290e2b468c54cc2b REWRITTEN
+    artifacts/reference-unrouted.kicad_pro before=7cd3333e1a4298d7306fc9109df8fac2 after=7cd3333e1a4298d7306fc9109df8fac2 STABLE
+    artifacts/reference-schematic.kicad_sch before=986d5e0cdc525cf9c7d2689d4067bf08 after=986d5e0cdc525cf9c7d2689d4067bf08 STABLE
+    artifacts/reference-schematic-erc.json before=6b457034da97472a158c82eabcbd10f9 after=6b457034da97472a158c82eabcbd10f9 STABLE
+    artifacts/reference-schematic.pdf before=093c767c5a66f140a64c91d8fefe1faa after=093c767c5a66f140a64c91d8fefe1faa STABLE
+    artifacts/reference/routed.kicad_prl before=4a5f6a7c65dfa90870f025988271157a after=4a5f6a7c65dfa90870f025988271157a STABLE
+    fixtures/two-pad-board.kicad_prl before=2f91d037bccaed5f28eac532f24ff982 after=2f91d037bccaed5f28eac532f24ff982 STABLE
+run 2 exit=0 tests=141 pass=139 fail=0 skipped=2 duration_ms=33566 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=1 audit_appended=yes
+  rewritten, invisible to git status:artifacts/reference-unrouted.kicad_pcb
+run 3 exit=0 tests=141 pass=139 fail=0 skipped=2 duration_ms=31501 fixture_changed=no created_files=0 modified_tracked=0 ignored_rewritten=1 audit_appended=yes
+  rewritten, invisible to git status:artifacts/reference-unrouted.kicad_pcb
+fixture at end: 47111824bde66d58969c9820f16611e7
+git diff --quiet 9f305b1 -- fixtures/reference-plan.json: clean
+git diff --quiet HEAD (whole tree): clean
+git status --porcelain (local dirs omitted):
+end: 2026-12-04T04:33:27Z
