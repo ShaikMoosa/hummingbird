@@ -86,5 +86,9 @@ test('the workspace still holds Rust test targets outside the engine crate', () 
       }
     }
   }
-  assert.ok(outsideEngine > 0, 'no integration-test files exist outside crates/engine — the gate would cover nothing new');
+  // A floor on today's discovered count, not a ceiling: deleting a router test suite
+  // would otherwise leave the gate command correct while it runs nothing new.
+  assert.ok(outsideEngine >= 15,
+    `only ${outsideEngine} integration-test files found outside crates/engine (floor 15) — ` +
+    'the workspace gate has stopped covering the suites it was widened for');
 });
