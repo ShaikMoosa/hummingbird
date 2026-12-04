@@ -1,7 +1,7 @@
 # SMO-140 — the default gates did not run or lint the router
 
 Ticket: [SMO-140](https://linear.app/smoosa/issue/SMO-140/review-h1-npm-test-skips-the-native-router-s-tests).
-Branch `fix/router-test-gate`. Captures below were taken on this machine (Windows, Node 24, Rust 1.100) except `gate-140-ci-run.log`, which is the ubuntu-latest runner job transcribed from the Actions API. The transferable claims are the counts, exit codes and command strings, all of which a reviewer can re-run.
+Branch `fix/router-test-gate`. Captures below were taken on this machine (Windows, Node 24, Rust 1.100) except `gate-140-ci-run.log` and `gate-140-ci-green.log`, which are ubuntu-latest runner jobs transcribed from the Actions API. The transferable claims are the counts, exit codes and command strings, all of which a reviewer can re-run.
 
 ## The defect, in numbers
 
@@ -106,11 +106,21 @@ PR #32's first run is the best argument in this ticket. `gate-140-ci-run.log` tr
 
 - **Step 5 `Test Rust workspace` → success.** The runner echoed `cargo test --workspace`; the log holds 34 `test result:` lines (27 `Running` + 7 `Doc-tests`), `passed=198`, `failed=0`, `result_FAILED_lines=0`. That is the workspace gate running green on Linux — the claim this document previously had to leave open.
 - **Step 6 `Lint Rust workspace` → failure, exit 101.** The runner echoed `cargo clippy --workspace --all-targets -- -D warnings` and printed a `Checking` line for all seven crates before stopping on `clippy::manual_clamp` at `crates/router/cli/src/benchmark.rs:172`.
-- **Step 7 `Guard the gate coverage itself` → skipped**, because step 6 failed. The guard was green locally (G0 in both guard logs) but never reached in CI on that commit, so "CI runs the guard" rests on the workflow text and the G4/N15 mutations, not on that run.
+- **Step 7 `Guard the gate coverage itself` → skipped**, because step 6 failed. The guard was green locally (G0 in both guard logs) but never reached in CI on that commit, so "CI runs the guard" rested on the workflow text and the G4/N15 mutations rather than on that run — until the fixed tip, below, where step 7 executes and passes.
 
 The lint finding is inside `#[cfg(target_os = "linux")] mod cpu_clock`, which Windows clippy has never compiled. It predates this ticket: no gate in this repository's history could have seen it, because nothing ran clippy over the workspace on Linux. It is the first defect the widened gate caught, and it was caught by the step added in `4e41893`.
 
 Fixed in `979459e` with `value.nanoseconds.clamp(0, 999_999_999)`. `gate-140-clippy-linux.log` proves the pair on this machine instead of spending a CI round-trip: section A runs the pre-fix line after `cargo clean -p humming-router-cli --target x86_64-unknown-linux-gnu` and reproduces exit 101 with the same `manual_clamp` message at the same `benchmark.rs:172:13` CI reported; section B runs the fixed line the same way → exit 0, `error_lines=0`. Sections C and D sweep the whole workspace cache-cleared, once on the Linux triple and once on the host triple, each printing seven `Checking` lines with `warning_lines=0`, `error_lines=0`, exit 0 — so nothing else in the tree is hiding behind a `cfg`. Reproducing it locally takes `rustup target add x86_64-unknown-linux-gnu`; `cargo clippy --target` type-checks without a linker, so no cross toolchain is needed.
+
+## CI on the fixed tip: the step that failed is the step that now passes
+
+`gate-140-ci-green.log`, run `47278357957`, job `144857549793`, head `85c79e9`, ubuntu-latest. Steps 1–11 all `success`. Three rows are the ones the previous section had to leave open:
+
+- **Step 5 `Test Rust workspace`** — 34 `test result:` lines, `passed=198`, `failed=0`, `ignored=0`, `result_FAILED_lines=0`, 27 `Running` + 7 `Doc-tests`.
+- **Step 6 `Lint Rust workspace`** — seven `Checking` lines, one per crate, `warning_lines=0`, `error_lines=0`, finished in 3.79 s. The lint gate that failed on `c503446` is green on the tree carrying `979459e`, so the workspace-wide Linux lint is now a passing gate rather than a claim.
+- **Step 7 `Guard the gate coverage itself`** — `ok=6 not_ok=0`, `# tests 6 / pass 6 / fail 0`. On the failing head this step was *skipped*, so "CI runs the guard" previously rested on the workflow text plus the G4/N15 mutations. It now rests on a runner having executed it.
+
+Counters here are read inside the lines between each command's `##[group]Run …` header and the next one, which the first transcription did not do — that one counted across the whole job and then checked the markers by hand to attribute `Checking` to step 6 and `Compiling` to step 5. A four-second lint step is also not the scope evidence the local battery is: the runner's cache means most units were already built by step 5, and what makes the scope visible is the seven `Checking` lines, not the wall clock. Locally the same gate is measured with every package cache-cleared on both triples (`gate-140-gates-final.log`, sections 2–3).
 
 ## The lint claim in the release evidence could not be checked
 
@@ -173,7 +183,7 @@ The cache-clearing row is a measurement defect worth stating: `cargo clean -p <p
 - Fail-fast means a red target hides the targets after it. Use `--no-fail-fast` when the question is "which suites are red", not "is the tree mergeable".
 - `tests/*.test.ts` is still typechecked by no repo gate (`apps/web/tsconfig.json` covers only `apps/web`; `--experimental-strip-types` strips types without checking them). The strict `tsc` command is run by hand and logged here; `gate-140-gates-final.log` prints the command with its five file arguments (`src/server/engine.ts`, `tests/helpers/isolated-workspace.ts`, `tests/workspace-isolation.test.ts`, `tests/jobs.test.ts`, `tests/gate-coverage.test.ts`) so the claim names what it checked. That gap is tracked on [SMO-181](https://linear.app/smoosa/issue/SMO-181/no-gate-typechecks-teststestts), filed while writing this document; an earlier revision of this line cited SMO-175, which is the Imaan agent follow-ups ticket and has no typecheck item.
 - CI runs two Node test files, read from the workflow rather than assumed: `tests/gate-coverage.test.ts` (line 26) and `tests/native-router-benchmark.test.ts` (line 32). It does **not** run `tests/workspace-isolation.test.ts` or the KiCad-dependent acceptance suite, so the SMO-180 isolation guard and the full Node suite are gated locally and by review, not by CI. Moving them into CI needs a Linux run with no KiCad installed, which this machine cannot represent.
-- Local measurements are Windows. The workspace gate on ubuntu-latest is no longer one of them to prove: run `47275201701` step 5 passed `cargo test --workspace` there with `passed=198 failed=0` (`gate-140-ci-run.log`). What CI has *not* yet shown on the merged tree is the lint step passing — the run that proved the test step is the run that failed the lint step — so the check on this PR's tip is the evidence for that.
+- The local measurements are Windows. The Linux ones are not: run `47275201701` step 5 passed `cargo test --workspace` on ubuntu-latest with `passed=198 failed=0` (`gate-140-ci-run.log`), and run `47278357957` on the fixed tip passed the test step, the lint step and the guard step (`gate-140-ci-green.log`).
 - The guard checks the scope of commands, not which `cfg` branches a machine compiles. `clippy::manual_clamp` existed only under `#[cfg(target_os = "linux")]` and survived every gate until CI ran the workspace lint on Linux. The battery now runs the same lint gate against the `x86_64-unknown-linux-gnu` triple, which catches that class without a Linux box; a Windows- or macOS-only module would still need that host in CI. There is exactly one target-gated module in the workspace today (`crates/router/cli/src/benchmark.rs`), so nothing else is currently behind a triple this machine cannot check.
 
 ## Logs
@@ -189,6 +199,7 @@ The cache-clearing row is a measurement defect worth stating: `cargo clean -p <p
 | `gate-140-guard2.log` | `8484ff5` | G0–G11 re-run against the strengthened guard, then N12–N15 measured twice (pre-review and committed guard) and the N16 overreach control |
 | `gate-140-clippy-linux.log` | `c503446` | the `manual_clamp` finding red on the committed line and green on the fixed line, plus the whole workspace cache-cleared on the Linux and host triples |
 | `gate-140-ci-run.log` | PR #32, head `c503446` | the ubuntu-latest job: step 5 `cargo test --workspace` passed with 198 tests, step 6 clippy failed on the Linux-only lint, step 7 skipped |
+| `gate-140-ci-green.log` | PR #32, head `85c79e9` | the same job after the lint fix: steps 5–7 all success, seven `Checking` lines on Linux, and the guard step executing 6/6 rather than being skipped |
 | `gate-140-gates-final.log` | `4fd9e5e` | the battery on the final tree, with the lint gate's scope visible on both target triples |
 | `clippy-workspace.log` | `4e41893` | workspace clippy after `cargo clean -p` on all seven packages |
 

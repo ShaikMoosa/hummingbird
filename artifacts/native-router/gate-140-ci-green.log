@@ -1,0 +1,67 @@
+repo: ShaikMoosa/hummingbird   pr: 32   branch: fix/router-test-gate
+captured: 2026-12-04T06:07:13Z
+source: gh api repos/ShaikMoosa/hummingbird/actions/runs/47278357957 ; .../runs/47278357957/jobs ; .../actions/jobs/144857549793/logs
+raw_lines=1103 ; ANSI stripped ; step lines isolated between ##[group] headers
+run: id=47278357957 name=Native Router Benchmark event=pull_request head_sha=85c79e9ff4aff031a79bd7b1b18244185a4bb889 head_branch=fix/router-test-gate status=completed conclusion=success created=2026-12-04T06:03:19Z updated=2026-12-04T06:04:42Z
+
+== step conclusions (job 144857549793, ubuntu-latest) ==
+1 Set up job => success
+2 Run actions/checkout@v4 => success
+3 Run actions/setup-node@v4 => success
+4 Run dtolnay/rust-toolchain@stable => success
+5 Test Rust workspace => success
+6 Lint Rust workspace => success
+7 Guard the gate coverage itself => success
+8 Build release router => success
+9 Enforce benchmark quality gates => success
+10 Test benchmark contract and regressions => success
+11 Upload benchmark report => success
+21 Post Run actions/setup-node@v4 => success
+22 Post Run actions/checkout@v4 => success
+23 Complete job => success
+
+== commands the runner echoed ==
+line 322: Run cargo test --workspace
+line 820: Run cargo clippy --workspace --all-targets -- -D warnings
+line 865: Run node --test --experimental-strip-types tests/gate-coverage.test.ts
+line 980: Run node --test --experimental-strip-types tests/native-router-benchmark.test.ts
+
+== step 5, cargo test --workspace ==
+test_result_lines=34
+passed=198
+failed=0
+result_FAILED_lines=0
+running_lines=27 doc_test_lines=7
+compiling_humming_lines=7
+ignored=0
+
+== step 6, cargo clippy --workspace --all-targets -- -D warnings ==
+checking_lines=7
+Checking humming-engine v0.1.0
+Checking humming-router-algorithms v0.1.0
+Checking humming-router-cli v0.1.0
+Checking humming-router-engine v0.1.0
+Checking humming-router-geometry v0.1.0
+Checking humming-router-io v0.1.0
+Checking humming-router-types v0.1.0
+warning_lines=0 error_lines=0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.79s
+
+== step 7, the guard, which the failing head never reached ==
+ok=6 not_ok=0
+# tests 6
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+
+== the three step names, as the workflow declares them ==
+5 | Test Rust workspace | success | started=2026-12-04T06:03:37Z completed=2026-12-04T06:04:04Z
+6 | Lint Rust workspace | success | started=2026-12-04T06:04:04Z completed=2026-12-04T06:04:08Z
+7 | Guard the gate coverage itself | success | started=2026-12-04T06:04:08Z completed=2026-12-04T06:04:08Z
+
+== local run on the same commit (npm test, Windows host) ==
+source: /tmp/sm140-tip-npmtest.log, tree 85c79e9, ANSI stripped for these counts
+node_suite: tests=147 pass=145 fail=0 cancelled=0 skipped=2
+rust: passed=198 failed=0 running_lines=27 doc_lines=7
+npm_test_exit=0 modified_tracked_after=0
