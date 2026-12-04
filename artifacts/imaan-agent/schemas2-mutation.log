@@ -1,0 +1,97 @@
+== baseline md5
+d615bf73f50df2a6b2b7e4d8872aa47e */tmp/bak-smo179b/provider.ts
+1836467ada6ef4551e6a64bfa4acee42 */tmp/bak-smo179b/tools.ts
+== M1 schemas advertise open objects
+ℹtests32 ℹpass28 ℹfail4
+✖ every advertised tool carries a closed object schema
+✖ failing tests:
+✖ plan_propose advertises every edit op the validator handles
+✖ the adapter sends the advertised schema instead of a permissive placeholder
+✖ the orchestrator advertises the real schemas to the adapter
+== M2 reference cap unenforced in the validator
+ℹtests32 ℹpass30 ℹfail2
+✖ a reference longer than the advertised cap cannot be proposed
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M3 empty plan text accepted
+ℹtests32 ℹpass31 ℹfail1
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M4 fractional parts limit accepted
+ℹtests32 ℹpass31 ℹfail1
+✖ failing tests:
+✖ parts_search bounds are the bounds the validator enforces
+== M5 empty parts query accepted
+ℹtests32 ℹpass31 ℹfail1
+✖ failing tests:
+✖ parts_search bounds are the bounds the validator enforces
+== M6 edit fields no longer closed
+ℹtests32 ℹpass30 ℹfail2
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+✖ plan edits reject extra path or command fields
+== M7 advertised query cap drifts from the validator
+ℹtests32 ℹpass31 ℹfail1
+✖ failing tests:
+✖ parts_search bounds are the bounds the validator enforces
+== M8 a plan edit op is left undeclared
+ℹtests32 ℹpass30 ℹfail2
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+✖ plan_propose advertises every edit op the validator handles
+== M9 adapter sends the placeholder schema again
+ℹtests32 ℹpass31 ℹfail1
+✖ failing tests:
+✖ the adapter sends the advertised schema instead of a permissive placeholder
+== M10 parts_search does not require a query
+ℹtests32 ℹpass31 ℹfail1
+✖ failing tests:
+✖ parts_search bounds are the bounds the validator enforces
+== M11 empty edit batches are advertised as valid
+ℹtests32 ℹpass31 ℹfail1
+✖ failing tests:
+✖ plan_propose advertises every edit op the validator handles
+== M12 coordinate bound drifts from the validator
+ℹtests32 ℹpass31 ℹfail1
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M13 advertised ref cap drifts from the validator
+ℹtests32 ℹpass30 ℹfail2
+✖ a reference longer than the advertised cap cannot be proposed
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M14 non-finite board dimensions accepted again
+ℹtests32 ℹpass30 ℹfail2
+✖ a non-finite board dimension is rejected, not clamped into the plan
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M15 pattern guard dropped for identifiers
+ℹtests32 ℹpass31 ℹfail1
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M16 parts limit range unenforced
+ℹtests32 ℹpass30 ℹfail2
+✖ failing tests:
+✖ parts search limit is capped
+✖ parts_search bounds are the bounds the validator enforces
+== M17 board max drifts from the validator
+ℹtests32 ℹpass31 ℹfail1
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M18 proposal batch cap unenforced
+ℹtests32 ℹpass29 ℹfail3
+✖ a proposal is rejected on shape before its edits are judged against the plan
+✖ failing tests:
+✖ plan edits reject non-finite positions, oversized batches, and runaway values
+✖ the edits array bound is the number of edits the validator takes
+== M19 plan unreadable, shape gate present: REJECTED plan_propose edits must be a non-empty array
+== M19 plan unreadable, shape gate removed: THREW Error: ENOENT: no such file or directory, open 'C:\Users\Admin\Documents\hummingpcb\fixtures\reference-plan.json'
+== restored tree
+1836467ada6ef4551e6a64bfa4acee42 */tmp/bak-smo179b/tools.ts
+1836467ada6ef4551e6a64bfa4acee42 *src/server/agent/tools.ts
+47111824bde66d58969c9820f16611e7 *fixtures/reference-plan.json
+d615bf73f50df2a6b2b7e4d8872aa47e */tmp/bak-smo179b/provider.ts
+d615bf73f50df2a6b2b7e4d8872aa47e *src/server/agent/provider.ts
+ M src/server/agent/tools.ts
+ M tests/agent-provider.test.ts
+ M tests/agent-tool-schemas.test.ts

@@ -4,6 +4,15 @@ Date: 2026-12-03, round 2 (review fixes) on 2026-12-04. Branch work: `src/server
 `src/server/agent/provider.ts`, `tests/agent-tool-schemas.test.ts`, `tests/agent-provider.test.ts`,
 `apps/web/README.md`.
 
+**Every log this document cites is committed next to it** (round 1 as `schemas-*.log`, round 2 as
+`schemas2-*.log`). Round 2 originally pointed at files under a temp directory, which cleanup deletes, so on
+2026-12-04 the whole gate set was re-run on the merged tree (`820cd65`, PR #28) with the code bytes unchanged —
+`src/server/agent/tools.ts` `1836467ada6ef4551e6a64bfa4acee42`, `src/server/agent/provider.ts`
+`d615bf73f50df2a6b2b7e4d8872aa47e`, `fixtures/reference-plan.json` `47111824bde66d58969c9820f16611e7`. The
+re-run also corrected two things the earlier text asserted from memory rather than from a retained log: the
+strict-tsc error count is **8, not 9**, and `npx tsc --noEmit --strict` is not the command that produces it (see
+the typecheck section).
+
 ## What changed
 
 `OpenAiCompatibleAdapter` was sending every tool with
@@ -60,10 +69,11 @@ the change the same three files (`agent-tool-schemas`, `agent-provider`, `agent-
 ## Mutation proof
 
 Each mutation is applied to the real source, the tests run, and the tree is restored. The table is the
-**round-2** run (`/tmp/smo179b-mutation.log`, backups in `/tmp/bak-smo179b`, baseline 32 tests across
+**round-2** run (`schemas2-mutation.log`, working backups kept outside the repo, baseline 32 tests across
 `agent-tool-schemas`, `agent-provider` and `agent-tools`). Round 1 ran M1–M12 against the pre-review tree
-(30-test baseline, `/tmp/smo179-mutation.log`) and is kept below for the record. `agent-orchestrator.test.ts`
-is excluded from this set for the reason given at the end, not to hide a failure.
+(30-test baseline, `schemas-mutation.log`, `tools.ts` md5 `da02e09aefeaba0957edebf123d71874`) and is kept in the
+repo for the record. `agent-orchestrator.test.ts` is excluded from this set for the reason given at the end, not
+to hide a failure.
 
 | Mutation | Guard broken | Test failures |
 | --- | --- | --- |
@@ -87,7 +97,7 @@ is excluded from this set for the reason given at the end, not to hide a failure
 | M18 proposal batch cap made inert | `MAX_PROPOSAL_EDITS` | 3 |
 | M19 shape gate removed from `validateToolCall` | plan-read ordering | see below |
 
-Log: `/tmp/smo179b-mutation.log`. M1–M18 applied and all 18 were caught; the restored `tools.ts` and
+Log: `schemas2-mutation.log`. M1–M18 applied and all 18 were caught; the restored `tools.ts` and
 `provider.ts` matched the pre-run md5s (`1836467ada6ef4551e6a64bfa4acee42` and
 `d615bf73f50df2a6b2b7e4d8872aa47e`), and `fixtures/reference-plan.json` came back byte-identical.
 
@@ -98,8 +108,19 @@ with single-backslash parens; a mutation that does not apply is worse than one t
 would still read as a proof.
 
 M19 is not an in-suite mutation, because no test can see it without a way to inject a plan (that seam is
-SMO-180). It is a two-sided probe with `fixtures/reference-plan.json` held away from the repo
-(`/tmp/probe179.mjs`, one `validateToolCall('plan_propose', { edits: [] })` call, nothing else running):
+SMO-180). It is a two-sided probe with `fixtures/reference-plan.json` held away from the repo. The driver script
+lived in a temp directory and is not committed; it was six lines, so it is reproduced here rather than trusted
+on description — one call, nothing else running:
+
+```js
+import { validateToolCall } from './src/server/agent/tools.ts';
+try {
+  const result = validateToolCall('plan_propose', { edits: [] });
+  console.log('REJECTED', result.ok === false ? result.error : 'ACCEPTED');
+} catch (error) {
+  console.log('THREW', String(error).split('\n')[0]);
+}
+```
 
 ```
 == M19 plan unreadable, shape gate present: REJECTED plan_propose edits must be a non-empty array
@@ -126,12 +147,19 @@ Review found four ways the schema tests could have stayed green while a guard ro
   field. An `EditVariant` accessor (`editVariants()`/`variantFor()`) drives every variant test, and
   `variantFor` fails loudly when an op has no advertised shape.
 - **Nothing typechecked the tests.** `tests/*.test.ts` is outside every gate: `apps/web/tsconfig.json` includes
-  only `apps/web`, and `node --test` strips types without checking them. `npx tsc --noEmit --strict` over
-  `tests/agent-tool-schemas.test.ts` and `tests/agent-provider.test.ts` now passes with exit 0
-  (`/tmp/smo179-tsc.log`, empty). It reported 9 errors before the round-2 edits, including a `readonly []`
-  fixture that could not be assigned to `ToolSchema`. `src/server/agent/**` *is* inside a gate: adding a type
-  error to `tools.ts` makes `npm run web:build` fail with `error TS2322` (probe log
-  `/tmp/smo179b-gates/typecheck-probe.log`), and the file was restored to its original md5 afterwards.
+  only `apps/web`, and `node --test` strips types without checking them. The command that closes that gap is
+  `npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution
+  bundler tests/agent-tool-schemas.test.ts tests/agent-provider.test.ts` — it passes with exit 0
+  (`schemas2-tsc-strict.log`, empty apart from the recorded exit code). Re-running the round-1 test files against
+  today's `tools.ts` with that same command reports **8** errors (`schemas-tsc-strict-before.log`), not the 9
+  this document previously claimed from memory: a `readonly []` fixture that cannot be assigned to `ToolSchema`
+  (1 × `TS2322`), four reads through schema objects typed as `unknown` (2 × `TS18046`, 2 × `TS2571`) and three
+  property-access failures on the untyped `oneOf` variants (1 × `TS2339`, 2 × `TS7053`).
+  `--noEmit --strict` alone is not enough here — without `--allowImportingTsExtensions` every `.ts`-suffixed
+  import fails with `TS5097` before the real errors are reached. `src/server/agent/**` *is* inside a gate:
+  adding a type error to `tools.ts` makes `npm run web:build` fail with `error TS2322`
+  (`schemas2-typecheck-probe.log`, exit 1 recorded deliberately), and `tools.ts` was restored byte-identical to
+  `1836467ada6ef4551e6a64bfa4acee42` afterwards.
 
 ## Known limits, stated plainly
 
@@ -145,25 +173,26 @@ Review found four ways the schema tests could have stayed green while a guard ro
 
 ## Gates on the committed tree
 
-Each command was run fresh, un-piped, and its exit code recorded in the log next to it. Round 2 re-ran every
-gate on the fixed tree (`/tmp/smo179b-gates/`); the round-1 logs are named in the table.
+Each command was run fresh, un-piped, and its exit code recorded as the last line of its own committed log.
 
 | Gate | Result | Log |
 | --- | --- | --- |
-| `node --test --experimental-strip-types tests/*.test.ts` | exit 0 — 132 tests, 130 pass, 0 fail, 2 opt-in skipped | `smo179b-gates/node.log` |
-| `cargo test --workspace` | exit 0 — 198 passed, 0 failed | `smo179b-gates/cargo.log` |
-| `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 — 0 warning lines | `smo179b-gates/clippy.log` |
-| `npm run web:test` | exit 0 — 35 tests across 13 files passed | `smo179b-gates/webtest.log` |
-| `npm run web:build` | exit 0 — compiled successfully; also proven to typecheck `src/server/agent` (see below) | `smo179b-gates/webbuild.log` |
-| `npm audit --omit=dev` | exit 0 — found 0 vulnerabilities | `smo179b-gates/audit.log` |
-| `npx tsc --noEmit --strict` over the two agent schema test files | exit 0 — empty output | `smo179-tsc.log` |
+| `node --test --experimental-strip-types tests/*.test.ts` | exit 0 — 132 tests, 130 pass, 0 fail, 2 opt-in skipped | `schemas2-node.log` |
+| `cargo test --workspace` | exit 0 — 198 passed, 0 failed | `schemas2-cargo-test.log` |
+| `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 — 0 warning lines | `schemas2-clippy.log` |
+| `npm run web:test` | exit 0 — 35 tests across 13 files passed | `schemas2-web-test.log` |
+| `npm run web:build` | exit 0 — compiled successfully | `schemas2-web-build.log` |
+| `npm audit --omit=dev` | exit 0 — found 0 vulnerabilities | `schemas2-npm-audit.log` |
+| strict `tsc` over the two agent schema test files | exit 0 — no diagnostics | `schemas2-tsc-strict.log` |
+| same `tsc` over the round-1 test files | exit 2 — 8 errors, the gap round 2 closed | `schemas-tsc-strict-before.log` |
+| `npm run web:build` with a deliberate type error in `tools.ts` | exit 1 — `error TS2322`, proves `src/server/agent` is gated | `schemas2-typecheck-probe.log` |
 
 Round 1 recorded the same gates as `schemas-test-all.log`, `schemas-cargo-test.log`, `schemas-clippy.log` and
 `schemas-web-build.log`, with 130 node tests (128 pass, 2 skipped) before the two round-2 tests were added.
 
 Agent files alone (`agent-tool-schemas`, `agent-provider`, `agent-tools`, `agent-orchestrator`,
-`agent-transcript`): 75 tests, 75 pass, 0 fail, and `fixtures/reference-plan.json` byte-identical to HEAD
-afterwards (`47111824bde66d58969c9820f16611e7`).
+`agent-transcript`): 75 tests, 75 pass, 0 fail (`schemas2-agent-only.log`), and `fixtures/reference-plan.json`
+byte-identical to HEAD afterwards (`47111824bde66d58969c9820f16611e7`).
 
 ## Shared-plan fixture race (found here, filed separately)
 

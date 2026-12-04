@@ -1,0 +1,18 @@
+
+> hummingpcb@0.0.1 web:build
+> npm --prefix apps/web run build
+
+
+> @hummingpcb/web@0.0.1 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 52ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 341ms
+  Running TypeScript ...
+../../src/server/agent/tools.ts(41,7): error TS2322: Type 'string' is not assignable to type 'number'.
+Failed to type check.
+
+EXIT=1
