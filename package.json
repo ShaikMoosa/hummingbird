@@ -6,7 +6,7 @@
   "workspaces": [
     "apps/web"
   ],
-  "description": "AI-native, KiCad-native PCB design platform (engine proof-of-concept).",
+  "description": "AI-native, KiCad-native PCB design platform: Rust engine and native autorouter, Next.js editor, and an approval-gated design agent.",
   "scripts": {
     "engine:build": "cargo build --release --manifest-path crates/engine/Cargo.toml",
     "router:build": "cargo build --release --manifest-path crates/router/cli/Cargo.toml",
