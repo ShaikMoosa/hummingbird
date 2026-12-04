@@ -3,6 +3,7 @@ import { isAbsolute, join } from 'node:path';
 import { engineBinary, repoRoot, runEngine } from '../engine/client.ts';
 import { UnknownProjectError } from './errors.ts';
 import { withProjectLock, writeFileAtomic } from './locks.ts';
+import { cropSvgToDrawing } from './svg.ts';
 
 export type ProjectId = 'reference';
 
@@ -155,11 +156,7 @@ async function regenerateSchematicUnlocked(project: ProjectWorkspace): Promise<S
     previewPath,
   ]);
   const svg = readFileSync(/* turbopackIgnore: true */ previewPath, 'utf8');
-  const cropped = svg.replace(
-    /width="[^"]+" height="[^"]+" viewBox="[^"]+"/,
-    'width="160mm" height="110mm" viewBox="20 15 160 110"',
-  );
-  writeFileAtomic(previewPath, cropped);
+  writeFileAtomic(previewPath, cropSvgToDrawing(svg));
   return {
     components: build.components,
     nets: build.nets,

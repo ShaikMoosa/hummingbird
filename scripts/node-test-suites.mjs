@@ -23,6 +23,7 @@ export const SUITES = {
     'locks',
     'parts',
     'process',
+    'svg',
     'test-suites',
   ],
   kicad: [
