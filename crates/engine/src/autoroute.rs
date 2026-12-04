@@ -1,6 +1,6 @@
 use crate::kicad::KicadEngine;
 use crate::paths::{kicad_python, script};
-use crate::process::{run_path, temp_dir};
+use crate::process::{run, temp_dir};
 use anyhow::{bail, Context, Result};
 use humming_router_engine::pipeline::route as route_native;
 use humming_router_engine::progress::{RoutingCallbacks, RoutingProgress, RoutingStage};
@@ -148,7 +148,7 @@ impl Autorouter {
         let pcb_s = pcb.to_string_lossy();
         let spec_s = specctra.to_string_lossy();
         let dsn_s = dsn.to_string_lossy();
-        let export = run_path(
+        let export = run(
             &python,
             &[
                 spec_s.as_ref(),
@@ -158,14 +158,7 @@ impl Autorouter {
             ],
         )?;
         if export.code != 0 || !dsn.exists() {
-            bail!(
-                "DSN export failed: {}",
-                if export.stderr.trim().is_empty() {
-                    export.stdout.trim()
-                } else {
-                    export.stderr.trim()
-                }
-            );
+            bail!("DSN export failed: {}", export.failure_text());
         }
 
         let board =
@@ -187,7 +180,7 @@ impl Autorouter {
 
         let ses_s = ses.to_string_lossy();
         let candidate_s = candidate.to_string_lossy();
-        let import = run_path(
+        let import = run(
             &python,
             &[
                 spec_s.as_ref(),
@@ -198,14 +191,7 @@ impl Autorouter {
             ],
         )?;
         if import.code != 0 || !candidate.exists() {
-            bail!(
-                "SES import failed: {}",
-                if import.stderr.trim().is_empty() {
-                    import.stdout.trim()
-                } else {
-                    import.stderr.trim()
-                }
-            );
+            bail!("SES import failed: {}", import.failure_text());
         }
 
         let drc = self

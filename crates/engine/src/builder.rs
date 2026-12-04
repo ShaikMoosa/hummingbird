@@ -1,5 +1,5 @@
 use crate::paths::{fixture, kicad_python, script};
-use crate::process::{ensure_ok, run_path};
+use crate::process::{ensure_ok, run};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -45,7 +45,7 @@ impl BoardBuilder {
         let template_s = template.to_string_lossy();
         let plan_s = plan.to_string_lossy();
         let out_s = out.to_string_lossy();
-        let output = run_path(
+        let output = run(
             &python,
             &[
                 build_s.as_ref(),

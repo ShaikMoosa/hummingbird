@@ -1,5 +1,5 @@
 use crate::paths::kicad_cli;
-use crate::process::{ensure_ok, run_path, temp_dir};
+use crate::process::{ensure_ok, run, temp_dir};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -95,7 +95,7 @@ impl KicadEngine {
 
     pub fn version(&mut self) -> Result<String> {
         let cli = self.resolve_cli()?;
-        let output = run_path(&cli, &["--version"])?;
+        let output = run(&cli, &["--version"])?;
         ensure_ok(&output, "kicad-cli version")?;
         Ok(output.stdout.trim().to_string())
     }
@@ -106,7 +106,7 @@ impl KicadEngine {
         let report_path = dir.join("drc.json");
         let pcb_s = pcb.to_string_lossy();
         let report_s = report_path.to_string_lossy();
-        let output = run_path(
+        let output = run(
             &cli,
             &[
                 "pcb",
@@ -133,27 +133,7 @@ impl KicadEngine {
     }
 
     pub fn export_gerbers(&mut self, pcb: &Path, out: &Path) -> Result<GerberResult> {
-        let cli = self.resolve_cli()?;
-        std::fs::create_dir_all(out)
-            .with_context(|| format!("failed to create export dir {}", out.display()))?;
-        let mut out_s = out.to_string_lossy().into_owned();
-        if !out_s.ends_with(std::path::MAIN_SEPARATOR) {
-            out_s.push(std::path::MAIN_SEPARATOR);
-        }
-        let pcb_s = pcb.to_string_lossy();
-        let output = run_path(
-            &cli,
-            &["pcb", "export", "gerbers", "-o", &out_s, pcb_s.as_ref()],
-        )?;
-        ensure_ok(&output, "Gerber export")?;
-        let mut files = Vec::new();
-        for entry in std::fs::read_dir(out)
-            .with_context(|| format!("failed to read export dir {}", out.display()))?
-        {
-            let entry = entry?;
-            files.push(entry.file_name().to_string_lossy().into_owned());
-        }
-        files.sort();
+        let files = self.export_to_dir("gerbers", "Gerber export", pcb, out)?;
         Ok(GerberResult {
             files,
             output_dir: out.to_path_buf(),
@@ -161,31 +141,39 @@ impl KicadEngine {
     }
 
     pub fn export_drill(&mut self, pcb: &Path, out: &Path) -> Result<DrillResult> {
+        let files = self.export_to_dir("drill", "Drill export", pcb, out)?;
+        Ok(DrillResult {
+            files,
+            output_dir: out.to_path_buf(),
+        })
+    }
+
+    /// Run `kicad-cli pcb export <kind>` into `out` and return the sorted names of the files it holds.
+    fn export_to_dir(
+        &mut self,
+        kind: &str,
+        label: &str,
+        pcb: &Path,
+        out: &Path,
+    ) -> Result<Vec<String>> {
         let cli = self.resolve_cli()?;
         std::fs::create_dir_all(out)
-            .with_context(|| format!("failed to create drill dir {}", out.display()))?;
+            .with_context(|| format!("failed to create {kind} dir {}", out.display()))?;
         let mut out_s = out.to_string_lossy().into_owned();
         if !out_s.ends_with(std::path::MAIN_SEPARATOR) {
             out_s.push(std::path::MAIN_SEPARATOR);
         }
         let pcb_s = pcb.to_string_lossy();
-        let output = run_path(
-            &cli,
-            &["pcb", "export", "drill", "-o", &out_s, pcb_s.as_ref()],
-        )?;
-        ensure_ok(&output, "Drill export")?;
+        let output = run(&cli, &["pcb", "export", kind, "-o", &out_s, pcb_s.as_ref()])?;
+        ensure_ok(&output, label)?;
         let mut files = Vec::new();
         for entry in std::fs::read_dir(out)
-            .with_context(|| format!("failed to read drill dir {}", out.display()))?
+            .with_context(|| format!("failed to read {kind} dir {}", out.display()))?
         {
-            let entry = entry?;
-            files.push(entry.file_name().to_string_lossy().into_owned());
+            files.push(entry?.file_name().to_string_lossy().into_owned());
         }
         files.sort();
-        Ok(DrillResult {
-            files,
-            output_dir: out.to_path_buf(),
-        })
+        Ok(files)
     }
 
     pub fn export_pcb_svg(
@@ -219,7 +207,7 @@ impl KicadEngine {
         args.push("-o");
         args.push(out_s.as_ref());
         args.push(pcb_s.as_ref());
-        let output = run_path(&cli, &args)?;
+        let output = run(&cli, &args)?;
         ensure_ok(&output, "PCB SVG export")?;
         if !out.exists() {
             bail!("PCB SVG export produced no file {}", out.display());

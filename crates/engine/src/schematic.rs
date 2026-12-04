@@ -1,5 +1,5 @@
 use crate::paths::{kicad_cli, schematic_python, script};
-use crate::process::{ensure_ok, run_path, temp_dir};
+use crate::process::{ensure_ok, run, temp_dir};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -80,7 +80,7 @@ impl SchematicBuilder {
         let build_s = build_script.to_string_lossy();
         let plan_s = plan.to_string_lossy();
         let out_s = out.to_string_lossy();
-        let output = run_path(
+        let output = run(
             &python,
             &[build_s.as_ref(), plan_s.as_ref(), out_s.as_ref()],
         )?;
@@ -100,7 +100,7 @@ impl SchematicBuilder {
         let report_path = dir.join("erc.json");
         let schematic_s = schematic.to_string_lossy();
         let report_s = report_path.to_string_lossy();
-        let output = run_path(
+        let output = run(
             &cli,
             &[
                 "sch",
@@ -149,7 +149,7 @@ impl SchematicBuilder {
         }
         let schematic_s = schematic.to_string_lossy();
         let out_s = out.to_string_lossy();
-        let output = run_path(
+        let output = run(
             &cli,
             &[
                 "sch",
@@ -178,7 +178,7 @@ impl SchematicBuilder {
         let work = temp_dir("humming-svg")?;
         let work_s = work.to_string_lossy();
         let schematic_s = schematic.to_string_lossy();
-        let output = run_path(
+        let output = run(
             &cli,
             &[
                 "sch",
