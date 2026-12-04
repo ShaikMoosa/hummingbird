@@ -47,8 +47,9 @@ commit in its own text, so the rest are placed by their start time against every
 `1edd86c` 02:19:16Z, `2adb5ce` 02:48:57Z, `eb69601` 02:53:10Z, merge `6d7faa3` 02:55:39Z, `ea5e14b` 03:23:32Z,
 `13f6cdf` 03:36:02Z, `ee9ff6e` 03:38:25Z, `ba334cd` 03:44:46Z, `fe436c6` 03:45:07Z, `52c987a` 03:46:58Z,
 `33a5b87` 03:51:58Z. `ea5e14b` is the first version of the discovered-writer guard; the five commits after it changed
-this document and its logs only, until `33a5b87` strengthened the guard again. The `-r3` captures listed below were
-all re-taken on `33a5b87`, so they supersede the versions of themselves committed at `ee9ff6e` and `ba334cd`.
+documentation and logs only (`13f6cdf` also reworded the two READMEs), until `33a5b87` strengthened the guard again.
+The `-r3` captures listed below were all re-taken on `33a5b87`, so they supersede the versions of themselves committed
+at `ee9ff6e` and `ba334cd`.
 
 | File | Run started | Tree it measured |
 | --- | --- | --- |
@@ -56,7 +57,7 @@ all re-taken on `33a5b87`, so they supersede the versions of themselves committe
 | `plan-isolation-mutation.log` | 02:10:38Z | round-1 working tree, before `1edd86c` |
 | `plan-isolation-node-full.log` | 02:12:25Z | round-1 working tree — it names the round-1 wiring test, so it is **not** evidence for the merged tree |
 | `plan-isolation-repeat.log` | 02:13:23Z | round-1 working tree, before `1edd86c` |
-| `plan-isolation-full-repeat.log` | no timestamp in the file | round 1. Its runs 1–2 record `tracked_dirty=4`: before `tests/jobs.test.ts` moved behind the seam, the full suite still left four tracked workspace paths modified. `plan-isolation-full-r2.log` and `plan-isolation-full-r3.log` both record zero |
+| `plan-isolation-full-repeat.log` | no timestamp in the file | round 1. Runs 1–2 record `tracked_dirty=4` and run 3 records 0, but the log does not name the paths, so the cause is not recorded — see the Gates row, which states it as unattributed rather than blaming it on the suite. `plan-isolation-full-r2.log` and `plan-isolation-full-r3.log` both record zero on a clean tree |
 | `plan-isolation-cargo-test.log`, `plan-isolation-clippy.log`, `plan-isolation-web-test.log`, `plan-isolation-web-build.log`, `plan-isolation-audit.log`, `plan-isolation-tsc-strict.log` | round 1 | round-1 working tree |
 | `plan-isolation-jobs-integration.log` | 02:30:53Z | **superseded** — captured after `1edd86c` while `tests/jobs.test.ts` still held uncommitted changes; its own `git status` footer shows `M tests/jobs.test.ts` |
 | `plan-isolation-mutation-r2.log` | 02:42:36Z | round-2 working tree, before `2adb5ce` |
@@ -70,11 +71,13 @@ all re-taken on `33a5b87`, so they supersede the versions of themselves committe
 | `plan-isolation-jobs-integration-r3.log` | 03:57:35Z → 03:57:48Z | `33a5b87` — replaces the `jobs-integration` capture above |
 | `plan-isolation-tsc-strict-r3.log` | 03:57:48Z → 03:57:55Z | `33a5b87` |
 
-`33a5b87` is the last commit that changes code, and every round-3 capture names it in its own header. The captures
-below it in this list are all post-commit and on a clean tree: each script prints `git status --porcelain` before
-running and the repeat/full loops report `created_files=0` and `modified_tracked=0` on every iteration, so nothing in
-the working tree could have been someone else's uncommitted edit. Commits after `33a5b87` touch only this document and
-its logs.
+`33a5b87` is the last commit that changes code, and every round-3 capture names it in its own header. Each capture was
+taken on a clean tree: the repeat and full loops report `created_files=0` and `modified_tracked=0` on every iteration,
+and `plan-isolation-guard-r3.log` ends with `untracked (non-local) paths: 0` and `modified tracked (non-local) paths:
+0` after restoring every file it mutated. `plan-isolation-jobs-integration-r3.log` is the one capture that records the
+state *before* launching: `untracked repo paths before launch: 0 ; after: 0`. So no row could be counting somebody
+else's uncommitted edit — the mistake `plan-isolation-repeat-r2.log` made. Commits after `33a5b87` touch only this
+document and its logs.
 
 ## The defect, measured
 
@@ -315,7 +318,12 @@ each capture measured, using the timestamps in the log table above.
 
 Round 3 changes no `crates/**`, `src/**`, or `apps/**` file, so the Rust, `web:build` and audit captures stay the
 round-1 logs; `benchmark` CI re-runs the Rust build, tests and quality gate on the merged tree. For PR #30 that
-check completed with conclusion `success` for `1edd86c` and `2adb5ce` (run 47254662718, 02:50:26Z→02:51:25Z).
+check completed with conclusion `success` for `1edd86c` and `2adb5ce` (run 47254662718, 02:50:26Z→02:51:25Z). For
+PR #31 it ran on every push and passed each time, including the tree this document describes: `52c987a` (run
+47261755977, 03:47:15Z→03:48:20Z) and `798beaf` (run 47264148395, 04:07:06Z→04:08:05Z). Commits after `33a5b87`
+change only this document and its logs, so the check repeats the same work; whatever the merging head shows is the
+`benchmark` row in that PR's checks tab. Node-side, the committed tree was run once more after `798beaf`: exit 0,
+141 tests, 139 pass, 0 fail, 2 skipped, 30.8 s, and `git status` clean afterwards.
 
 Every exit code was written by the command itself, not inferred from a pipeline.
 
