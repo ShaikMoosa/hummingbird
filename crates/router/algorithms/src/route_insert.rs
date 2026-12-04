@@ -366,7 +366,8 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
     let mut violations = Vec::new();
     let bounds = outline_bounds(board);
     struct IndexedObstacle {
-        net: NetId,
+        /// `None` for copper on no net (an NC pin, a mounting pad): every route conflicts with it.
+        net: Option<NetId>,
         shape: Shape,
         layers: Vec<LayerId>,
         source: &'static str,
@@ -381,7 +382,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
     let mut spatial = SpatialIndex::new();
     let mut obstacles = Vec::new();
     let mut insert_obstacle =
-        |net: NetId, shape: Shape, layers: Vec<LayerId>, source: &'static str| {
+        |net: Option<NetId>, shape: Shape, layers: Vec<LayerId>, source: &'static str| {
             let id = obstacles.len() as u64;
             if use_spatial {
                 spatial.insert(id, shape.bounds());
@@ -394,15 +395,18 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             });
         };
     for pad in &board.pads {
-        if let Some(net) = pad.net {
-            insert_obstacle(net, pad_shape(pad), pad.layers.clone(), "pad");
-        }
+        let source = if pad.net.is_some() {
+            "pad"
+        } else {
+            "a pad on no net"
+        };
+        insert_obstacle(pad.net, pad_shape(pad), pad.layers.clone(), source);
     }
     for item in &board.fixed_copper {
         match item {
             CopperItem::Track(track) => {
                 insert_obstacle(
-                    track.net,
+                    Some(track.net),
                     track_shape(track),
                     vec![track.layer],
                     "existing copper",
@@ -411,7 +415,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             CopperItem::Via(via) => {
                 if let Some(stack) = board.vias.iter().find(|stack| stack.id == via.stack) {
                     insert_obstacle(
-                        via.net,
+                        Some(via.net),
                         Shape::Circle(Circle::new(
                             point(via.position),
                             Nm::from_nm(stack.diameter.as_i64() / 2),
@@ -426,7 +430,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
     for route in &board.existing_routes {
         if let Some(shape) = route_shape(route, board) {
             if let Some(layers) = route_layers(route, board) {
-                insert_obstacle(route_net(route), shape, layers, "existing copper");
+                insert_obstacle(Some(route_net(route)), shape, layers, "existing copper");
             }
         }
     }
@@ -571,10 +575,14 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
         }
 
         let mut check_obstacle = |obstacle: &IndexedObstacle| {
-            if obstacle.net == net || !layers_overlap(&layers, &obstacle.layers) {
+            if obstacle.net == Some(net) || !layers_overlap(&layers, &obstacle.layers) {
                 return;
             }
-            let clearance = pairwise_clearance(board, net, obstacle.net);
+            // Copper on no net has no class of its own, so the route's own clearance applies.
+            let clearance = match obstacle.net {
+                Some(other) => pairwise_clearance(board, net, other),
+                None => clearance,
+            };
             if shapes_intersect(&shape, &obstacle.shape) {
                 violations.push(violation(
                     ViolationKind::Short,
@@ -609,7 +617,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             spatial.insert(id, shape.bounds());
         }
         obstacles.push(IndexedObstacle {
-            net,
+            net: Some(net),
             shape,
             layers,
             source: "another inserted route",

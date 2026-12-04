@@ -53,7 +53,7 @@ No Java/Freerouting output baseline is stored, and the product no longer ships o
 | `four-layer` | 0 | 0 | 4,000,000 | 0 | 0 | 4,000,000 |
 | `multilayer-2` | 0 | 0 | 4,802,000 | 2 | 2 | 7,002,000 |
 | `obstacles` | 0 | 0 | 2,000,000 | 0 | 0 | 2,000,000 |
-| `tier-a-crossing` | 0 | 0 | 18,000,000 | 0 | 0 | 18,000,000 |
+| `tier-a-crossing` | 0 | 0 | 19,602,000 | 0 | 2 | 19,802,000 |
 | `ratsnest` | 0 | 0 | 18,000,000 | 0 | 2 | 18,200,000 |
 | `two-layer` | 0 | 0 | 23,204,000 | 0 | 4 | 23,604,000 |
 
