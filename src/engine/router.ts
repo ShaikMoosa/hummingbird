@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KicadEngine, type DrcResult } from './kicad.ts';
+import { runEngine } from './client.ts';
 import { runProcess } from './process.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -14,17 +15,13 @@ const routerBinary = process.env.HUM_ROUTER_BIN ?? join(
   process.platform === 'win32' ? 'humming-router.exe' : 'humming-router'
 );
 /**
- * KiCad's Python, found the way the Rust engine finds it (`crates/engine/src/paths.rs`): `KICAD_PYTHON`
- * first, then the stock KiCad 10/9 Windows installs, then the system Python that distro KiCad packages use.
+ * KiCad's Python, as the Rust engine finds it (`humming-engine paths`): `KICAD_PYTHON` first, then the
+ * Python shipped beside whichever `kicad-cli` the engine found, then the stock install locations. One
+ * discovery routine for both sides, so a custom install that works for the engine works here too.
  */
-export function kicadPython(): string {
+export async function kicadPython(): Promise<string> {
   if (process.env.KICAD_PYTHON) return process.env.KICAD_PYTHON;
-  const candidates = [
-    'C:/Program Files/KiCad/10.0/bin/python.exe',
-    'C:/Program Files/KiCad/9.0/bin/python.exe',
-    '/usr/bin/python3',
-  ];
-  const found = candidates.find((candidate) => existsSync(candidate));
+  const { kicadPython: found } = await runEngine<{ kicadPython: string | null }>(['paths']);
   if (!found) throw new Error('KiCad python not found; set KICAD_PYTHON.');
   return found;
 }
@@ -68,7 +65,7 @@ export class NativeRouter {
     if (!existsSync(routerBinary)) {
       throw new Error(`Native router binary not found at ${routerBinary}. Run: npm run router:build`);
     }
-    const python = kicadPython();
+    const python = await kicadPython();
     mkdirSync(dirname(outPath), { recursive: true });
     const work = mkdtempSync(join(tmpdir(), 'humming-native-router-'));
     try {

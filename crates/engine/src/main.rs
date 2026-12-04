@@ -23,6 +23,8 @@ struct Cli {
 enum Command {
     /// Print the KiCad CLI version.
     Version,
+    /// Print where the engine finds kicad-cli and KiCad's Python (null when not found).
+    Paths,
     /// Run KiCad DRC on a board.
     Drc {
         #[arg(long)]
@@ -149,6 +151,10 @@ fn print_json<T: serde::Serialize>(value: &T) -> Result<()> {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
+        Command::Paths => print_json(&serde_json::json!({
+            "kicadCli": humming_engine::paths::kicad_cli().ok(),
+            "kicadPython": humming_engine::paths::kicad_python().ok(),
+        })),
         Command::Version => {
             let version = KicadEngine::new().version()?;
             print_json(&serde_json::json!({ "version": version }))
