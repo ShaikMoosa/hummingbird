@@ -1,0 +1,61 @@
+# SMO-140 round 5 — the battery that proves each new rule bites
+harness: scripts/gate-coverage-battery.mjs (committed, so this log is reproducible)
+started: 2026-12-04T08:56:06.213Z
+rows=31 eol=CRLF guard=--test --test-reporter=tap --experimental-strip-types tests/gate-coverage.test.ts
+
+## verdicts (class | landed | exit | tests | pass | fail | expected | matched)
+  R1   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: folded scalar `run: >` splits the gate command across lines
+         first failing test before the fix: (none — the guard stayed green)
+  R1b  | control | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=green | MATCH
+  R2   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: backslash continuation inside `run: |` hides the flag on the next line
+  R2b  | control | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=green | MATCH
+  R3   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: clippy excludes a crate
+  R3b  | attack  | landed=yes | exit=1 | tests=9 pass=8 fail=1 | expected=red | MATCH
+  R3c  | attack  | landed=yes | exit=1 | tests=9 pass=8 fail=1 | expected=red | MATCH
+  R3d  | control | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=green | MATCH
+  R4   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: job-level RUSTFLAGS caps every lint
+  R4b  | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: step-level RUSTFLAGS caps the lint step
+  R4c  | control | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=green | MATCH
+  R5   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: `false &&` means the gate command never runs and the step exits 0
+  R5b  | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: `true ||` means the same thing
+  R5c  | control | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=green | MATCH
+  R6   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: a shell comment pretends to set pipefail above a pipe
+  R6b  | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: pipefail set after the pipe cannot rescue it
+  R6c  | control | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=green | MATCH
+  R7   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: deleting the pull_request trigger leaves no PR check to fail
+  R7b  | control | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=green | MATCH
+  R8   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: `continue-on-error: True` is a YAML boolean the case-sensitive test misses
+  R8b  | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: `if: FALSE` never runs and the case-sensitive test misses it
+  R9   | attack  | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=red | MISMATCH
+         what: a comment line hides a narrowed command that runs afterwards
+  R10  | attack  | landed=yes | exit=1 | tests=9 pass=7 fail=2 | expected=red | MATCH
+  I1   | control | landed=yes | exit=1 | tests=9 pass=8 fail=1 | expected=green | MISMATCH
+         what: a fourth honest gate step is legitimate, not a defect
+  A1   | absence | landed=yes | exit=1 | tests=9 pass=7 fail=2 | expected=red | MATCH
+  A2   | absence | landed=yes | exit=1 | tests=9 pass=7 fail=2 | expected=red | MATCH
+  A3   | absence | landed=yes | exit=1 | tests=9 pass=7 fail=2 | expected=red | MATCH
+  A4   | absence | landed=yes | exit=1 | tests=9 pass=5 fail=4 | expected=red | MATCH
+  L1   | limit   | landed=yes | exit=0 | tests=9 pass=9 fail=0 | expected=green | MATCH
+  L2   | limit   | landed=yes | exit=1 | tests=9 pass=7 fail=2 | expected=green | MISMATCH
+         what: a # inside a quoted string truncates the rest of that line
+  L3   | limit   | landed=NO   | exit=0 | tests=9 pass=9 fail=0 | expected=na | MATCH | not a workflow mutation; see gate-140-r5-cfg-any.log for the padding proof
+
+## counters
+rows=31 attack=16 control=8 absence=4 limit=2
+matched_attack=3 matched_control=7 matched_absence=4 matched_limit=1
+mismatch_rows=R1,R2,R3,R4,R4b,R5,R5b,R6,R6b,R7,R8,R8b,R9,I1,L2
+restore_failures=0
+finished: 2026-12-04T08:56:12.493Z
+workflow_dirty_after_battery=0
