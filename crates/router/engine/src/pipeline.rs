@@ -382,6 +382,16 @@ fn select_negotiation_candidate(
     }
 }
 
+/// The violations of a pass's `routes` against the board they were routed on. `board` must be the
+/// original board: a working copy already holds `routes` as existing copper, so every pair of new routes
+/// would be checked twice, once as existing copper and once as another inserted route.
+fn final_violations(
+    board: &RoutingBoard,
+    routes: &[RouteItem],
+) -> Vec<humming_router_types::Violation> {
+    validate_routes(board, routes)
+}
+
 fn route_pass(
     board: &RoutingBoard,
     connections: &[humming_router_algorithms::ratsnest::Connection],
@@ -554,7 +564,7 @@ fn route_pass(
         });
     }
 
-    let violations = validate_routes(&working, &routes);
+    let violations = final_violations(board, &routes);
     let unrouted = connections
         .iter()
         .filter(|connection| !routed_ids.contains(&connection.id))
@@ -786,10 +796,63 @@ pub fn route_and_publish(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_ratsnest, find_route_plan, net_rules, optimize_pass, routed_percentage,
-        select_negotiation_candidate, via_stack_for, LayerId, Nm, PassResult, RouteItem,
+        build_ratsnest, final_violations, find_route_plan, net_rules, optimize_pass,
+        routed_percentage, select_negotiation_candidate, via_stack_for, LayerId, Nm, PassResult,
+        RouteItem,
     };
     use humming_router_io::read_dsn;
+
+    #[test]
+    fn final_validation_reports_each_cross_net_violation_once() {
+        let board = read_dsn(include_str!(
+            "../../../../fixtures/router/benchmark/tier-a-crossing.dsn"
+        ))
+        .unwrap();
+        assert!(board.existing_routes.is_empty());
+        let layer = board.pads[0].layers[0];
+        let mm = |value: i64| Nm::from_nm(value * 1_000_000);
+        let track = |id: u64, net: usize, start: (i64, i64), end: (i64, i64)| {
+            RouteItem::Track(humming_router_types::Track {
+                id: humming_router_types::CopperItemId(id),
+                net: board.nets[net].id,
+                layer,
+                start: humming_router_types::Position {
+                    x: mm(start.0),
+                    y: mm(start.1),
+                },
+                end: humming_router_types::Position {
+                    x: mm(end.0),
+                    y: mm(end.1),
+                },
+                width: Nm::from_nm(250_000),
+                fixed: false,
+            })
+        };
+        // Two new routes of different nets crossing at (10, -10).
+        let routes = vec![
+            track(900, 0, (7, -10), (13, -10)),
+            track(901, 1, (10, -12), (10, -8)),
+        ];
+        let violations = final_violations(&board, &routes);
+        let shorts = violations
+            .iter()
+            .filter(|violation| violation.kind == humming_router_types::ViolationKind::Short)
+            .count();
+        // The later route reports the crossing once; the earlier route is checked before the later exists.
+        assert_eq!(shorts, 1, "{violations:?}");
+
+        // What the pass used to do: validate against a board that already holds the routes.
+        let mut working = board.clone();
+        working.existing_routes.extend(routes.iter().cloned());
+        let doubled = humming_router_algorithms::route_insert::validate_routes(&working, &routes)
+            .iter()
+            .filter(|violation| violation.kind == humming_router_types::ViolationKind::Short)
+            .count();
+        assert!(
+            doubled > shorts,
+            "the working board counts the crossing again"
+        );
+    }
 
     #[test]
     fn routed_percentage_handles_empty_partial_and_complete_results() {
