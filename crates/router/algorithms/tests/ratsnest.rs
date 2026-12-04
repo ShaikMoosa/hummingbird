@@ -2,17 +2,67 @@ use humming_router_algorithms::ratsnest::build_ratsnest;
 use humming_router_io::read_dsn;
 use std::collections::BTreeSet;
 
+fn connections_on(board: &humming_router_types::RoutingBoard, name: &str) -> usize {
+    let net = board.nets.iter().find(|net| net.name == name).unwrap();
+    build_ratsnest(board)
+        .unwrap()
+        .iter()
+        .filter(|connection| connection.net == net.id)
+        .count()
+}
+
 #[test]
 fn two_pad_net_produces_one_connection() {
+    let mut board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    board.existing_routes.clear();
+    assert_eq!(connections_on(&board, "VCC"), 1);
+}
+
+#[test]
+fn pads_already_joined_by_existing_copper_need_no_connection() {
+    // The fixture's wiring already runs a VCC track from one VCC pad to the other.
     let board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    assert!(!board.existing_routes.is_empty());
+    assert_eq!(connections_on(&board, "VCC"), 0);
+
+    let mut unrouted = board.clone();
+    unrouted.existing_routes.clear();
+    assert_eq!(connections_on(&unrouted, "VCC"), 1);
+}
+
+#[test]
+fn existing_copper_of_another_net_does_not_join_pads() {
+    let mut board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    let vcc = board.nets.iter().find(|net| net.name == "VCC").unwrap().id;
+    let gnd = board.nets.iter().find(|net| net.name == "GND").unwrap().id;
+    for route in &mut board.existing_routes {
+        if let humming_router_types::RouteItem::Track(track) = route {
+            if track.net == vcc {
+                track.net = gnd;
+            }
+        }
+    }
+    assert_eq!(connections_on(&board, "VCC"), 1);
+}
+
+#[test]
+fn collinear_pads_still_get_a_spanning_tree() {
+    // Five pads in a row triangulate to nothing, so the Delaunay-only MST must fall back to all pairs.
+    let mut board = read_dsn(include_str!("../../../../fixtures/router/ratsnest.dsn")).unwrap();
+    let net = board.nets[0].clone();
+    for (index, id) in net.pads.iter().enumerate() {
+        let pad = board.pads.iter_mut().find(|pad| pad.id == *id).unwrap();
+        pad.position.x = humming_router_types::Nm::from_nm(2_000_000 + index as i64 * 2_540_000);
+        pad.position.y = humming_router_types::Nm::from_nm(-10_000_000);
+    }
+    assert!(net.pads.len() > 3);
     let connections = build_ratsnest(&board).unwrap();
-    let net = board.nets.iter().find(|net| net.name == "VCC").unwrap();
     assert_eq!(
         connections
             .iter()
             .filter(|connection| connection.net == net.id)
             .count(),
-        1
+        net.pads.len() - 1
     );
 }
 

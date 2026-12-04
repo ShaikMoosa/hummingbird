@@ -54,7 +54,7 @@ fn track_shape(track: &Track) -> Shape {
     )
 }
 
-fn route_shape(route: &RouteItem, board: &RoutingBoard) -> Option<Shape> {
+pub(crate) fn route_shape(route: &RouteItem, board: &RoutingBoard) -> Option<Shape> {
     match route {
         RouteItem::Track(track) => Some(track_shape(track)),
         RouteItem::Via(via) => board
@@ -70,7 +70,7 @@ fn route_shape(route: &RouteItem, board: &RoutingBoard) -> Option<Shape> {
     }
 }
 
-fn route_layers(route: &RouteItem, board: &RoutingBoard) -> Option<Vec<LayerId>> {
+pub(crate) fn route_layers(route: &RouteItem, board: &RoutingBoard) -> Option<Vec<LayerId>> {
     match route {
         RouteItem::Track(track) => Some(vec![track.layer]),
         RouteItem::Via(via) => board

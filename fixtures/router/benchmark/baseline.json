@@ -44,10 +44,10 @@
     "two-layer": {
       "unrouted": 0,
       "drcErrors": 0,
-      "traceLengthNm": 23204000,
+      "traceLengthNm": 0,
       "vias": 0,
-      "bends": 4,
-      "score": 23604000
+      "bends": 0,
+      "score": 0
     }
   }
 }
