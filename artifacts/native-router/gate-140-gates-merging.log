@@ -1,0 +1,38 @@
+tree: fe943fc
+start: 2026-12-04T05:33:00Z
+modified_tracked=0 created=3
+
+== 1. cargo test --workspace ==
+exit=0 targets=34 passed=198 failed=0
+
+== 2. cargo clippy --workspace --all-targets -- -D warnings ==
+exit=0 warnings=0
+
+== 3. npm test (workspace Rust + release builds + node suite) ==
+exit=0 seconds=59
+npm test node suite: tests=147 pass=145 fail=0 skipped=2
+npm test rust: passed=198 failed=0
+
+== 4. npm run web:test ==
+exit=0 [2m Test Files [22m [1m[32m13 passed[39m[22m[90m (13)[39m [2m      Tests [22m [1m[32m35 passed[39m[22m[90m (35)[39m 
+
+== 5. strict tsc over seam + helpers + guards (no repo gate covers tests/) ==
+exit=0 errors=0
+    
+
+== 6. isolation guard still green with the new test file present ==
+exit=0 ok=9 not_ok=0
+writers_found_by_the_same_scan_the_guard_runs=tests/agent-live.test.ts tests/agent-orchestrator.test.ts tests/jobs.test.ts tests/workspace-isolation.test.ts
+
+== 7. ticket Done-when items, read from the committed tree ==
+npm_test_workspace=1 (1 = step 1 of the default gate)
+ci_cargo_test_steps=1 narrowed=0
+ci_clippy_step=1
+member_lock_tracked=0 (0 = deleted)
+engine_only_count_see_gate140_repro_log=2 workspace_rust_tests_now=198
+router_suites=17 integration test files across 6 crates
+
+== tree after ==
+modified_tracked=0 created=3
+fixture_diff=clean
+end: 2026-12-04T05:35:09Z

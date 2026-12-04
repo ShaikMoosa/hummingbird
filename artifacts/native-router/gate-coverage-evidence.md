@@ -71,6 +71,8 @@ Three commits, one per defect the ticket names:
 
 G3, G4, G6 and G8 are the rows that matter most: they fail on an absence, not on a string, so the guard cannot be satisfied by deleting the thing it checks. G8 specifically is what makes test 4 non-vacuous — "every clippy step is workspace-wide" is true of a workflow that has no clippy step at all, which is exactly what this repository's CI looked like before `4e41893`.
 
+One label in the log is wrong and worth naming rather than leaving: `gate-140-guard.log` prints `G11 deny_left=0 (0 = step deleted)`, but the G11 mutation removes `-- -D warnings` from a clippy step that is still present — the parenthetical should read "flag removed", and G8 is the step-deletion row. The measured value (`deny_left=0`) is what the mutation was meant to produce.
+
 `created=3` in the before and after lines is the three untracked local directories (`research/`, `.qoder/`, `docs/reviews/`), not files the run made; the number is quoted so a change in it is visible.
 
 ## The lint claim in the release evidence could not be checked
@@ -96,6 +98,14 @@ G3, G4, G6 and G8 are the rows that matter most: they fail on an absence, not on
 
 Ticket items read back from the committed tree, not from the diff: `npm_test_workspace=1`, `ci_cargo_test_steps=1 narrowed=0`, `ci_clippy_step=1`, `member_lock_tracked=0`, `router_suites=17` integration files across 6 crates, and the workspace still reporting 198 passed. The Done-when line — "`npm test` output shows all router crate test suites running" — is the `npm test rust: passed=198 failed=0` row: the 196 tests outside `crates/engine` now arrive through the default gate.
 
+## Re-run on the tree being merged
+
+A green run only proves the tree it ran on, and two documentation commits (`c846fb1`, `fe943fc`) followed `4e41893`. `gate-140-gates-merging.log` re-runs the same seven sections on `fe943fc`, 05:33:00Z → 05:35:09Z, and every number comes back the same: workspace `exit=0 targets=34 passed=198 failed=0`, clippy `exit=0 warnings=0`, `npm test` `exit=0` in 59 s with **147 Node tests: 145 passed, 0 failed, 2 opt-in skipped** and `npm test rust: passed=198 failed=0`, web `13 passed (13)` / `Tests 35 passed (35)`, strict `tsc` `errors=0`, isolation guard `ok=9 not_ok=0`, Done-when items `npm_test_workspace=1 / ci_cargo_test_steps=1 narrowed=0 / ci_clippy_step=1 / member_lock_tracked=0 / router_suites=17`, and `modified_tracked=0 created=3` with `fixture_diff=clean` at both ends. Neither file the guard reads changed: `tests/gate-coverage.test.ts` and the workflow still hash to the md5s quoted above, which is why the mutation table needed no re-run.
+
+One row does differ, and it is a diagnostic rather than a gate. The first battery printed an empty `writers_discovered=` because it grepped the isolation guard's TAP output for file names the guard never prints on a passing run. The re-run asks the question directly by running the guard's own scan (`WRITE_TRIGGERS`, `tests/workspace-isolation.test.ts:169`) against `tests/`, which finds `tests/agent-live.test.ts`, `tests/agent-orchestrator.test.ts`, `tests/jobs.test.ts` and the guard itself. That is the non-vacuity half of what SMO-180 established: the scan finds the three writers it must find, so the guard is not green because it looked at nothing.
+
+`gate-140-npmtest.log` is the Done-when line read off `npm test` itself rather than counted afterwards. The run names 34 targets, 25 of them router targets (`types` 2, `geometry` 2, `algorithms` 10, `io` 3, `engine` 3, `cli` 5), and lists 17 integration suite files — `cli.rs core.rs differential.rs expansion.rs fanout.rs geometry.rs layers.rs native-route.rs optimizer.rs pipeline.rs ratsnest.rs ripup.rs roundtrip.rs search.rs sexpr.rs validate.rs zones.rs` — at `npm_test_exit=0` with `counters: ignored=0 passed=198 failed=0` and the tree clean before and after. The 27 `Running` lines split 2 + 25, and the 7 `Doc-tests` lines name all seven crates.
+
 ## Limits
 
 - The guard is a text scan of `run:` lines in `.github/workflows/*.yml`. G7 is written to pass through it: arguments to a third-party action are outside this repository and outside the scan.
@@ -116,6 +126,8 @@ Ticket items read back from the committed tree, not from the diff: `npm_test_wor
 | `gate-140-probe.log` | `693b44f` | the fixed gate catching the same five probes, fail-fast and `--no-fail-fast` |
 | `gate-140-guard.log` | `4e41893` | G0–G11 with the mutation-landed lines and before/after dirtiness |
 | `gate-140-gates.log` | `4e41893` | the full battery: workspace test, clippy, `npm test`, web tests, strict tsc, isolation guard, ticket items |
+| `gate-140-gates-merging.log` | `fe943fc` | the same battery re-run on the tree being merged, with the writer-discovery row replaced by a scan that can actually answer it |
+| `gate-140-npmtest.log` | `fe943fc` | `npm test`'s own target list: 34 targets, 17 router suite files named, 198 passed, 0 failed |
 | `clippy-workspace.log` | `4e41893` | workspace clippy after `cargo clean -p` on all seven packages |
 
 The superseded five-row guard table (tree `693b44f`) is not committed here on purpose: it measured a guard that no longer exists, and a stale log beside a corrected table is how SMO-180's round 2 published two wrong cells.
