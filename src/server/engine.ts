@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { engineBinary, repoRoot, runEngine } from '../engine/client.ts';
 import { UnknownProjectError } from './errors.ts';
@@ -126,6 +126,8 @@ export async function renderPcbPreviews(pcbPath: string, stagingDir: string, sig
 /** Move previews rendered by `renderPcbPreviews` over the published ones. Each rename replaces one file whole. */
 export function publishPcbPreviews(stagingDir: string): void {
   const previewDir = join(workspaceRoot(), 'apps', 'web', 'public', 'reference');
+  // The exporter used to write here directly and created the folder; a rename needs it to exist already.
+  mkdirSync(/* turbopackIgnore: true */ previewDir, { recursive: true });
   for (const preview of PCB_PREVIEWS) {
     renameSync(/* turbopackIgnore: true */ join(stagingDir, preview.name), join(previewDir, preview.name));
   }

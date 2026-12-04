@@ -1,9 +1,9 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getJob, JOB_RETENTION_MS, MAX_FINISHED_JOBS, pruneJobs, startBuildJob, type JobStage } from '../src/server/jobs.ts';
-import type { ProjectWorkspace } from '../src/server/engine.ts';
+import { publishPcbPreviews, type ProjectWorkspace } from '../src/server/engine.ts';
 import { withProjectLock } from '../src/server/locks.ts';
 import { createIsolatedWorkspace } from './helpers/isolated-workspace.ts';
 
@@ -147,6 +147,18 @@ test('a build job started inside a project-lock hold waits for that hold to end'
 
 test('unknown projects cannot start build jobs', () => {
   assert.throws(() => startBuildJob('../private', async () => result), /Unknown project/);
+});
+
+test('publishing previews creates the preview folder when it is missing', () => {
+  const previewDir = join(workspace.root, 'apps', 'web', 'public', 'reference');
+  const staging = mkdtempSync(join(workspace.root, 'staging-'));
+  writeFileSync(join(staging, 'pcb-front.svg'), '<svg id="front"/>');
+  writeFileSync(join(staging, 'pcb-back.svg'), '<svg id="back"/>');
+  rmSync(previewDir, { recursive: true, force: true });
+  publishPcbPreviews(staging);
+  assert.equal(readFileSync(join(previewDir, 'pcb-front.svg'), 'utf8'), '<svg id="front"/>');
+  assert.equal(readFileSync(join(previewDir, 'pcb-back.svg'), 'utf8'), '<svg id="back"/>');
+  rmSync(staging, { recursive: true, force: true });
 });
 
 test('real build and route job completes with zero DRC errors', {
