@@ -731,9 +731,9 @@ pub fn route(
         vias,
         bends: count_bends(&routes),
         wall_ms: started.elapsed().as_millis() as u64,
-        cpu_ms: started.elapsed().as_millis() as u64,
-        peak_memory_bytes: 0,
-        allocations: 0,
+        cpu_ms: None,
+        peak_memory_bytes: None,
+        allocations: None,
     };
     let reproducibility = Reproducibility {
         input_hash,

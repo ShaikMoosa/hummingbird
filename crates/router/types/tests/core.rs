@@ -35,3 +35,15 @@ fn default_config_is_deterministic_and_bounded() {
     assert_eq!(config.passes, 3);
     assert_eq!(config.stop_policy, StopPolicy::CompleteOrBudget);
 }
+
+#[test]
+fn unmeasured_resource_metrics_serialize_as_null_not_zero() {
+    let json = serde_json::to_value(RoutingMetrics::default()).unwrap();
+    for field in ["cpuMs", "peakMemoryBytes", "allocations"] {
+        assert!(
+            json[field].is_null(),
+            "{field} should be null until measured: {json}"
+        );
+    }
+    assert_eq!(json["wallMs"], 0);
+}

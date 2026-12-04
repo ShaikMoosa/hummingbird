@@ -45,7 +45,10 @@ export interface NativeRoutingResult {
     vias: number;
     bends: number;
     wallMs: number;
-    cpuMs: number;
+    /** `null` until measured; the router does not measure CPU time, memory or allocations itself. */
+    cpuMs: number | null;
+    peakMemoryBytes: number | null;
+    allocations: number | null;
   };
   reproducibility: {
     inputHash: string;
