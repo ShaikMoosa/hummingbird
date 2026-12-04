@@ -25,28 +25,131 @@ export interface ToolSpec {
   name: string;
   description: string;
   write: boolean;
+  parameters: ToolSchema;
 }
 
-export const TOOL_SPECS: ToolSpec[] = [
-  { name: 'engine_status', description: 'Read engine/KiCad/project readiness.', write: false },
-  { name: 'parts_search', description: 'Search the LCSC parts catalog.', write: false },
-  { name: 'plan_read', description: 'Read the current design plan.', write: false },
-  { name: 'plan_propose', description: 'Propose validated plan edits; requires approval.', write: true },
-  { name: 'schematic_regenerate', description: 'Rebuild schematic and refresh preview; requires approval.', write: true },
-  { name: 'run_erc', description: 'Run schematic ERC.', write: false },
-  { name: 'run_drc', description: 'Run PCB DRC.', write: false },
-  { name: 'build_route', description: 'Start a build/route/verify job; requires approval.', write: true },
-  { name: 'export', description: 'Export manufacturing files; requires approval.', write: true },
-];
+/** The subset of JSON Schema the adapters pass through verbatim, so the model sees what the validator enforces. */
+export interface ToolSchema {
+  type: 'object';
+  properties: Record<string, Record<string, unknown>>;
+  required?: string[];
+  additionalProperties: false;
+}
 
+const IDENTIFIER_PATTERN = /^[A-Za-z0-9_+-]+$/;
+export const MAX_PLAN_REF = 32;
+const MAX_PLAN_TEXT = 64;
+const MAX_BOARD_MM = 200;
+
+/** Declared before the specs that advertise them, so a schema can never quote a bound the validator has not set. */
+export const MAX_PROPOSAL_EDITS = 50;
+export const MAX_PARTS_QUERY_CHARS = 200;
+export const MAX_PARTS_LIMIT = 50;
 const EXPORT_FORMATS = ['kicad', 'gerbers', 'bom', 'cpl', 'schematic-pdf'];
 const NO_ARG_TOOLS = ['engine_status', 'plan_read', 'schematic_regenerate', 'run_erc', 'run_drc', 'build_route'];
+
+function noArgs(): ToolSchema {
+  return { type: 'object', properties: {}, required: [], additionalProperties: false };
+}
+
+const refField = (description: string): Record<string, unknown> => ({
+  type: 'string',
+  pattern: IDENTIFIER_PATTERN.source,
+  maxLength: MAX_PLAN_REF,
+  description,
+});
+const textField: Record<string, unknown> = { type: 'string', minLength: 1, maxLength: MAX_PLAN_TEXT };
+const coordField: Record<string, unknown> = { type: 'number', minimum: 0, maximum: MAX_BOARD_MM };
+const sizeField: Record<string, unknown> = { type: 'number', exclusiveMinimum: 0, maximum: MAX_BOARD_MM };
+
+/**
+ * One table owns the fields each plan edit accepts. `checkPlanEdit` rejects anything outside it and the
+ * advertised schema lists exactly it, so a new op cannot be validated without also being described.
+ */
+export const PLAN_EDIT_KEYS: Record<PlanEdit['op'], string[]> = {
+  set_value: ['op', 'ref', 'value'],
+  set_position: ['op', 'ref', 'x', 'y'],
+  add_component: ['op', 'ref', 'value'],
+  remove_component: ['op', 'ref'],
+  add_net: ['op', 'name'],
+  rename_net: ['op', 'from', 'to'],
+  set_board: ['op', 'width', 'height'],
+};
+
+const PLAN_EDIT_FIELDS: Record<PlanEdit['op'], Record<string, Record<string, unknown>>> = {
+  set_value: { op: { type: 'string', const: 'set_value' }, ref: refField('reference of a component already in the plan'), value: textField },
+  set_position: { op: { type: 'string', const: 'set_position' }, ref: refField('reference of a component already in the plan'), x: coordField, y: coordField },
+  add_component: { op: { type: 'string', const: 'add_component' }, ref: refField('reference that is not used yet'), value: textField },
+  remove_component: { op: { type: 'string', const: 'remove_component' }, ref: refField('reference of a component already in the plan') },
+  add_net: { op: { type: 'string', const: 'add_net' }, name: refField('net name that is not used yet') },
+  rename_net: { op: { type: 'string', const: 'rename_net' }, from: refField('net name already in the plan'), to: refField('net name that is not used yet') },
+  set_board: { op: { type: 'string', const: 'set_board' }, width: sizeField, height: sizeField },
+};
+
+const EDIT_VARIANTS = (Object.keys(PLAN_EDIT_KEYS) as PlanEdit['op'][]).map((op) => ({
+  type: 'object',
+  properties: PLAN_EDIT_FIELDS[op],
+  required: PLAN_EDIT_KEYS[op],
+  additionalProperties: false,
+}));
+
+export const TOOL_SPECS: ToolSpec[] = [
+  { name: 'engine_status', description: 'Read engine/KiCad/project readiness.', write: false, parameters: noArgs() },
+  {
+    name: 'parts_search',
+    description: 'Search the LCSC parts catalog.',
+    write: false,
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', minLength: 1, maxLength: MAX_PARTS_QUERY_CHARS, description: 'text to search the catalog for' },
+        limit: { type: 'integer', minimum: 1, maximum: MAX_PARTS_LIMIT, description: 'maximum results to return' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  { name: 'plan_read', description: 'Read the current design plan.', write: false, parameters: noArgs() },
+  {
+    name: 'plan_propose',
+    description: 'Propose validated plan edits; requires approval.',
+    write: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        edits: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_PROPOSAL_EDITS,
+          items: { oneOf: EDIT_VARIANTS },
+        },
+      },
+      required: ['edits'],
+      additionalProperties: false,
+    },
+  },
+  { name: 'schematic_regenerate', description: 'Rebuild schematic and refresh preview; requires approval.', write: true, parameters: noArgs() },
+  { name: 'run_erc', description: 'Run schematic ERC.', write: false, parameters: noArgs() },
+  { name: 'run_drc', description: 'Run PCB DRC.', write: false, parameters: noArgs() },
+  { name: 'build_route', description: 'Start a build/route/verify job; requires approval.', write: true, parameters: noArgs() },
+  {
+    name: 'export',
+    description: 'Export manufacturing files; requires approval.',
+    write: true,
+    parameters: {
+      type: 'object',
+      properties: { format: { type: 'string', enum: EXPORT_FORMATS, description: 'manufacturing artifact to produce' } },
+      required: ['format'],
+      additionalProperties: false,
+    },
+  },
+];
 
 export function isWrite(name: string): boolean {
   return TOOL_SPECS.find((t) => t.name === name)?.write ?? false;
 }
 
-interface Plan {
+export interface Plan {
   name: string;
   board: { width: number; height: number; layers: number };
   nets: string[];
@@ -58,19 +161,24 @@ export function readPlan(project: ProjectWorkspace): Plan {
 }
 
 function isIdentifier(value: unknown): value is string {
-  return typeof value === 'string' && /^[A-Za-z0-9_+-]+$/.test(value);
+  return typeof value === 'string' && value.length <= MAX_PLAN_REF && IDENTIFIER_PATTERN.test(value);
 }
 
 function isBoundedString(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 64;
+  return typeof value === 'string' && value.length > 0 && value.length <= MAX_PLAN_TEXT;
 }
 
 // Board outlines are capped at 200 mm by set_board, so placements must stay inside that frame.
 function isBoardCoordinate(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 200;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= MAX_BOARD_MM;
 }
 
-function validateEdit(edit: unknown, plan: Plan): string | null {
+function hasUnexpectedField(edit: Record<string, unknown>, op: PlanEdit['op']): boolean {
+  return Object.keys(edit).some((key) => !PLAN_EDIT_KEYS[op].includes(key));
+}
+
+/** The rules a single plan edit must satisfy, judged against the plan it would be applied to. */
+export function checkPlanEdit(plan: Plan, edit: unknown): string | null {
   if (!edit || typeof edit !== 'object') return 'edit must be an object';
   const e = edit as Record<string, unknown>;
   const refs = new Set(plan.components.map((c) => c.ref));
@@ -79,35 +187,37 @@ function validateEdit(edit: unknown, plan: Plan): string | null {
     case 'set_value':
       if (!isIdentifier(e.ref) || !refs.has(e.ref)) return 'set_value ref must exist';
       if (!isBoundedString(e.value)) return 'set_value value must be a short non-empty string';
-      if (Object.keys(e).some((k) => !['op', 'ref', 'value'].includes(k))) return 'set_value has unexpected fields';
+      if (hasUnexpectedField(e, 'set_value')) return 'set_value has unexpected fields';
       return null;
     case 'set_position':
       if (!isIdentifier(e.ref) || !refs.has(e.ref)) return 'set_position ref must exist';
       if (!isBoardCoordinate(e.x) || !isBoardCoordinate(e.y)) return 'set_position x/y must be coordinates within the board';
-      if (Object.keys(e).some((k) => !['op', 'ref', 'x', 'y'].includes(k))) return 'set_position has unexpected fields';
+      if (hasUnexpectedField(e, 'set_position')) return 'set_position has unexpected fields';
       return null;
     case 'add_component':
       if (!isIdentifier(e.ref) || refs.has(e.ref)) return 'add_component ref must be new';
       if (!isBoundedString(e.value)) return 'add_component value must be a short non-empty string';
-      if (Object.keys(e).some((k) => !['op', 'ref', 'value'].includes(k))) return 'add_component has unexpected fields';
+      if (hasUnexpectedField(e, 'add_component')) return 'add_component has unexpected fields';
       return null;
     case 'remove_component':
       if (!isIdentifier(e.ref) || !refs.has(e.ref)) return 'remove_component ref must exist';
-      if (Object.keys(e).some((k) => !['op', 'ref'].includes(k))) return 'remove_component has unexpected fields';
+      if (hasUnexpectedField(e, 'remove_component')) return 'remove_component has unexpected fields';
       return null;
     case 'add_net':
       if (!isIdentifier(e.name) || nets.has(e.name)) return 'add_net name must be new';
-      if (Object.keys(e).some((k) => !['op', 'name'].includes(k))) return 'add_net has unexpected fields';
+      if (hasUnexpectedField(e, 'add_net')) return 'add_net has unexpected fields';
       return null;
     case 'rename_net':
       if (!isIdentifier(e.from) || !nets.has(e.from)) return 'rename_net from must exist';
       if (!isIdentifier(e.to) || nets.has(e.to)) return 'rename_net to must be new';
-      if (Object.keys(e).some((k) => !['op', 'from', 'to'].includes(k))) return 'rename_net has unexpected fields';
+      if (hasUnexpectedField(e, 'rename_net')) return 'rename_net has unexpected fields';
       return null;
     case 'set_board':
-      if (typeof e.width !== 'number' || typeof e.height !== 'number') return 'set_board width/height must be numbers';
-      if (e.width <= 0 || e.height <= 0 || e.width > 200 || e.height > 200) return 'set_board dimensions out of range';
-      if (Object.keys(e).some((k) => !['op', 'width', 'height'].includes(k))) return 'set_board has unexpected fields';
+      // `NaN <= MAX_BOARD_MM` is false and `NaN > 0` is false, so the range check below cannot see it.
+      if (typeof e.width !== 'number' || typeof e.height !== 'number') return 'set_board width/height must be finite numbers';
+      if (!Number.isFinite(e.width) || !Number.isFinite(e.height)) return 'set_board width/height must be finite numbers';
+      if (e.width <= 0 || e.height <= 0 || e.width > MAX_BOARD_MM || e.height > MAX_BOARD_MM) return 'set_board dimensions out of range';
+      if (hasUnexpectedField(e, 'set_board')) return 'set_board has unexpected fields';
       return null;
     default:
       return `unsupported edit op: ${String(e.op)}`;
@@ -116,16 +226,33 @@ function validateEdit(edit: unknown, plan: Plan): string | null {
 
 export type ValidationResult = { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
 
-export const MAX_PROPOSAL_EDITS = 50;
-export const MAX_PARTS_QUERY_CHARS = 200;
+/**
+ * The rules a proposal must satisfy before its edits are judged against a plan: no filesystem read is
+ * needed, so a call the model shaped wrongly is answered with an error the model can act on.
+ */
+export function checkProposalShape(edits: unknown): string | null {
+  if (!Array.isArray(edits) || edits.length === 0) return 'plan_propose edits must be a non-empty array';
+  if (edits.length > MAX_PROPOSAL_EDITS) return `plan_propose accepts at most ${MAX_PROPOSAL_EDITS} edits`;
+  return null;
+}
 
-export function validatePlanEdits(edits: unknown[], project: ProjectWorkspace): string | null {
-  const plan = readPlan(project);
-  for (const edit of edits) {
-    const error = validateEdit(edit, plan);
+/**
+ * Every rule a `plan_propose` call must satisfy, with the plan passed in rather than read here.
+ * Reading the shared plan file inside these checks would make the rules depend on which test process
+ * happens to be rewriting it, so the caller decides which plan a proposal is judged against.
+ */
+export function checkProposal(plan: Plan, edits: unknown): string | null {
+  const shape = checkProposalShape(edits);
+  if (shape) return shape;
+  for (const edit of edits as unknown[]) {
+    const error = checkPlanEdit(plan, edit);
     if (error) return error;
   }
   return null;
+}
+
+export function validatePlanEdits(edits: unknown[], project: ProjectWorkspace): string | null {
+  return checkProposal(readPlan(project), edits);
 }
 
 // A proposal is validated when it is made and applied later, so the plan is checked again at apply time.
@@ -144,9 +271,11 @@ export function validateToolCall(name: string, args: unknown, projectId = 'refer
     return { ok: true, args: {} };
   }
   if (name === 'parts_search') {
-    if (typeof a.query !== 'string') return { ok: false, error: 'parts_search query must be a string' };
+    if (typeof a.query !== 'string' || a.query.length === 0) return { ok: false, error: 'parts_search query must be a non-empty string' };
     if (a.query.length > MAX_PARTS_QUERY_CHARS) return { ok: false, error: `parts_search query is at most ${MAX_PARTS_QUERY_CHARS} characters` };
-    if (a.limit !== undefined && (typeof a.limit !== 'number' || a.limit > 50 || a.limit < 1)) return { ok: false, error: 'parts_search limit must be 1..50' };
+    if (a.limit !== undefined && (typeof a.limit !== 'number' || !Number.isInteger(a.limit) || a.limit > MAX_PARTS_LIMIT || a.limit < 1)) {
+      return { ok: false, error: `parts_search limit must be a whole number from 1 to ${MAX_PARTS_LIMIT}` };
+    }
     if (Object.keys(a).some((k) => !['query', 'limit'].includes(k))) return { ok: false, error: 'parts_search has unexpected fields' };
     return { ok: true, args: a };
   }
@@ -156,14 +285,11 @@ export function validateToolCall(name: string, args: unknown, projectId = 'refer
     return { ok: true, args: a };
   }
   if (name === 'plan_propose') {
-    if (!Array.isArray(a.edits) || a.edits.length === 0) return { ok: false, error: 'plan_propose edits must be a non-empty array' };
-    if (a.edits.length > MAX_PROPOSAL_EDITS) return { ok: false, error: `plan_propose accepts at most ${MAX_PROPOSAL_EDITS} edits` };
     if (Object.keys(a).some((k) => k !== 'edits')) return { ok: false, error: 'plan_propose has unexpected fields' };
-    const plan = readPlan(resolveProject(projectId));
-    for (const edit of a.edits) {
-      const error = validateEdit(edit, plan);
-      if (error) return { ok: false, error };
-    }
+    const shape = checkProposalShape(a.edits);
+    if (shape) return { ok: false, error: shape };
+    const error = checkProposal(readPlan(resolveProject(projectId)), a.edits);
+    if (error) return { ok: false, error };
     return { ok: true, args: a };
   }
   return { ok: false, error: `unhandled tool: ${name}` };

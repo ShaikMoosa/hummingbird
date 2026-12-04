@@ -85,14 +85,26 @@ push the earlier turns out of the window. The transcript is never part of the `/
 a turn that is cancelled or replaced commits nothing, so a late model or approval reply cannot leak into the
 next turn's context.
 
+Each tool is advertised to the model with the same closed JSON Schema the server enforces, so a shape the
+validator would reject is never offered as an option. Argument-free tools advertise no properties and reject
+any argument; `parts_search` states the query length cap and the limit range; `export` states the format
+allowlist as an enum; `plan_propose` declares one object per edit op, and the fields each op accepts come from
+a single table that both the schema and the validator read. Numeric bounds are shared constants, so a schema
+cannot advertise a limit the validator does not enforce. Board dimensions must be finite numbers: `NaN` passes
+a range test because every comparison with it is false. A `plan_propose` call whose batch is malformed is
+rejected from the schema rules alone, before the plan file is read, so a half-written plan cannot turn a
+rejection the model can correct into a failed turn. Two limits are deliberate: provider `strict`
+mode is not requested because compatible providers implement it differently, and whether a reference or net
+exists in the plan cannot be stated in JSON Schema, so that stays a server-side check.
+
 Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pdf`. The manufacturing ZIP includes Gerbers, Excellon drill, BOM, CPL, and a manifest. 3D STEP is explicitly unavailable in this milestone.
 
 ## Verification
 
-Verified on 2026-12-03 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
+Verified on 2026-12-04 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
 
 - Rust workspace tests (198) and strict Clippy passed.
-- 120 Node engine/benchmark/agent tests ran: 118 passed, 2 opt-in tests (real job, live agent) skipped in the default suite.
+- 132 Node engine/benchmark/agent tests ran: 130 passed, 2 opt-in tests (real job, live agent) skipped in the default suite.
 - 35 web tests across 13 files passed.
 - Production build passed.
 - Production dependency audit reported 0 vulnerabilities.
