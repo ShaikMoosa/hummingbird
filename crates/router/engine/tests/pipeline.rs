@@ -33,10 +33,18 @@ fn fixture(name: &str) -> RoutingBoard {
     read_dsn(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
+/// A not-yet-existing output path inside a fresh directory of its own. Tests run in parallel, and
+/// publication stages beside its output, so each needs a parent no other test writes to: otherwise one
+/// test's in-flight `.humming-stage-*` dir shows up in another's leftover check.
 fn temp_dir(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!("humming-engine-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    path
+    let parent = std::env::temp_dir().join(format!("humming-engine-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&parent);
+    std::fs::create_dir_all(&parent).unwrap();
+    parent.join("out")
+}
+
+fn remove_test_dir(path: &Path) {
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
 
 #[test]
@@ -212,7 +220,7 @@ fn staged_results_are_atomically_published() {
                 .starts_with(".humming-stage-")
         });
     assert!(!staging);
-    let _ = std::fs::remove_dir_all(final_dir);
+    remove_test_dir(&final_dir);
 }
 
 #[test]
@@ -254,7 +262,7 @@ fn an_incomplete_result_is_refused_and_the_previous_output_survives() {
         })
         .count();
     assert_eq!(leftovers, 0);
-    let _ = std::fs::remove_dir_all(final_dir);
+    remove_test_dir(&final_dir);
 }
 
 #[test]
@@ -281,7 +289,7 @@ fn a_failed_staging_write_leaves_no_staging_dir() {
 
     assert!(staged.is_err());
     assert_eq!(std::fs::read_dir(&parent).unwrap().count(), 0);
-    let _ = std::fs::remove_dir_all(parent);
+    remove_test_dir(&parent);
 }
 
 #[test]
@@ -300,5 +308,5 @@ fn best_effort_publishes_an_incomplete_result() {
     .unwrap();
     assert!(!result.unrouted.is_empty());
     assert!(final_dir.join("routed.ses").exists());
-    let _ = std::fs::remove_dir_all(final_dir);
+    remove_test_dir(&final_dir);
 }
