@@ -2,7 +2,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
-import { getJob, startBuildJob, type JobStage } from '../src/server/jobs.ts';
+import { getJob, JOB_RETENTION_MS, MAX_FINISHED_JOBS, pruneJobs, startBuildJob, type JobStage } from '../src/server/jobs.ts';
 import type { ProjectWorkspace } from '../src/server/engine.ts';
 import { createIsolatedWorkspace } from './helpers/isolated-workspace.ts';
 
@@ -75,6 +75,57 @@ test('build job failures retain a bounded useful error', async () => {
   assert.equal(failed.stage, 'failed');
   assert.match(failed.error ?? '', /Native routing failed/);
   assert.ok((failed.error?.length ?? 0) <= 2000);
+});
+
+test('a hung build job times out as failed, is aborted, and releases the project', async () => {
+  let aborted = false;
+  const hung = startBuildJob('reference', (_project, setStage, signal) => {
+    setStage('routing');
+    signal.addEventListener('abort', () => { aborted = true; });
+    return new Promise(() => {});
+  }, { timeoutMs: 200 });
+  const failed = await waitForStage(hung.id, ['failed', 'completed']);
+  assert.equal(failed.stage, 'failed');
+  assert.match(failed.error ?? '', /timed out/);
+  assert.ok(failed.finishedAt);
+  assert.ok(aborted, 'the executor should be told to stop');
+
+  const next = startBuildJob('reference', async () => result);
+  assert.notEqual(next.id, hung.id, 'a timed-out job must not block the next build');
+  assert.equal((await waitForStage(next.id, ['completed', 'failed'])).stage, 'completed');
+});
+
+test('a late result from a timed-out job does not overwrite its failure', async () => {
+  let finishLate!: () => void;
+  const late = new Promise<void>((resolve) => { finishLate = resolve; });
+  const job = startBuildJob('reference', async () => {
+    await late;
+    return result;
+  }, { timeoutMs: 100 });
+  await waitForStage(job.id, ['failed']);
+  finishLate();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(getJob(job.id)?.stage, 'failed');
+  assert.equal(getJob(job.id)?.result, undefined);
+});
+
+test('finished jobs are pruned after the retention window and beyond the cap', async () => {
+  const job = startBuildJob('reference', async () => result);
+  await waitForStage(job.id, ['completed']);
+  pruneJobs(Date.now());
+  assert.ok(getJob(job.id), 'a fresh result stays readable');
+  pruneJobs(Date.now() + JOB_RETENTION_MS + 1);
+  assert.equal(getJob(job.id), null, 'an expired result is dropped');
+
+  const ids: string[] = [];
+  for (let i = 0; i < MAX_FINISHED_JOBS + 5; i += 1) {
+    const each = startBuildJob('reference', async () => result);
+    await waitForStage(each.id, ['completed']);
+    ids.push(each.id);
+  }
+  pruneJobs();
+  assert.equal(ids.filter((id) => getJob(id)).length, MAX_FINISHED_JOBS);
+  assert.ok(getJob(ids.at(-1)!), 'the newest result is kept');
 });
 
 test('unknown projects cannot start build jobs', () => {

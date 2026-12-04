@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KicadEngine, type DrcResult } from './kicad.ts';
+import { runProcess } from './process.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..');
@@ -13,7 +13,21 @@ const routerBinary = process.env.HUM_ROUTER_BIN ?? join(
   'release',
   process.platform === 'win32' ? 'humming-router.exe' : 'humming-router'
 );
-const python = process.env.KICAD_PYTHON ?? 'C:/Program Files/KiCad/10.0/bin/python.exe';
+/**
+ * KiCad's Python, found the way the Rust engine finds it (`crates/engine/src/paths.rs`): `KICAD_PYTHON`
+ * first, then the stock KiCad 10/9 Windows installs, then the system Python that distro KiCad packages use.
+ */
+export function kicadPython(): string {
+  if (process.env.KICAD_PYTHON) return process.env.KICAD_PYTHON;
+  const candidates = [
+    'C:/Program Files/KiCad/10.0/bin/python.exe',
+    'C:/Program Files/KiCad/9.0/bin/python.exe',
+    '/usr/bin/python3',
+  ];
+  const found = candidates.find((candidate) => existsSync(candidate));
+  if (!found) throw new Error('KiCad python not found; set KICAD_PYTHON.');
+  return found;
+}
 const bridge = join(repoRoot, 'scripts', 'router_bridge.py');
 
 export interface NativeRoutingResult {
@@ -43,17 +57,8 @@ export interface NativeRoutingResult {
   drc: DrcResult;
 }
 
-function run(program: string, args: string[]) {
-  return new Promise<void>((resolve, reject) => {
-    const child = spawn(program, args, { cwd: repoRoot, windowsHide: true });
-    let stderr = '';
-    child.stderr.on('data', (data) => { stderr += data.toString(); });
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${program} ${args.join(' ')} failed (exit ${code}): ${stderr}`));
-    });
-  });
+async function run(program: string, args: string[]): Promise<void> {
+  await runProcess(program, args, { cwd: repoRoot });
 }
 
 export class NativeRouter {
@@ -61,6 +66,7 @@ export class NativeRouter {
     if (!existsSync(routerBinary)) {
       throw new Error(`Native router binary not found at ${routerBinary}. Run: npm run router:build`);
     }
+    const python = kicadPython();
     mkdirSync(dirname(outPath), { recursive: true });
     const work = mkdtempSync(join(tmpdir(), 'humming-native-router-'));
     try {
