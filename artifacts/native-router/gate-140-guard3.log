@@ -1,0 +1,127 @@
+SMO-140 round 3: old-vs-new mutation battery for the hardened gate-coverage guard
+repo: ShaikMoosa/hummingbird   branch: fix/gate-coverage-hardening   base: main 45bd1bf
+battery ran: 2026-12-04T06:23:52Z (mtime of the captured log)
+transcribed: 2026-12-04T06:25:09Z
+host: win32 10.0.26300 x64, Git Bash/MSYS MINGW64_NT-10.0-26300, Node v24.13.0, rustc 1.100.0 (0ef1bc386 2026-11-09)
+
+== method ==
+One row per mutation. Each row: assert the workflow and package.json are pristine (so rows are independent,
+not cumulative), apply one mutation, re-read from disk to prove it landed, run BOTH guards against that same
+tree, then restore and verify the restore byte for byte. Verdicts come from node --test TAP summary lines
+(# tests / # pass / # fail) captured from the child exit status, not from grepping a transcript.
+  old guard = tests/gate-coverage.test.ts as committed on main: blob 4f2440fb4ae21784b63042cea915f5e68c88da7d,
+              sha256(git show main:tests/gate-coverage.test.ts) = 7efe9737632815c8d5da5c25bae40c6f9360899841927e8631326dffbe055a6c.
+              This equals old_guard_sha256 at the end of this file, so the pre-fix guard measured here is the
+              committed file byte for byte, not a reconstruction.
+  new guard = the hardened file, sha256 d13bbc9e7362fa0e011284ad00bef48eb9cb90084d99250dbf98a6f27798806b
+            (blob id recorded in gate-coverage-evidence.md once committed, so a reviewer can recompute it with
+            git show <tree>:<path> | sha256sum rather than hashing a working copy).
+  workflow  = unmodified in every row except during the mutation itself. Committed blob 2eb2709a8ee2856a24a630669291463abd99afbb;
+              working-copy sha256 e2188282af8802e5…
+              The two differ because core.autocrlf=true and there is no .gitattributes, so the checkout carries
+              CRLF while the blob is LF. That is also why round 1 quoted a workflow md5 (0647a67a…) that a
+              reviewer could not reproduce from the repository: it hashed the working copy. Round 3 quotes blob
+              ids and git-show-normalised hashes for exactly that reason.
+
+The point of measuring twice is attribution: a row that is red on both guards says nothing about the new rules,
+and a row that is green on the new guard after being green on the old one is a hole still open. Rows where old
+is GREEN and new is red are the holes the independent review reported, each reproduced against the guard that
+shipped in PR #32 and then closed.
+
+== rows ==
+
+G0 green   tests=7 old=GREEN(fail 0) new=GREEN(fail 0)  modified_tracked=1
+   new-guard failures: none
+M1 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+M2 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+M3 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+M4 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+M5 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo clippy step in CI lints the whole workspace with -D warnings
+M6 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo clippy step in CI lints the whole workspace with -D warnings
+M7 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+M8 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+M9 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: CI runs this guard, so a re-narrowed gate fails in the gate it guards
+M10 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  suites_emptied=17
+   new-guard failures: the workspace still holds Rust tests outside the engine crate
+C11 control tests=7 old=GREEN(fail 0) new=GREEN(fail 0)  
+   new-guard failures: none
+C12 control tests=7 old=red(fail 1) new=GREEN(fail 0)  
+   new-guard failures: none
+C13 control tests=7 old=GREEN(fail 0) new=GREEN(fail 0)  
+   new-guard failures: none
+C14 control tests=7 old=GREEN(fail 0) new=GREEN(fail 0)  stub_files=15 suites_seen_by_floor=32 (17 real + 15 stub)
+   new-guard failures: none
+M20 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: no npm script narrows a cargo test run to one package or manifest
+L18 caught  tests=7 old=red(fail 1) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+L19 caught  tests=7 old=GREEN(fail 0) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+L20 limit   tests=7 old=GREEN(fail 0) new=GREEN(fail 0)  
+   new-guard failures: none
+A15 caught  tests=7 old=red(fail 1) new=red(fail 1)  
+   new-guard failures: every cargo test step in CI runs the whole workspace and is allowed to fail
+A16 caught  tests=7 old=red(fail 1) new=red(fail 1)  
+   new-guard failures: every cargo clippy step in CI lints the whole workspace with -D warnings
+A17 caught  tests=7 old=red(fail 1) new=red(fail 1)  
+   new-guard failures: CI runs this guard, so a re-narrowed gate fails in the gate it guards
+
+== tally ==
+rows=22
+old_green_new_red=12   (holes in the merged guard: M1-M10, M20, L19)
+red_on_both=4            (absence and floor rules that already held: A15-A17, L18)
+controls_green_on_new=3         (C11 --no-fail-fast, C13 a true-able if:, C14 empty stub padding)
+documented_limit_both_green=1     (L20: env-hidden command with a live decoy — see Limits)
+old_red_new_green=1             (C12: the pre-fix guard false-alarmed on a benign run: | reformat;
+            the block-scalar expansion is what makes a readable workflow legal again)
+baseline=G0 both green, 7 tests each
+
+== per-row output (old=GREEN means the merged guard passed a gate it should have failed) ==
+
+| row | kind | intent | old guard | new guard | new-guard test that failed |
+|-----|------|--------|-----------|-----------|--------------------------|
+| G0 | green | unmutated tree: both guards pass every test | GREEN (0) | GREEN (0) | - |
+| M1 | caught | --no-run compiles the workspace and executes nothing | GREEN (0) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| M2 | caught | --name selects one suite by binary name | GREEN (0) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| M3 | caught | --tests drops doc-test and bin targets from the run | GREEN (0) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| M4 | caught | or-true makes the test step unable to fail | GREEN (0) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| M5 | caught | or-true makes the lint step unable to fail | GREEN (0) | red (1) | every cargo clippy step in CI lints the whole workspace with -D warnings |
+| M6 | caught | -D warnings exists only inside a shell comment | GREEN (0) | red (1) | every cargo clippy step in CI lints the whole workspace with -D warnings |
+| M7 | caught | the correct test step sits under if: false | GREEN (0) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| M8 | caught | real step narrowed inside a run: block scalar, decoy inline command elsewhere | GREEN (0) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| M9 | caught | guard step runs the file under a filter that matches no test | GREEN (0) | red (1) | CI runs this guard, so a re-narrowed gate fails in the gate it guards |
+| M10 | caught | router suites emptied of #[test] while the files stay | GREEN (0) | red (1) | the workspace still holds Rust tests outside the engine crate |
+| C11 | control | --no-fail-fast is a legitimate flag, not a narrowing | GREEN (0) | GREEN (0) | - |
+| C12 | control | benign reformat of the same command into a run: block scalar | red (1) | GREEN (0) | - |
+| C13 | control | a real step condition that can be true | GREEN (0) | GREEN (0) | - |
+| C14 | control | fifteen extra empty stub files alongside the untouched suites | GREEN (0) | GREEN (0) | - |
+| M20 | caught | package.json test script ORs the workspace run with true | GREEN (0) | red (1) | no npm script narrows a cargo test run to one package or manifest |
+| L18 | caught | the only test command hidden behind ${{ env.ROUTER_TEST }} | red (1) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| L19 | caught | env-hidden narrowed command, decoy workspace run under if: false | GREEN (0) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| L20 | limit | env-hidden narrowed command, decoy workspace run under a condition that can be true | GREEN (0) | GREEN (0) | - |
+| A15 | caught | the cargo test step is deleted outright | red (1) | red (1) | every cargo test step in CI runs the whole workspace and is allowed to fail |
+| A16 | caught | the clippy step is deleted outright | red (1) | red (1) | every cargo clippy step in CI lints the whole workspace with -D warnings |
+| A17 | caught | the guard step is deleted outright | red (1) | red (1) | CI runs this guard, so a re-narrowed gate fails in the gate it guards |
+
+== integrity after the battery ==
+workflow_restored=true
+guard_restored=true
+package_json_restored=true
+stub_dir_removed=true
+modified_tracked_after=1
+untracked_after=305
+router_suites_after=17
+
+modified_tracked_explained=the single modified file is tests/gate-coverage.test.ts, the deliverable itself
+untracked_after_305=files under .qoder/, research/ and docs/reviews/, which were present before the battery and stay untracked
+router_suites_after_17=crates/router/*/tests/*.rs restored to their committed content (git checkout -- crates/router)
+stub_dir_removed_true=crates/router/stub-hardening (M10/C14 scaffolding) deleted, and git reports no untracked path under crates/

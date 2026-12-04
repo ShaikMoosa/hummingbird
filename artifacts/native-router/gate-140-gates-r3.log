@@ -1,0 +1,153 @@
+# SMO-140 round 3 — gates on the round-3 tree
+repo: no git remote configured locally (GitHub: ShaikMoosa/hummingbird)
+branch: fix/gate-coverage-hardening  head: 45bd1bf  main: 45bd1bf
+started: 2026-12-04T06:32:16.682Z
+node: v24.13.0 (C:\Program Files\nodejs\node.exe)
+
+## provenance (git blob ids, reproducible from the commit, not the working copy)
+workflow_main_blob=2eb2709a8ee2856a24a630669291463abd99afbb
+workflow_main_sha256=cd4f870a6f918df9271f95df55d68ad3b5d0ba180a3f07b73e2aa95cc54bca05
+guard_main_blob=4f2440fb4ae21784b63042cea915f5e68c88da7d
+guard_main_sha256=7efe9737632815c8d5da5c25bae40c6f9360899841927e8631326dffbe055a6c
+package.json_main_blob=c4f474e73912d8979604caa3dfa695c494d612cb
+package.json_main_sha256=ff68cc5ae47b49db44ea58e917cf8fc081cf20bc086eb958ce830aabeb7beed9
+workflow_working_sha256=e2188282af8802e568ab347655926378042a5ebbd2ff2ecb8845e6fbff4707ad
+guard_working_sha256=d13bbc9e7362fa0e011284ad00bef48eb9cb90084d99250dbf98a6f27798806b
+core_autocrlf=true gitattributes_tracked=0
+guard_head_blob=4f2440fb4ae21784b63042cea915f5e68c88da7d (HEAD == main: true)
+
+tree before: modified_tracked=2 untracked=308
+
+## 1. cargo test --workspace
+exit=0 sections=34 running=27 doctests=7 sanity=ok/ok
+passed=198 failed=0
+
+## 2. doc-test sections (are they running anything?)
+doc_sections=0 of 7 ran 0 tests
+
+## 3. cargo clippy --workspace --all-targets -- -D warnings — host (no --target)
+cleaned_humming-engine=0
+cleaned_humming-router-types=0
+cleaned_humming-router-geometry=0
+cleaned_humming-router-algorithms=0
+cleaned_humming-router-io=0
+cleaned_humming-router-engine=0
+cleaned_humming-router-cli=0
+exit=0 checking_lines=7 warning_lines=0 error_lines=0 sanity=ok
+checked_humming-engine=1
+checked_humming-router-types=1
+checked_humming-router-geometry=1
+checked_humming-router-algorithms=1
+checked_humming-router-io=1
+checked_humming-router-engine=1
+checked_humming-router-cli=1
+
+## 4. cargo clippy --workspace --all-targets -- -D warnings — x86_64-unknown-linux-gnu
+cleaned_humming-engine/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-types/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-geometry/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-algorithms/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-io/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-engine/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-cli/x86_64-unknown-linux-gnu=0
+exit=0 checking_lines=7 warning_lines=0 error_lines=0 sanity=ok
+checked_humming-engine=1
+checked_humming-router-types=1
+checked_humming-router-geometry=1
+checked_humming-router-algorithms=1
+checked_humming-router-io=1
+checked_humming-router-engine=1
+checked_humming-router-cli=1
+
+## 5. npm test
+exit=0
+npm_test_rust_passed=198
+npm_test_rust_failed=0
+node_tests=148
+node_pass=146
+node_fail=0
+node_cancelled=0
+node_skipped=2
+sanity=ok
+
+## 6. tests/gate-coverage.test.ts (the guard, alone)
+exit=0 ok=7 not_ok=0
+tap_summary: # tests 7 | # pass 7 | # fail 0
+sanity=ok
+  pass: npm test runs the whole Rust workspace, not one manifest
+  pass: no npm script narrows a cargo test run to one package or manifest
+  pass: every cargo test step in CI runs the whole workspace and is allowed to fail
+  pass: every cargo clippy step in CI lints the whole workspace with -D warnings
+  pass: CI runs this guard, so a re-narrowed gate fails in the gate it guards
+  pass: the workspace still holds Rust tests outside the engine crate
+  pass: the workflow scanner reads block scalars, step conditions and shell comments
+
+## 7. tests/workspace-isolation.test.ts (SMO-180 guard)
+exit=0 ok=9 not_ok=0
+sanity=ok
+
+## 8. npm run web:test
+exit=0 test_files=unknown tests=unknown
+sanity=DEFECT
+
+## 9. strict tsc — src/server/engine.ts, the isolation helper, the SMO-180 guard, jobs, this guard
+command: npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler <the five files above>
+exit=0 error_TS_lines=0
+
+## 10. ticket items, read off the tree rather than the diff
+npm_test_workspace=1
+ci_cargo_test_steps=1 narrowed=0
+ci_clippy_step=1
+ci_guard_step=1
+member_lock_tracked=0
+router_suites=17
+guard_tests=7
+
+## measurement validity
+DEFECT: 8:web test count: got NaN tests, floor 35 — the capture is empty, not the gate
+
+tree after: modified_tracked=3 untracked=309
+finished: 2026-12-04T06:34:54.638Z
+
+## 2b. doc-test sections, paired from the interleaved capture (supersedes section 2)
+section 2 counted 0 of 7 because npm test was run through spawnSync with the two streams captured
+separately and concatenated: cargo writes the Running/Doc-tests headers to stderr, the test binaries
+write test result: to stdout, so the pairing window never saw a header next to its result. The capture
+below is gate-140-npmtest-r3.log, taken in bash with 2>&1, where the order is the real one.
+Doc-tests humming_engine -> test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Doc-tests humming_router_algorithms -> test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Doc-tests humming_router_cli -> test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Doc-tests humming_router_engine -> test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Doc-tests humming_router_geometry -> test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Doc-tests humming_router_io -> test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Doc-tests humming_router_types -> test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+doc_sections_paired=7 doc_sections_running_zero_tests=7
+claim=CONFIRMED: every doc-test section runs 0 tests
+
+## 8b. npm run web:test counters (supersedes section 8)
+vitest colourises its summary even when its output is a pipe, so the counts in section 8 read
+unknown: the digits sit behind escape sequences, not behind whitespace. gate-140-web-r3.log is the
+raw capture; these counters are that file with the ANSI sequences removed and nothing else changed.
+test_files_passed=13 test_files_total=13
+tests_passed=35 tests_total=35
+web_exit=0 (the shell status line in gate-140-web-r3.log)
+
+## measurement validity, after the two appends
+running_sections=27 >= 27 (section 1) ok
+doctests_sections=7 >= 7 (section 1) ok
+rust_passed=198 >= 198 (section 1) ok
+npm_test_rust_passed=198 >= 198 (section 5) ok
+node_tests=148 >= 148 (section 5) ok
+node_fail=0 == 0 (section 5) ok
+guard_tests=7 >= 7 (section 6) ok
+isolation_tests=9 >= 9 (section 7) ok
+host_checking_lines=7 >= 7 (section 3) ok
+linux_checking_lines=7 >= 7 (section 4) ok
+tsc_error_lines=0 == 0 (section 9) ok
+web_test_files=13 >= 13 (section 8b) ok
+web_tests=35 >= 35 (section 8b) ok
+doc_sections_paired=7 >= 7 (section 2b) ok
+defect_rows=0
+note: section 8's own DEFECT line stays in this log as the record that the parse failed rather than the gate; 8b is the corrected row.
+appended: 2026-12-04T06:37:48.495Z
+modified_tracked_at_append: 3

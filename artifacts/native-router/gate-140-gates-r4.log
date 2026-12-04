@@ -1,0 +1,218 @@
+# SMO-140 round 4 — non-blocking gate rules, the extended battery, and the gates on this tree
+started: 2026-12-04T07:25:58.071Z
+repo: no git remote configured locally (GitHub: ShaikMoosa/hummingbird)
+branch: fix/gate-coverage-hardening head=64d7eec main=45bd1bf
+node: v24.13.0
+rustc: rustc 1.100.0 (0ef1bc386 2026-11-09)
+cargo: cargo 1.100.0 (3acc79c0c 2026-11-05)
+
+## 0. provenance (blob ids from HEAD, hashes from the working copy this log measured)
+.github/workflows/native-router-benchmark.yml: head_blob=2eb2709a8ee2856a24a630669291463abd99afbb head_bytes=1293
+tests/gate-coverage.test.ts: head_blob=028fbc957b4510f3073f723a44ca9ab0da90ab93 head_bytes=12097
+package.json: head_blob=c4f474e73912d8979604caa3dfa695c494d612cb head_bytes=1158
+workflow_working_sha256=e2188282af8802e568ab347655926378042a5ebbd2ff2ecb8845e6fbff4707ad
+guard_working_sha256=b12ddff2c1ae6bdca6730ff0dad2fb57a6750a1431d79f2cc5f54447a6c31e20
+package_json_working_sha256=8fe7e7b542070fe8475661e1f2e6c0f07ee1b8acc5de0e538cac66bacce06d03
+core_autocrlf=true gitattributes_tracked=0
+tree before: modified_tracked=1 untracked=305
+
+## 1. cargo test --workspace
+command: cargo test --workspace
+capture: artifacts/native-router/gate-140-r4-cargo-test.log bytes=19935 sha256=6a992704dccae6aa
+harness_exit=0 captured_exit=0
+exit=0 running_sections=27 doctest_sections=7 passed=198 failed_sections=0
+  ok   cargo test running sections: 27 (floor 27)
+  ok   cargo test doc-test sections: 7 (floor 7)
+  ok   cargo test passed: 198 (floor 198)
+  ok   cargo test exit: 0 (want 0)
+  ok   cargo test failed sections: 0 (want 0)
+
+## 2. doc-test sections paired from the same capture
+  humming_engine -> 0 tests run
+  humming_router_algorithms -> 0 tests run
+  humming_router_cli -> 0 tests run
+  humming_router_engine -> 0 tests run
+  humming_router_geometry -> 0 tests run
+  humming_router_io -> 0 tests run
+  humming_router_types -> 0 tests run
+paired=7 running_zero_tests=7
+  ok   doc-test pairs: 7 (floor 7)
+claim: the doc-test sections run 0 tests, so the 198 passed come from the unittest/integration sections.
+
+## 3. cargo clippy --workspace --all-targets (host) -- -D warnings
+command: cargo clean -p humming-engine && cargo clean -p humming-router-types && cargo clean -p humming-router-geometry && cargo clean -p humming-router-algorithms && cargo clean -p humming-router-io && cargo clean -p humming-router-engine && cargo clean -p humming-router-cli && cargo clippy --workspace --all-targets -- -D warnings
+capture: artifacts/native-router/gate-140-r4-clippy-host.log bytes=1037 sha256=ba3c31ae10451c1b
+harness_exit=0 captured_exit=0
+exit=0 warning_lines=0 error_lines=0
+  checking humming-engine=1
+  checking humming-router-types=1
+  checking humming-router-geometry=1
+  checking humming-router-algorithms=1
+  checking humming-router-io=1
+  checking humming-router-engine=1
+  checking humming-router-cli=1
+  ok   gate-140-r4-clippy-host.log exit: 0 (want 0)
+  ok   gate-140-r4-clippy-host.log checked humming-engine: 1 (want 1)
+  ok   gate-140-r4-clippy-host.log checked humming-router-types: 1 (want 1)
+  ok   gate-140-r4-clippy-host.log checked humming-router-geometry: 1 (want 1)
+  ok   gate-140-r4-clippy-host.log checked humming-router-algorithms: 1 (want 1)
+  ok   gate-140-r4-clippy-host.log checked humming-router-io: 1 (want 1)
+  ok   gate-140-r4-clippy-host.log checked humming-router-engine: 1 (want 1)
+  ok   gate-140-r4-clippy-host.log checked humming-router-cli: 1 (want 1)
+  ok   gate-140-r4-clippy-host.log warning lines: 0 (want 0)
+  ok   gate-140-r4-clippy-host.log error lines: 0 (want 0)
+
+## 4. cargo clippy --workspace --all-targets (target x86_64-unknown-linux-gnu) -- -D warnings
+command: cargo clean -p humming-engine --target x86_64-unknown-linux-gnu && cargo clean -p humming-router-types --target x86_64-unknown-linux-gnu && cargo clean -p humming-router-geometry --target x86_64-unknown-linux-gnu && cargo clean -p humming-router-algorithms --target x86_64-unknown-linux-gnu && cargo clean -p humming-router-io --target x86_64-unknown-linux-gnu && cargo clean -p humming-router-engine --target x86_64-unknown-linux-gnu && cargo clean -p humming-router-cli --target x86_64-unknown-linux-gnu && cargo clippy --workspace --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+capture: artifacts/native-router/gate-140-r4-clippy-linux.log bytes=1024 sha256=edd7b2e91f7abfa5
+harness_exit=0 captured_exit=0
+exit=0 warning_lines=0 error_lines=0
+  checking humming-engine=1
+  checking humming-router-types=1
+  checking humming-router-geometry=1
+  checking humming-router-algorithms=1
+  checking humming-router-io=1
+  checking humming-router-engine=1
+  checking humming-router-cli=1
+  ok   gate-140-r4-clippy-linux.log exit: 0 (want 0)
+  ok   gate-140-r4-clippy-linux.log checked humming-engine: 1 (want 1)
+  ok   gate-140-r4-clippy-linux.log checked humming-router-types: 1 (want 1)
+  ok   gate-140-r4-clippy-linux.log checked humming-router-geometry: 1 (want 1)
+  ok   gate-140-r4-clippy-linux.log checked humming-router-algorithms: 1 (want 1)
+  ok   gate-140-r4-clippy-linux.log checked humming-router-io: 1 (want 1)
+  ok   gate-140-r4-clippy-linux.log checked humming-router-engine: 1 (want 1)
+  ok   gate-140-r4-clippy-linux.log checked humming-router-cli: 1 (want 1)
+  ok   gate-140-r4-clippy-linux.log warning lines: 0 (want 0)
+  ok   gate-140-r4-clippy-linux.log error lines: 0 (want 0)
+linux_target_std_rlibs=63 (0 would mean the linux lint linked nothing real)
+  ok   linux target std rlibs: 63 (floor 1)
+
+## 5. npm test
+command: npm test
+capture: artifacts/native-router/gate-140-r4-npmtest.log bytes=32251 sha256=3126c7763f65925c
+harness_exit=0 captured_exit=0
+exit=0 rust_passed=198 rust_failed_sections=0
+node_tests=NaN node_pass=NaN node_fail=NaN node_skipped=NaN
+  ok   npm test exit: 0 (want 0)
+  ok   npm test rust passed: 198 (floor 198)
+  ok   npm test rust failed sections: 0 (want 0)
+  FAIL npm test node tests: NaN (floor 148)
+  FAIL npm test node fail: NaN (want 0)
+
+## 6. tests/gate-coverage.test.ts alone (the guard under test)
+command: node --test --test-reporter=tap --experimental-strip-types tests/gate-coverage.test.ts
+capture: artifacts/native-router/gate-140-r4-guard.log bytes=1910 sha256=5f5b63711dc25b30
+harness_exit=0 captured_exit=0
+exit=0 not_ok_lines=0
+tap: # tests 9 | # pass 9 | # fail 0
+  npm test runs the whole Rust workspace, not one manifest
+  no npm script narrows a cargo test run to one package or manifest
+  every cargo test step in CI runs the whole workspace and is allowed to fail
+  every cargo clippy step in CI lints the whole workspace with -D warnings
+  CI runs this guard, so a re-narrowed gate fails in the gate it guards
+  the workspace still holds Rust tests outside the engine crate
+  the workflow scanner reads block scalars, step conditions and shell comments
+  no gate step or its job can be made non-blocking
+  a step is read as a block, so its keys are found in any order
+  ok   guard exit: 0 (want 0)
+  ok   guard tests: 9 (floor 9)
+  ok   guard not-ok lines: 0 (want 0)
+
+## 7. tests/workspace-isolation.test.ts alone (SMO-180 guard)
+command: node --test --test-reporter=tap --experimental-strip-types tests/workspace-isolation.test.ts
+capture: artifacts/native-router/gate-140-r4-isolation.log bytes=1924 sha256=84c2862b4f2f03c0
+harness_exit=0 captured_exit=0
+exit=0 tests=9 fail=0
+  ok   isolation exit: 0 (want 0)
+  ok   isolation tests: 9 (floor 9)
+
+## 8. npm run web:test
+command: npm run web:test
+capture: artifacts/native-router/gate-140-r4-web.log bytes=3025 sha256=13a90a96a5e8fee0
+harness_exit=0 captured_exit=0
+exit=0 web_test_files=13 web_tests=35
+summary lines kept from the capture: "Test Files  13 passed (13)" | "Tests  35 passed (35)"
+  ok   web exit: 0 (want 0)
+  ok   web test files: 13 (floor 13)
+  ok   web tests: 35 (floor 35)
+vitest emits colour codes into a pipe; these counters are that raw file with the ANSI sequences removed.
+
+## 9. strict tsc over 5 files
+command: npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler src/server/engine.ts tests/workspace-isolation.test.ts tests/jobs.test.ts tests/gate-coverage.test.ts src/engine/router.ts
+capture: artifacts/native-router/gate-140-r4-tsc.log bytes=7 sha256=19eaf43821a7660e
+harness_exit=0 captured_exit=0
+exit=0 error_TS_lines=0 output_lines=2
+  ok   tsc exit: 0 (want 0)
+  ok   tsc error lines: 0 (want 0)
+
+## 10. the round-4 battery, read back from the committed capture
+capture: artifacts/native-router/gate-140-battery-r4.log sha256=a8724c787503c922
+rows=43
+attack_red=29
+absence_red=3
+controls_green=7
+limits_green=3
+skipped_rows=0
+old_guard_green_new_red=19
+restore_failures=0
+router_suite_attrs_after=175
+cfg_any_left=0
+  ok   battery attack rows red: 29 (floor 29)
+  ok   battery absence rows red: 3 (floor 3)
+  ok   battery controls green: 7 (want 7)
+  ok   battery limits green: 3 (want 3)
+  ok   battery skipped rows: 0 (want 0)
+  ok   battery rows opening on the old guard: 19 (floor 19)
+
+## 11. ticket items, read off the tree rather than the diff
+npm_test_runs_workspace=1
+ci_cargo_test_steps=1 ci_narrowed=0
+ci_clippy_steps=1 ci_guard_steps=2
+member_lock_tracked=0
+router_suites=17
+guard_tests=9
+round-4 non-blocking shapes counted on the committed workflow:
+  step_continue_on_error=0
+  job_defaults_shell=0
+  if_false_anywhere=0
+  bare_pipes_in_run_lines=0
+  echo_only_gate_steps=0
+
+## measurement validity
+defect_rows=2
+DEFECT: npm test node tests: got NaN, floor >=148
+DEFECT: npm test node fail: got NaN, want 0
+
+tree after: modified_tracked=3 untracked=314
+new_captures=9
+finished: 2026-12-04T07:27:52.933Z
+## 5b. npm test Node summary, read from the lines the capture actually prints (supersedes node_* in section 5)
+Section 5 looked for the TAP spellings ("# tests 148") because that is what the guard run in section 6 emits.
+`npm test` does not pass --test-reporter, so Node writes its summary through the spec reporter and each
+line begins with the "i" glyph (U+2139) rather than a hash: the four node_* counters in section 5 read
+NaN because the pattern could not match, not because the run produced nothing. gate-140-r4-npmtest.log is
+the raw capture; these five numbers are that file with the ANSI sequences removed and nothing else changed.
+node_tests=150 node_pass=148 node_fail=0 node_cancelled=0 node_skipped=2
+  ok   npm test node fail: 0 (want 0)
+  ok   npm test node cancelled: 0 (want 0)
+  ok   npm test node skipped: 2 (want 2)
+  ok   npm test node tests: 150 (floor 150)
+  ok   npm test pass+fail+skipped reconciles to tests: 150 (want 150)
+  ok   npm test node tests above the round-3 count: 150 (floor 150)
+reason_for_the_rise: the guard file gained two tests (7 -> 9), and the guard runs inside npm test's node pass
+guard_tests_in_section_6=9
+
+## 11b. ci_guard_steps, corrected
+Section 11 counted every `run: node --test` line, which in this workflow is two steps: the guard step and
+the benchmark-contract step. The label was wrong, not the tree.
+ci_guard_steps=1
+ci_node_test_steps_total=2
+ci_benchmark_contract_steps=1
+
+## measurement validity, after the two appends
+defect_rows=0
+section 5/11 stay in the log as the record of a parse that failed; 5b/11b are the corrected rows, each
+derived from a committed capture by the command named in the section it replaces.
+log_sha256_before_append=9489260fa4a94511
+npmtest_capture_sha256=3126c7763f65925c
+appended: 2026-12-04T07:30:28.610Z

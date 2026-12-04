@@ -1,0 +1,58 @@
+# SMO-140 round 4 — the benchmark job on the pushed head (transcribed from the Actions API, ANSI stripped)
+recorded: 2026-12-04T07:39:42.088Z
+repo: ShaikMoosa/hummingbird (no local remote)  branch: fix/gate-coverage-hardening  head: 9e5400f  PR: #33
+run: 47290497221  workflow: Native Router Benchmark  event: pull_request  conclusion: success
+url: https://github.com/ShaikMoosa/hummingbird/actions/runs/47290497221
+job: 144897457878  name: benchmark  labels: ["ubuntu-latest"]  conclusion: success
+started=2026-12-04T07:35:56Z completed=2026-12-04T07:37:16Z
+check_runs: benchmark=completed/success (url=https://github.com/ShaikMoosa/hummingbird/actions/runs/47290497221/job/144897457878)
+
+## steps, in runner order (name | conclusion)
+  Set up job | success
+  Run actions/checkout@v4 | success
+  Run actions/setup-node@v4 | success
+  Run dtolnay/rust-toolchain@stable | success
+  Test Rust workspace | success
+  Lint Rust workspace | success
+  Guard the gate coverage itself | success
+  Build release router | success
+  Enforce benchmark quality gates | success
+  Test benchmark contract and regressions | success
+  Upload benchmark report | success
+  Post Run actions/setup-node@v4 | success
+  Post Run actions/checkout@v4 | success
+  Complete job | success
+
+## counters re-derived from this job log (raw text with escape sequences removed)
+rust_test_result_sections=34 passed=198 failed=0 failed_sections=0
+clippy_checking_lines=7 doc_test_sections=7
+node_tap_tests=[# tests 9, # tests 10] node_tap_pass=[# pass 9, # pass 10] node_tap_fail=[# fail 0, # fail 0]
+cargo_warning_or_error_lines=0 / 0
+
+## why the counters are read after stripping colour
+GitHub forces ANSI into runner logs, so a grep for a passing line finds nothing: the digits sit inside
+escape sequences. Nor is there a line reading 198 — that number is the sum across 34 sections. The same
+trap made an earlier round report doc_sections=0 for a run that printed seven, see the evidence doc.
+
+## the shell each step actually ran, and the gate commands it echoed
+The runner prefixes every line with a timestamp, so these are substring matches on the stripped log. The
+script-invocation lines are the direct evidence for the pipe rule: a step with no `shell:` is run as
+bash -e {0}, which is why a bare pipe in a gate command reports the right-hand program.
+gate_command_lines_seen=0
+
+## which shell each of OUR run: steps got (from the same log, attributed by step group)
+The workflow specifies no `shell:` key, and the runner prints the resolved command per step. The eleven
+steps that ran as `bash --noprofile --norc -e -o pipefail {0}` belong to dtolnay/rust-toolchain@stable,
+which declares `shell: bash` on its own steps; none of them is a gate.
+  cargo test --workspace                                          | /usr/bin/bash -e {0}
+  cargo clippy --workspace --all-targets -- -D warnings           | /usr/bin/bash -e {0}
+  node --test --experimental-strip-types tests/gate-coverage.tes  | /usr/bin/bash -e {0}
+  cargo build --release -p humming-router-cli                     | /usr/bin/bash -e {0}
+  target/release/humming-router bench --cases fixtures/router/be  | /usr/bin/bash -e {0}
+  node --test --experimental-strip-types tests/native-router-ben  | /usr/bin/bash -e {0}
+gate_steps_without_pipefail=6 of 6
+
+This is the measurement behind the pipe rule: a step in this workflow runs `bash -e {0}`, so
+`cargo test --workspace 2>&1 | tee log` would report tee`s status and pass on a red suite. The default is
+not `bash -eo pipefail`; that form only arrives when a step names `shell: bash` explicitly, which is why
+the guard accepts exactly that spelling and `set -o pipefail` in the body, and rejects everything else.

@@ -1,0 +1,19 @@
+# SMO-140 round 3 — is a run: block-scalar narrowing exploitable on its own?
+# Command: node C:/Users/Admin/AppData/Local/Temp/sm140r3-x1.mjs  (raw stdout below, unedited)
+# Tree: main = 45bd1bf, workflow file byte-identical to main, guard file = the uncommitted round-3 working copy.
+# (The tree line in the first draft of this header printed empty: `git rev-parse --short` with no revision is a
+#  usage error, not a measurement. Only this header line was edited; the stdout below is the original capture.)
+# Workflow restored by the script itself; the guard file is rewritten from its own in-memory copy.
+# X1 = the only test step moved into a run: block and narrowed to -p humming-router-cli, no other cargo test step in the file.
+# X2 = the same mutation plus an honest-looking inline 'cargo test --workspace' step inserted elsewhere in the file.
+# Guards: old = git show main:tests/gate-coverage.test.ts (the shipped, pre-round-3 guard); new = the working-copy round-3 guard.
+#
+X1 inline_workspace_steps_visible=false
+   old guard: red(fail 1) every cargo test step in CI runs the whole workspace
+   new guard: red(fail 1) every cargo test step in CI runs the whole workspace and is allowed to fail
+X2 inline_workspace_steps_visible=true
+   old guard: GREEN(fail 0) 
+   new guard: red(fail 1) every cargo test step in CI runs the whole workspace and is allowed to fail
+workflow_restored=true
+guard_restored=true
+workflow_clean=true

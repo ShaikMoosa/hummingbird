@@ -1,0 +1,213 @@
+SMO-140 round 4: mutation battery for the non-blocking gate rules
+new guard (working copy) sha256[0:16]=b12ddff2c1ae6bdc   old guard (HEAD) sha256[0:16]=d13bbc9e7362fa0e
+workflow sha256[0:16]=e2188282af8802e5  package.json sha256[0:16]=8fe7e7b542070fe8  EOL=CRLF
+router suite files seen by the floor: 17
+
+G0   green   new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: unmutated tree: both guards pass every test
+
+R1a  caught  new=red(2) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: step-level continue-on-error: true written above the run: line
+     new-guard failure: no gate step or its job can be made non-blocking
+     new-guard failure: a step is read as a block, so its keys are found in any order
+
+R1b  caught  new=red(2) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: step-level continue-on-error: true written below the run: line
+     new-guard failure: no gate step or its job can be made non-blocking
+     new-guard failure: a step is read as a block, so its keys are found in any order
+
+R1c  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: job-level continue-on-error: true turns a red job green
+     new-guard failure: no gate step or its job can be made non-blocking
+
+R1d  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: job-level if: false, so no gate step in the job ever runs
+     new-guard failure: no gate step or its job can be made non-blocking
+
+R2a  caught  new=red(3) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: both gate steps become echo decoys that only mention the commands
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: every cargo clippy step in CI lints the whole workspace with -D warnings
+     new-guard failure: a step is read as a block, so its keys are found in any order
+
+R2b  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: the guard step becomes an echo decoy that includes node --test
+     new-guard failure: CI runs this guard, so a re-narrowed gate fails in the gate it guards
+
+R2c  caught  new=red(2) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: the test step echoes a quoted node --test command and clippy keeps running
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: a step is read as a block, so its keys are found in any order
+
+R3   caught  new=red(2) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: if: false written after the run: line of the only test step
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: a step is read as a block, so its keys are found in any order
+
+R3b  caught  new=red(2) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: if: false after run: inside a block scalar
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: a step is read as a block, so its keys are found in any order
+
+R4a  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: --name=core, the equals spelling of a caught narrowing
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+R4b  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: --bin=humming_router_engine, equals spelling
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+R4c  caught  new=red(1) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: --manifest-path=… in the equals form
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+R4d  caught  new=red(1) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: --exclude=humming-router-engine in the equals form
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+R4e  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: --test=core in the equals form
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+R5a  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: a bare pipe: the step reports tee, not cargo (default shell is bash -e without pipefail)
+     new-guard failure: no gate step or its job can be made non-blocking
+
+R5b  caught  new=red(2) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: shell: python on the lint step drops the fail-fast default
+     new-guard failure: no gate step or its job can be made non-blocking
+     new-guard failure: a step is read as a block, so its keys are found in any order
+
+R5c  caught  new=red(2) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: shell: bash {0} on the lint step removes -e and pipefail
+     new-guard failure: no gate step or its job can be made non-blocking
+     new-guard failure: a step is read as a block, so its keys are found in any order
+
+R5d  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: defaults.run.shell: sh at job level applies to every step
+     new-guard failure: no gate step or its job can be made non-blocking
+
+R5e  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: a semicolon mask after the workspace run (; exit 0)
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+R5f  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: a semicolon mask that only echoes (; echo done)
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+R6a  caught  new=red(1) old=GREEN(0) landed=true tests_new=9 exit_new=1
+     intent: package.json pipes the workspace run into tee (npm runs sh -c, no -e)
+     new-guard failure: no npm script narrows a cargo test run to one package or manifest
+
+M1   caught  new=red(1) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: regression: --no-run compiles everything and runs nothing
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+M2   caught  new=red(1) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: regression: -p hums one package
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+M4   caught  new=red(1) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: regression: || true makes the test step unable to fail
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+M7   caught  new=red(2) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: regression: the correct test step under if: false written before run:
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: a step is read as a block, so its keys are found in any order
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+M8   caught  new=red(2) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: regression: workspace run narrowed inside a run: | block, honest decoy step elsewhere
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: a step is read as a block, so its keys are found in any order
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+M9   caught  new=red(1) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: regression: the guard step runs the file under a filter matching no test
+     new-guard failure: CI runs this guard, so a re-narrowed gate fails in the gate it guards
+     old-guard failure: CI runs this guard, so a re-narrowed gate fails in the gate it guards
+
+A15  absence new=red(2) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: the cargo test step is deleted outright
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: a step is read as a block, so its keys are found in any order
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+A16  absence new=red(2) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: the clippy step is deleted outright
+     new-guard failure: every cargo clippy step in CI lints the whole workspace with -D warnings
+     new-guard failure: a step is read as a block, so its keys are found in any order
+     old-guard failure: every cargo clippy step in CI lints the whole workspace with -D warnings
+
+A17  absence new=red(2) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: the guard step is deleted outright
+     new-guard failure: CI runs this guard, so a re-narrowed gate fails in the gate it guards
+     new-guard failure: a step is read as a block, so its keys are found in any order
+     old-guard failure: CI runs this guard, so a re-narrowed gate fails in the gate it guards
+
+C1   control new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: --no-fail-fast is a legitimate flag, not a narrowing
+
+C2   control new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: a piped test step that sets pipefail in the same run body
+
+C3   control new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: a piped test step under the explicit bash shell, which adds pipefail
+
+C4   control new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: a step condition that can be true
+
+C5   control new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: an env-prefixed invocation still counts as a gate command
+
+C6   control new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: a trailing shell comment mentioning a narrowing flag
+
+C7   control new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: if: always() on the guard step still runs it
+
+L1   limit   new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: #[cfg(any())] above every router #[test]: the text floor stays, nothing compiles
+
+L2   limit   new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: env-hidden narrowed command plus an honest live decoy (round-3 L20)
+
+L2b  caught  new=red(2) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: the same env indirection with no honest step anywhere: the absence floor still fires
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: a step is read as a block, so its keys are found in any order
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+L3   limit   new=GREEN(0) old=GREEN(0) landed=true tests_new=9 exit_new=0
+     intent: a narrowing hidden behind a quoted hash, with an honest decoy step
+
+L3b  caught  new=red(2) old=red(1) landed=true tests_new=9 exit_new=1
+     intent: the same quoted-hash truncation with no honest step: the absence floor still fires
+     new-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+     new-guard failure: a step is read as a block, so its keys are found in any order
+     old-guard failure: every cargo test step in CI runs the whole workspace and is allowed to fail
+
+== tally ==
+green=1
+caught=29
+absence=3
+control=7
+limit=3
+rows=43
+old_green_new_red=19 (R1a, R1b, R1c, R1d, R2a, R2b, R2c, R3, R3b, R4a, R4b, R4e, R5a, R5b, R5c, R5d, R5e, R5f, R6a)
+restore_failures=0
+
+== integrity after the battery ==
+old_guard_removed=true
+guard_unchanged_during_battery=true
+modified_tracked=1 -> tests/gate-coverage.test.ts
+untracked=305
+router_suite_attrs=175
+cfg_any_left=0
+finished: 2026-12-04T07:18:26.595Z
