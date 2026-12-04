@@ -169,7 +169,7 @@ mod cpu_clock {
         }
         Some(Duration::new(
             value.seconds.max(0) as u64,
-            value.nanoseconds.max(0).min(999_999_999) as u32,
+            value.nanoseconds.clamp(0, 999_999_999) as u32,
         ))
     }
 }
