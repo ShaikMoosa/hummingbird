@@ -1,0 +1,58 @@
+== M1 schemas advertise open objects
+ℹtests30 ℹpass26 ℹfail4
+✖ every advertised tool carries a closed object schema
+✖ failing tests:
+✖ plan_propose advertises every edit op the validator handles
+✖ the adapter sends the advertised schema instead of a permissive placeholder
+✖ the orchestrator advertises the real schemas to the adapter
+== M2 reference cap unenforced in the validator
+ℹtests30 ℹpass28 ℹfail2
+✖ a reference longer than the advertised cap cannot be proposed
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M3 empty plan text accepted
+ℹtests30 ℹpass29 ℹfail1
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== M4 fractional parts limit accepted
+ℹtests30 ℹpass29 ℹfail1
+✖ failing tests:
+✖ parts_search bounds are the bounds the validator enforces
+== M5 empty parts query accepted
+ℹtests30 ℹpass29 ℹfail1
+✖ failing tests:
+✖ parts_search bounds are the bounds the validator enforces
+== M6 edit fields no longer closed
+ℹtests30 ℹpass28 ℹfail2
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+✖ plan edits reject extra path or command fields
+== M7 advertised query cap drifts from the validator
+ℹtests30 ℹpass29 ℹfail1
+✖ failing tests:
+✖ parts_search bounds are the bounds the validator enforces
+== M8 a plan edit op is left undeclared
+ℹtests30 ℹpass29 ℹfail1
+✖ failing tests:
+✖ plan_propose advertises every edit op the validator handles
+== M9 adapter sends the placeholder schema again
+ℹtests30 ℹpass29 ℹfail1
+✖ failing tests:
+✖ the adapter sends the advertised schema instead of a permissive placeholder
+== M10 parts_search does not require a query
+ℹtests30 ℹpass29 ℹfail1
+✖ failing tests:
+✖ parts_search bounds are the bounds the validator enforces
+== M11 empty edit batches are advertised as valid
+ℹtests30 ℹpass29 ℹfail1
+✖ failing tests:
+✖ plan_propose advertises every edit op the validator handles
+== M12 coordinate bound drifts from the validator
+ℹtests30 ℹpass29 ℹfail1
+✖ every edit variant agrees with the validator on fields and bounds
+✖ failing tests:
+== restored tree
+d615bf73f50df2a6b2b7e4d8872aa47e */tmp/bak-smo179/provider.ts
+d615bf73f50df2a6b2b7e4d8872aa47e *src/server/agent/provider.ts
+da02e09aefeaba0957edebf123d71874 */tmp/bak-smo179/tools.ts
+da02e09aefeaba0957edebf123d71874 *src/server/agent/tools.ts

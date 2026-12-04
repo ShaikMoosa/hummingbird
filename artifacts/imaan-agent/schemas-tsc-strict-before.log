@@ -1,0 +1,13 @@
+tests/agent-provider.test.ts(11,83): error TS2322: Type '{ readonly type: "object"; readonly properties: {}; readonly required: readonly []; readonly additionalProperties: false; }' is not assignable to type 'ToolSchema'.
+  Types of property 'required' are incompatible.
+    The type 'readonly []' is 'readonly' and cannot be assigned to the mutable type 'string[]'.
+tests/agent-tool-schemas.test.ts(142,20): error TS18046: 'edits.items' is of type 'unknown'.
+tests/agent-tool-schemas.test.ts(146,26): error TS2339: Property 'additionalProperties' does not exist on type '{ properties: { op: { const: string; }; }; required: string[]; }'.
+tests/agent-tool-schemas.test.ts(147,56): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Record<"set_value" | "set_position" | "add_component" | "remove_component" | "add_net" | "rename_net" | "set_board", string[]>'.
+  No index signature with a parameter of type 'string' was found on type 'Record<"set_value" | "set_position" | "add_component" | "remove_component" | "add_net" | "rename_net" | "set_board", string[]>'.
+tests/agent-tool-schemas.test.ts(148,66): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Record<"set_value" | "set_position" | "add_component" | "remove_component" | "add_net" | "rename_net" | "set_board", string[]>'.
+  No index signature with a parameter of type 'string' was found on type 'Record<"set_value" | "set_position" | "add_component" | "remove_component" | "add_net" | "rename_net" | "set_board", string[]>'.
+tests/agent-tool-schemas.test.ts(153,20): error TS2571: Object is of type 'unknown'.
+tests/agent-tool-schemas.test.ts(200,20): error TS2571: Object is of type 'unknown'.
+tests/agent-tool-schemas.test.ts(223,13): error TS18046: 'proposed.properties.edits.items' is of type 'unknown'.
+EXIT=2
