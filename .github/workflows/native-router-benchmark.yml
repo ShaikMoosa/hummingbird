@@ -18,10 +18,12 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust workspace
+        run: cargo test --workspace
+      - name: Guard the gate coverage itself
+        run: node --test --experimental-strip-types tests/gate-coverage.test.ts
       - name: Build release router
         run: cargo build --release -p humming-router-cli
-      - name: Test router CLI
-        run: cargo test -p humming-router-cli
       - name: Enforce benchmark quality gates
         run: target/release/humming-router bench --cases fixtures/router/benchmark/cases.json --out target/benchmark-report.json
       - name: Test benchmark contract and regressions
