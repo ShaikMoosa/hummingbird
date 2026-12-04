@@ -77,7 +77,7 @@ npm run web:build
 npm audit --omit=dev
 ```
 
-`npm test` runs `cargo test --workspace` — every package in the Rust workspace, not one crate — then builds the worker in release mode and runs the Node acceptance/integration tests. `tests/gate-coverage.test.ts` fails if either the npm script or a CI step narrows the Rust gate in any of twelve ways (one package, one path, an excluded package, one target kind, a `--test`/`--bench`/`--example` filter, or a trailing `--` test-name filter) or deletes it, and CI runs that guard too. Routing is deterministic and runs natively without Java or Freerouting. The opt-in real job test can be run with:
+`npm test` runs `cargo test --workspace` — every package in the Rust workspace, not one crate — then builds the worker in release mode and runs the Node acceptance/integration tests. `tests/gate-coverage.test.ts` fails if either the npm script or a CI step narrows the Rust gate in any of twelve ways (one package, one path, an excluded package, any one of the five target kinds `--doc`/`--lib`/`--bins`/`--benches`/`--examples`, a `--test`/`--bench`/`--example` filter, or a trailing `--` test-name filter) or deletes it, and CI runs that guard too. Routing is deterministic and runs natively without Java or Freerouting. The opt-in real job test can be run with:
 
 ```bash
 HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
