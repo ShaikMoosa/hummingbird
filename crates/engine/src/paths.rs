@@ -102,6 +102,31 @@ fn absolute_command(command: &Path, path_var: Option<&std::ffi::OsStr>) -> Optio
     })
 }
 
+pub fn schematic_python() -> Result<PathBuf> {
+    if let Ok(path) = std::env::var("HUM_SCHEMATIC_PYTHON") {
+        return Ok(PathBuf::from(path));
+    }
+    let root = repo_root();
+    let candidates = [
+        root.join(".venv-sch").join("Scripts").join("python.exe"),
+        root.join(".venv-sch").join("bin").join("python"),
+    ];
+    for candidate in candidates {
+        if candidate.exists() {
+            return Ok(candidate);
+        }
+    }
+    bail!("schematic Python venv not found. Run npm run schematic:setup.");
+}
+
+pub fn script(name: &str) -> PathBuf {
+    repo_root().join("scripts").join(name)
+}
+
+pub fn fixture(name: &str) -> PathBuf {
+    repo_root().join("fixtures").join(name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{absolute_command, python_beside};
@@ -131,29 +156,4 @@ mod tests {
         assert!(absolute_command(Path::new("not-a-tool"), Some(&path_var)).is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
-}
-
-pub fn schematic_python() -> Result<PathBuf> {
-    if let Ok(path) = std::env::var("HUM_SCHEMATIC_PYTHON") {
-        return Ok(PathBuf::from(path));
-    }
-    let root = repo_root();
-    let candidates = [
-        root.join(".venv-sch").join("Scripts").join("python.exe"),
-        root.join(".venv-sch").join("bin").join("python"),
-    ];
-    for candidate in candidates {
-        if candidate.exists() {
-            return Ok(candidate);
-        }
-    }
-    bail!("schematic Python venv not found. Run npm run schematic:setup.");
-}
-
-pub fn script(name: &str) -> PathBuf {
-    repo_root().join("scripts").join(name)
-}
-
-pub fn fixture(name: &str) -> PathBuf {
-    repo_root().join("fixtures").join(name)
 }
