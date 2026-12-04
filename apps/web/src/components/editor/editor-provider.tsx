@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 import type { DrcResult, EngineStatus, ErcResult } from '@engine/server/engine'
 import type { EngineJob } from '@engine/server/jobs'
-import { fetchEngineStatus, fetchJob, regenerateSchematic as regenerateSchematicRequest, runCheck, startBuild as startBuildRequest } from '@/lib/engine-client'
+import { fetchEngineStatus, fetchJob, regenerateSchematic as regenerateSchematicRequest, RequestError, runCheck, startBuild as startBuildRequest } from '@/lib/engine-client'
 import type {
   AsyncState,
   EditorDialog,
@@ -230,9 +230,18 @@ interface EditorContextValue {
 
 const EditorContext = createContext<EditorContextValue | null>(null)
 
+/** Consecutive failed polls after which the editor stops waiting on a build job (about 20 s of backoff). */
+export const MAX_JOB_POLL_FAILURES = 6
+
 export function EditorProvider({ children, projectId }: { children: ReactNode; projectId: string }) {
   const [state, dispatch] = useReducer(reducer, projectId, initialState)
   const busy = useRef(false)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   useEffect(() => {
     if (window.innerWidth < 1024) {
@@ -304,12 +313,21 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
       while (job.stage !== 'completed' && job.stage !== 'failed') {
         const delay = pollFailures === 0 ? 1000 : Math.min(1000 * 2 ** pollFailures, 5000)
         await new Promise((resolve) => setTimeout(resolve, delay))
+        // The editor was closed: stop polling; the server job carries on without us.
+        if (!mounted.current) return
         try {
           job = await fetchJob(job.id)
           pollFailures = 0
           dispatch({ type: 'JOB_UPDATED', job })
-        } catch {
+        } catch (error) {
+          // Jobs live in server memory, so a 404 means the server restarted and the job is gone for good.
+          if (error instanceof RequestError && error.status === 404) {
+            throw new Error('The server no longer knows this build job (it may have restarted). Start the build again.')
+          }
           pollFailures += 1
+          if (pollFailures >= MAX_JOB_POLL_FAILURES) {
+            throw new Error(`Lost contact with the build job after ${pollFailures} failed checks: ${error instanceof Error ? error.message : 'unknown error'}`)
+          }
         }
       }
       if (job.stage === 'completed' && job.result) {

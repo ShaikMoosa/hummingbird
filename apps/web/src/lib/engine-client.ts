@@ -1,11 +1,28 @@
 import type { DrcResult, EngineStatus, ErcResult, SchematicRegenerationResult } from '@engine/server/engine'
 import type { EngineJob } from '@engine/server/jobs'
 
+/** A non-2xx API answer, keeping its status so callers can tell "gone" (404) from a transient failure. */
+export class RequestError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'RequestError'
+    this.status = status
+  }
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
   const text = await response.text()
-  const body = text ? JSON.parse(text) as T & { error?: string } : {} as T & { error?: string }
-  if (!response.ok) throw new Error(body.error ?? response.statusText)
+  let body: (T & { error?: string }) | null = null
+  try {
+    body = text ? JSON.parse(text) as T & { error?: string } : {} as T & { error?: string }
+  } catch {
+    // A proxy or crash page is not JSON; report the HTTP status instead of a SyntaxError.
+  }
+  if (!response.ok) throw new RequestError(response.status, body?.error ?? (response.statusText || `HTTP ${response.status}`))
+  if (body === null) throw new RequestError(response.status, 'Server returned a response that is not JSON')
   return body
 }
 
