@@ -33,9 +33,10 @@ pub struct RouterConfig {
     pub passes: u32,
     pub ripup_budget: RipupBudget,
     pub optimization: OptimizerConfig,
-    pub seed: u64,
     pub stop_policy: StopPolicy,
 }
+// There is no `seed`: the router uses no randomness, so a seed would change nothing while still being hashed
+// into `configHash` as if it did.
 
 impl Default for RouterConfig {
     fn default() -> Self {
@@ -50,7 +51,6 @@ impl Default for RouterConfig {
                 enabled: true,
                 max_passes: 2,
             },
-            seed: 0,
             stop_policy: StopPolicy::CompleteOrBudget,
         }
     }

@@ -384,6 +384,24 @@ fn select_negotiation_candidate(
     }
 }
 
+/// How many search steps a pass may spend per connection before it stops. Rip-up requeues connections, so
+/// a pass that keeps trading the same conflicts would otherwise never end.
+const STEPS_PER_CONNECTION: usize = 6;
+
+/// The warning a pass records when it hits its step cap with connections still queued, so the unrouted
+/// connections that follow have a stated cause.
+fn step_cap_warning(pass: u32, step_cap: usize, queued: usize) -> humming_router_types::Violation {
+    humming_router_types::Violation {
+        kind: humming_router_types::ViolationKind::Other,
+        severity: Severity::Warning,
+        item: None,
+        net: None,
+        description: format!(
+            "pass {pass} stopped after its {step_cap}-step cap with {queued} connections still queued"
+        ),
+    }
+}
+
 /// The violations of a pass's `routes` against the board they were routed on. `board` must be the
 /// original board: a working copy already holds `routes` as existing copper, so every pair of new routes
 /// would be checked twice, once as existing copper and once as another inserted route.
@@ -429,11 +447,15 @@ fn route_pass(
         .collect::<BTreeMap<_, _>>();
     let mut queue = VecDeque::from(order.to_vec());
     let mut steps = 0_usize;
+    let step_cap = total.saturating_mul(STEPS_PER_CONNECTION);
+    let mut capped = None;
     callbacks.on_stage(RoutingStage::Routing);
 
     while let Some(index) = queue.pop_front() {
         steps += 1;
-        if steps > total.saturating_mul(6) {
+        if steps > step_cap {
+            // Rip-up keeps requeuing connections; past the cap the rest stay unrouted, and say why.
+            capped = Some(queue.len() + 1);
             break;
         }
         check_cancelled(callbacks)?;
@@ -566,7 +588,10 @@ fn route_pass(
         });
     }
 
-    let violations = final_violations(board, &routes);
+    let mut violations = final_violations(board, &routes);
+    if let Some(queued) = capped {
+        violations.push(step_cap_warning(pass, step_cap, queued));
+    }
     let unrouted = connections
         .iter()
         .filter(|connection| !routed_ids.contains(&connection.id))
@@ -741,7 +766,6 @@ pub fn route(
         input_hash,
         config_hash,
         engine_version: env!("CARGO_PKG_VERSION").into(),
-        seed: config.seed,
         output_hash: None,
     };
     callbacks.on_stage(RoutingStage::Completed);
@@ -797,6 +821,46 @@ pub fn route_and_publish(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hitting_the_step_cap_is_reported_as_a_warning_that_does_not_block_publishing() {
+        let warning = super::step_cap_warning(2, 12, 3);
+        assert_eq!(warning.severity, humming_router_types::Severity::Warning);
+        assert_eq!(warning.kind, humming_router_types::ViolationKind::Other);
+        assert!(
+            warning.description.contains("pass 2"),
+            "{}",
+            warning.description
+        );
+        assert!(
+            warning.description.contains("12-step cap"),
+            "{}",
+            warning.description
+        );
+        assert!(
+            warning.description.contains("3 connections"),
+            "{}",
+            warning.description
+        );
+
+        let mut result = humming_router_types::RoutingResult {
+            routes: Vec::new(),
+            unrouted: Vec::new(),
+            violations: vec![warning],
+            metrics: humming_router_types::RoutingMetrics::default(),
+            reproducibility: humming_router_types::Reproducibility {
+                input_hash: String::new(),
+                config_hash: String::new(),
+                engine_version: String::new(),
+                output_hash: None,
+            },
+        };
+        let config = humming_router_types::RouterConfig::default();
+        assert!(super::ensure_publishable(&config, &result).is_ok());
+        // The queued connections it leaves unrouted are what refuses publication.
+        result.unrouted.push(humming_router_types::ConnectionId(1));
+        assert!(super::ensure_publishable(&config, &result).is_err());
+    }
+
     use super::{
         build_ratsnest, final_violations, find_route_plan, net_rules, optimize_pass,
         routed_percentage, select_negotiation_candidate, via_stack_for, LayerId, Nm, PassResult,
@@ -1915,7 +1979,16 @@ mod negotiation_tests {
             .routes
             .iter()
             .all(|route| matches!(route, RouteItem::Track(track) if track.net == a.net)));
-        assert!(result.violations.is_empty(), "{:?}", result.violations);
+        // The ping-pong ends at the step cap, and the result now says so instead of leaving `b` unrouted
+        // without a reason. Nothing else is wrong with the routes.
+        assert_eq!(result.violations.len(), 1, "{:?}", result.violations);
+        let warning = &result.violations[0];
+        assert_eq!(warning.severity, humming_router_types::Severity::Warning);
+        assert!(
+            warning.description.contains("step cap") && warning.description.contains("pass 2"),
+            "{}",
+            warning.description
+        );
     }
 
     #[test]

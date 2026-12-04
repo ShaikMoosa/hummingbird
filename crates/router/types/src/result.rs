@@ -82,7 +82,6 @@ pub struct Reproducibility {
     pub config_hash: String,
     #[serde(rename = "engineVersion")]
     pub engine_version: String,
-    pub seed: u64,
     #[serde(rename = "outputHash")]
     pub output_hash: Option<String>,
 }
