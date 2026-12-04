@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { repoRoot } from '../src/engine/client.ts';
@@ -123,17 +123,50 @@ test('a redirected workspace keeps regenerated previews out of the repository', 
   assert.deepEqual(after, before, 'the tracked preview is not rewritten by an isolated regeneration');
 });
 
-/** Files whose tests write inside the reference workspace must claim a private copy of it. */
-const WRITER_FILES = ['tests/agent-orchestrator.test.ts', 'tests/agent-live.test.ts', 'tests/jobs.test.ts'];
+/** Calls that write inside the reference workspace, so a file containing one needs a private copy of it. */
+const WRITE_TRIGGERS = [
+  'approveProposal(',
+  'applyPlanEdits(',
+  'backupPlan(',
+  'startBuildJob(',
+  'regenerateSchematic(',
+  'regeneratePcbPreview(',
+];
 
-test('workspace-writing test files claim an isolated copy instead of the tracked fixture', () => {
-  for (const file of WRITER_FILES) {
+/**
+ * The writer set is discovered, not listed: scanning every test file for a workspace-writing call means a new
+ * writer is caught by the guard rather than having to be added to it. This file is the guard's own instrument,
+ * so it is allowed to name the shared path — every other writer has to go through the isolation helper.
+ */
+function workspaceWriters(): string[] {
+  return readdirSync(join(repoRoot, 'tests'))
+    .filter((name) => name.endsWith('.test.ts'))
+    .filter((name) => {
+      const source = readFileSync(join(repoRoot, 'tests', name), 'utf8');
+      return WRITE_TRIGGERS.some((trigger) => source.includes(trigger));
+    })
+    .map((name) => `tests/${name}`);
+}
+
+test('a test file that writes the workspace claims a private copy of it', () => {
+  const writers = workspaceWriters();
+  assert.ok(writers.length > 0, 'the scan must find the writers it exists to cover');
+  for (const file of writers) {
     const source = readFileSync(join(repoRoot, file), 'utf8');
-    assert.match(source, /createIsolatedWorkspace/, `${file} must resolve its workspace through the isolation helper`);
+    assert.ok(
+      source.includes('createIsolatedWorkspace') || source.includes('withWorkspace('),
+      `${file} calls a workspace writer without claiming an isolated copy`,
+    );
+  }
+});
+
+test('no writer but the guard itself names the tracked fixture', () => {
+  for (const file of workspaceWriters()) {
+    if (file === 'tests/workspace-isolation.test.ts') continue;
     assert.doesNotMatch(
-      source,
+      readFileSync(join(repoRoot, file), 'utf8'),
       /reference-plan\.json/,
-      `${file} must not name the tracked fixture; the helper owns that path`,
+      `${file} must not name the tracked fixture; the isolation helper owns that path`,
     );
   }
 });
