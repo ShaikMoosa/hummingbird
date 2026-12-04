@@ -331,7 +331,7 @@ Fifteen tests instead of ten. `parseRunCommands()` now folds a plain multiline s
 | named limits | 3 | green | green |
 | **Total** | **64** | 19 mismatches | **0 mismatches** |
 
-The pre-review log's own counters are `matched_attack=21 matched_control=16 matched_absence=4 matched_limit=3`; the fixed log's are `matched_attack=37 matched_control=17 matched_absence=6 matched_limit=3` with `mismatch_rows=` empty. Against the shipped round-4 guard the same battery has 35 mismatches, which includes the original round-5 holes as well as these review holes.
+The pre-review log's own counters are `matched_attack=21 matched_control=16 matched_absence=4 matched_limit=3`; the fixed log's are `matched_attack=37 matched_control=17 matched_absence=6 matched_limit=3` with `mismatch_rows=` empty. Against the shipped round-4 guard the same battery has 37 mismatches, which includes the original round-5 holes as well as these review holes; that log's counters are `matched_attack=4 matched_control=15 matched_absence=4 matched_limit=3`.
 
 ### Corrections found by the review of round 5
 
@@ -582,8 +582,8 @@ The Node rise from 151/149 to 156/154 is the five new guard tests. The `npm test
 
 | `gate-140-battery-r5-review-red.log` | round-5 review working tree | the first 60-row review battery: 15 mismatches, including the `if true` false positive that exposed the `then` control-word bug |
 | `gate-140-battery-r5-review-green.log` | round-5 review working tree | the final 64-row battery: 37 attacks, 17 controls, 6 absence rows and 3 named limits, `mismatch_rows=` empty |
-| `gate-140-battery-r5-pre-review.log` | `18fcc42` guard copy | the same 64 rows against the pre-review round-5 guard: 19 mismatches — 17 new attacks, 2 provably empty trigger filters and 1 false-positive control |
-| `gate-140-battery-r5-review-merged.log` | `11ca1903` guard copy | the same 64 rows against the shipped round-4 guard: 35 mismatches, covering both rounds' holes |
+| `gate-140-battery-r5-pre-review.log` | `18fcc42` guard copy | the same 64 rows against the pre-review round-5 guard: 19 mismatches — 16 of the 17 new attacks (R13 was already red through the absence floor), 2 provably empty trigger filters and 1 false-positive control |
+| `gate-140-battery-r5-review-merged.log` | `11ca1903` guard copy | the same 64 rows against the shipped round-4 guard: 37 mismatches, covering both rounds' holes |
 | `gate-140-r5-review-gates.log` | round-5 review working tree | fresh default-gate summary: workspace tests, `npm test`, cleaned clippy on both triples, three guards, strict tsc, tree state and `cfg_any_left=0` |
 | `gate-140-r5-review-cfg-any.log` | round-5 review working tree | the `#[cfg(any())]` limit re-measured against the 15-test guard |
 | `gate-140-r5-review-cargo-test.log`, `-npmtest.log`, `-clippy-host.log`, `-clippy-linux.log`, `-gate-coverage.log`, `-workspace-isolation.log`, `-native-router-benchmark.log`, `-tsc.log` | round-5 review working tree | the raw captures every counter in the follow-up table reads from |
