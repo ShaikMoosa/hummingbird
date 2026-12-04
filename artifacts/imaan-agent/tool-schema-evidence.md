@@ -84,22 +84,26 @@ to hide a failure.
 | M5 empty `parts_search` query accepted | non-empty check | 1 |
 | M6 `hasUnexpectedField` always false | edit field closure | 2 |
 | M7 advertised query cap 200 → 500 | schema/validator agreement | 1 |
-| M8 `set_board` omitted from the advertised variants | op coverage | 1 |
+| M8 `set_board` omitted from the advertised variants | op coverage | 2 |
 | M9 adapter sends the placeholder schema again | wire fidelity | 1 |
 | M10 `parts_search` stops requiring `query` | required fields | 1 |
 | M11 `minItems: 1` → `0` for edits | empty batch | 1 |
-| M12 advertised board size cap 200 → 500 | bound agreement | 1 |
+| M12 advertised coordinate cap 200 → 500 | bound agreement | 1 |
 | M13 advertised reference cap 32 → 40 | bound agreement | 2 |
 | M14 non-finite `set_board` check made inert | finite dimensions | 2 |
 | M15 identifier pattern dropped | `IDENTIFIER_PATTERN` | 1 |
 | M16 `parts_search` limit range unenforced | limit bounds | 2 |
-| M17 advertised coordinate cap 200 → 500 | bound agreement | 1 |
+| M17 advertised board size cap 200 → 500 | bound agreement | 1 |
 | M18 proposal batch cap made inert | `MAX_PROPOSAL_EDITS` | 3 |
 | M19 shape gate removed from `validateToolCall` | plan-read ordering | see below |
 
 Log: `schemas2-mutation.log`. M1–M18 applied and all 18 were caught; the restored `tools.ts` and
 `provider.ts` matched the pre-run md5s (`1836467ada6ef4551e6a64bfa4acee42` and
 `d615bf73f50df2a6b2b7e4d8872aa47e`), and `fixtures/reference-plan.json` came back byte-identical.
+
+An independent review found two rows that did not match that log, which is why every cell is now read from it
+rather than written from notes: M8 failed **2** tests on the round-2 tree (the `1` was round 1's count), and the
+M12/M17 rows carried each other's bound — M12 is the coordinate cap, M17 the board maximum.
 
 Two lessons from running it. The first three drafts of M14 and M19 reported `MUTATION DID NOT APPLY`: the
 working tree has CRLF line endings, so any pattern spanning a line break (`;\n`) silently matches nothing, and
