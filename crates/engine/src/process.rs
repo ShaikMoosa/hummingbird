@@ -4,7 +4,8 @@ use std::io::Read;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::thread::{self, JoinHandle};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Default ceiling for one child process (kicad-cli, KiCad Python). A hung tool, such as a Windows modal
@@ -12,6 +13,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// `HUM_PROCESS_TIMEOUT_SECS`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(600);
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
+/// How long to wait for the output pipes to close once the child itself has exited or been killed.
+const DRAIN_GRACE: Duration = Duration::from_secs(5);
 
 #[derive(Debug)]
 pub struct CommandOutput {
@@ -64,8 +67,11 @@ pub fn run_with_timeout(
     let stdout = drain(child.stdout.take());
     let stderr = drain(child.stderr.take());
     let status = wait_with_deadline(&mut child, timeout);
-    let stdout = join(stdout);
-    let stderr = join(stderr);
+    // The child is gone by now, but a process it started can still hold the pipes open, and a reader
+    // would then wait for that process instead of the deadline. Its output is cut short instead.
+    let drain_deadline = Instant::now() + DRAIN_GRACE;
+    let stdout = collect(stdout, drain_deadline);
+    let stderr = collect(stderr, drain_deadline);
     let Some(status) = status? else {
         bail!(
             "{label} timed out after {}s and was killed",
@@ -79,19 +85,28 @@ pub fn run_with_timeout(
     })
 }
 
-fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Option<JoinHandle<String>> {
+/// Read `pipe` to the end on its own thread; the text arrives on the returned channel.
+fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Option<Receiver<String>> {
     pipe.map(|mut pipe| {
+        let (sender, receiver) = mpsc::channel();
         thread::spawn(move || {
             let mut bytes = Vec::new();
             let _ = pipe.read_to_end(&mut bytes);
-            String::from_utf8_lossy(&bytes).into_owned()
-        })
+            let _ = sender.send(String::from_utf8_lossy(&bytes).into_owned());
+        });
+        receiver
     })
 }
 
-fn join(handle: Option<JoinHandle<String>>) -> String {
-    handle
-        .and_then(|handle| handle.join().ok())
+/// The drained text, or an empty string if the pipe is still open at `deadline`. The reader thread is then
+/// left to finish on its own when the last process holding the pipe exits.
+fn collect(receiver: Option<Receiver<String>>, deadline: Instant) -> String {
+    receiver
+        .and_then(|receiver| {
+            receiver
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .ok()
+        })
         .unwrap_or_default()
 }
 
@@ -188,6 +203,55 @@ mod tests {
         let error = run_with_timeout(cmd, &args, Duration::from_millis(500)).unwrap_err();
         assert!(error.to_string().contains("timed out"), "{error}");
         assert!(started.elapsed() < Duration::from_secs(20));
+    }
+
+    /// A shell that starts a grandchild sharing its stdout and stderr, then runs `then` itself.
+    fn parent_of_pipe_holder(then: &'static str) -> (&'static str, Vec<String>) {
+        if cfg!(windows) {
+            (
+                "powershell",
+                vec![
+                    "-NoProfile".into(),
+                    "-Command".into(),
+                    format!("Start-Process powershell -ArgumentList '-NoProfile','-Command','Start-Sleep 20' -NoNewWindow; {then}"),
+                ],
+            )
+        } else {
+            ("sh", vec!["-c".into(), format!("sleep 20 & {then}")])
+        }
+    }
+
+    #[test]
+    fn a_grandchild_holding_the_pipes_cannot_stall_a_timeout() {
+        let then = if cfg!(windows) {
+            "Start-Sleep 20"
+        } else {
+            "sleep 20"
+        };
+        let (cmd, args) = parent_of_pipe_holder(then);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let started = Instant::now();
+        let error = run_with_timeout(cmd, &args, Duration::from_secs(2)).unwrap_err();
+        assert!(error.to_string().contains("timed out"), "{error}");
+        assert!(
+            started.elapsed() < Duration::from_secs(15),
+            "took {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn a_grandchild_holding_the_pipes_cannot_stall_a_normal_exit() {
+        let (cmd, args) = parent_of_pipe_holder("exit 0");
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let started = Instant::now();
+        let output = run_with_timeout(cmd, &args, Duration::from_secs(60)).unwrap();
+        assert_eq!(output.code, 0);
+        assert!(
+            started.elapsed() < Duration::from_secs(15),
+            "took {:?}",
+            started.elapsed()
+        );
     }
 
     #[test]
