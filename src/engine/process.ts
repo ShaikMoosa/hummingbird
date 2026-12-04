@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 
 /** Default ceiling for one engine or bridge process. Override with `HUM_ENGINE_TIMEOUT_MS`. */
 export const DEFAULT_PROCESS_TIMEOUT_MS = 15 * 60 * 1000;
@@ -37,10 +37,32 @@ export class ProcessError extends Error {
   }
 }
 
+/** How long to wait for a killed child's pipes to close before giving up on the rest of its output. */
+const DRAIN_GRACE_MS = 5_000;
+
+/**
+ * Kill `child` and everything it started. `child.kill()` alone ends only the direct child: when the engine
+ * is killed, the `kicad-cli` or KiCad Python it launched would keep running. On Windows `taskkill /T` walks
+ * the tree; elsewhere the child leads its own process group, so the group is signalled.
+ */
+function killTree(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  if (process.platform === 'win32') {
+    const result = spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+    if (result.status !== 0) child.kill();
+    return;
+  }
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch {
+    child.kill('SIGKILL');
+  }
+}
+
 /**
  * Run `program` with `args` and resolve with its output on exit code 0. A child that outlives the timeout,
- * or whose signal aborts, is killed so a hung tool (a KiCad modal dialog, a deadlock) cannot pin a request
- * or a build job forever.
+ * or whose signal aborts, is killed with everything it started, so a hung tool (a KiCad modal dialog, a
+ * deadlock) cannot pin a request or a build job forever.
  */
 export function runProcess(program: string, args: string[], options: ProcessOptions = {}): Promise<ProcessOutput> {
   const timeoutMs = options.timeoutMs ?? processTimeoutMs();
@@ -51,37 +73,52 @@ export function runProcess(program: string, args: string[], options: ProcessOpti
       reject(new ProcessError(`${label} was cancelled before it started`, program, null, { stdout: '', stderr: '' }));
       return;
     }
-    const child = spawn(/* turbopackIgnore: true */ program, args, { cwd: options.cwd, windowsHide: true });
+    const child = spawn(/* turbopackIgnore: true */ program, args, {
+      cwd: options.cwd,
+      windowsHide: true,
+      // Its own process group on POSIX, so killTree can reach the grandchildren.
+      detached: process.platform !== 'win32',
+    });
     let stdout = '';
     let stderr = '';
     let stopReason: string | null = null;
+    let settled = false;
+    let drainTimer: NodeJS.Timeout | undefined;
+    const settle = (outcome: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(drainTimer);
+      options.signal?.removeEventListener('abort', onAbort);
+      outcome();
+    };
+    const stopped = (code: number | null) => settle(() => reject(
+      new ProcessError(`${label} ${stopReason}`, program, code, { stdout, stderr }),
+    ));
     const stop = (reason: string) => {
       if (stopReason) return;
       stopReason = reason;
-      child.kill();
+      killTree(child);
+      // 'close' waits for the pipes; anything that still holds them must not hold the caller too.
+      drainTimer = setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        stopped(null);
+      }, DRAIN_GRACE_MS);
     };
     const timer = setTimeout(() => stop(`timed out after ${Math.round(timeoutMs / 1000)}s and was killed`), timeoutMs);
     const onAbort = () => stop('was cancelled and killed');
     options.signal?.addEventListener('abort', onAbort, { once: true });
     child.stdout.on('data', (data) => { stdout += data.toString(); });
     child.stderr.on('data', (data) => { stderr += data.toString(); });
-    const finish = () => {
-      clearTimeout(timer);
-      options.signal?.removeEventListener('abort', onAbort);
-    };
-    child.on('error', (error) => {
-      finish();
-      reject(error);
-    });
+    child.on('error', (error) => settle(() => reject(error)));
     child.on('close', (code) => {
-      finish();
-      const output = { stdout, stderr };
       if (stopReason) {
-        reject(new ProcessError(`${label} ${stopReason}`, program, code, output));
+        stopped(code);
       } else if (code !== 0) {
-        reject(new ProcessError(`${label} failed (exit ${code}): ${stderr || stdout}`, program, code, output));
+        settle(() => reject(new ProcessError(`${label} failed (exit ${code}): ${stderr || stdout}`, program, code, { stdout, stderr })));
       } else {
-        resolve(output);
+        settle(() => resolve({ stdout, stderr }));
       }
     });
   });
