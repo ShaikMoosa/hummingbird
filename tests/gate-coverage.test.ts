@@ -35,7 +35,24 @@ const scripts = (): Record<string, string> => {
   return pkg.scripts;
 };
 
-const NARROWS = /\s(-p|--manifest-path|--exclude)\b/;
+/**
+ * Options that shrink which Rust tests a command runs. `--workspace` does not neutralise them:
+ * `cargo test --workspace --doc` runs only doc-tests, and `cargo test --workspace -- name` runs only the
+ * tests whose names match. A review of the first draft showed both passing the guard while it only listed
+ * `-p`, `--manifest-path` and `--exclude`.
+ */
+const NARROWS = /\s(-p|--manifest-path|--exclude|--doc\b|--lib\b|--bins\b|--benches\b|--examples\b|--test\s+\S+|--bench\s+\S+|--example\s+\S+|--\s+\S)/;
+
+/**
+ * Only the cargo-test commands in a chain. `node --test --experimental-strip-types tests/*.test.ts` uses the
+ * same flag spellings for a different runner, so scanning a whole script body would call it a narrowing.
+ */
+function cargoTestCommands(text: string): string[] {
+  return text
+    .split(/&&|\|\||[;\n]/)
+    .map((segment) => segment.trim())
+    .filter((segment) => /\bcargo\s+test\b/.test(segment));
+}
 
 test('npm test runs the whole Rust workspace, not one manifest', () => {
   assert.match(scripts().test!, /cargo\s+test\s+--workspace/,
@@ -43,19 +60,23 @@ test('npm test runs the whole Rust workspace, not one manifest', () => {
 });
 
 test('no npm script narrows a cargo test run to one package or manifest', () => {
-  const cargoRuns = Object.entries(scripts()).filter(([, body]) => /\bcargo\s+test\b/.test(body));
+  const cargoRuns = Object.entries(scripts())
+    .map(([name, body]) => [name, cargoTestCommands(body)] as const)
+    .filter(([, commands]) => commands.length > 0);
   assert.ok(cargoRuns.length > 0, 'no npm script runs cargo test at all — the guard cannot be checking anything');
-  for (const [name, body] of cargoRuns) {
-    assert.doesNotMatch(body, NARROWS, `scripts.${name} restricts which Rust tests run: ${body}`);
+  for (const [name, commands] of cargoRuns) {
+    for (const command of commands) {
+      assert.doesNotMatch(command, NARROWS, `scripts.${name} restricts which Rust tests run: ${command}`);
+    }
   }
 });
 
 test('every cargo test step in CI runs the whole workspace', () => {
-  const runs = stepsMatching(/\bcargo\s+test\b/);
+  const runs = runCommands().flatMap(({ file, run }) => cargoTestCommands(run).map((command) => ({ file, command })));
   assert.ok(runs.length > 0, 'no workflow step runs cargo test — CI gates nothing on Rust tests');
-  for (const { file, run } of runs) {
-    assert.match(run, /cargo\s+test\s+--workspace/, `${file} runs a narrowed cargo test: ${run}`);
-    assert.doesNotMatch(run, NARROWS, `${file} restricts which Rust tests run: ${run}`);
+  for (const { file, command } of runs) {
+    assert.match(command, /cargo\s+test\s+--workspace/, `${file} runs a narrowed cargo test: ${command}`);
+    assert.doesNotMatch(command, NARROWS, `${file} restricts which Rust tests run: ${command}`);
   }
 });
 
@@ -70,8 +91,12 @@ test('every cargo clippy step in CI lints the whole workspace with -D warnings',
 });
 
 test('CI runs this guard, so a re-narrowed gate fails in the gate it guards', () => {
-  assert.ok(stepsMatching(/\bgate-coverage\.test\.ts\b/).length > 0,
-    'no workflow step runs tests/gate-coverage.test.ts');
+  const runs = stepsMatching(/\bgate-coverage\.test\.ts\b/);
+  assert.ok(runs.length > 0, 'no workflow step runs tests/gate-coverage.test.ts');
+  for (const { file, run } of runs) {
+    // Naming the file is not running it: `echo tests/gate-coverage.test.ts` satisfied the first draft.
+    assert.match(run, /node\s+--test\b.*gate-coverage\.test\.ts/, `${file} names the guard without running it: ${run}`);
+  }
 });
 
 test('the workspace still holds Rust test targets outside the engine crate', () => {
