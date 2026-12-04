@@ -77,7 +77,7 @@ npm run web:build
 npm audit --omit=dev
 ```
 
-`npm test` runs the Rust unit tests, builds the worker in release mode, and runs the Node acceptance/integration tests. Routing is deterministic and runs natively without Java or Freerouting. The opt-in real job test can be run with:
+`npm test` runs `cargo test --workspace` — every package in the Rust workspace, not one crate — then builds the worker in release mode and runs the Node acceptance/integration tests. `tests/gate-coverage.test.ts` fails if either the npm script or a CI step narrows the Rust gate back to one package, and CI runs that guard too. Routing is deterministic and runs natively without Java or Freerouting. The opt-in real job test can be run with:
 
 ```bash
 HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
@@ -103,6 +103,15 @@ Lint the workspace with:
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
+CI runs that exact command as a step. The same guard checks it, so a workflow that drops the step, points clippy at one package, stops linting test targets, or stops denying warnings fails the gate it would otherwise narrow.
+
+No gate in this repository typechecks `tests/*.test.ts`: `apps/web/tsconfig.json` covers only `apps/web`, and `node --test --experimental-strip-types` strips types without checking them. Run the strict check by hand until that gap closes:
+
+```bash
+npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler \
+  src/server/engine.ts tests/helpers/isolated-workspace.ts tests/workspace-isolation.test.ts tests/jobs.test.ts tests/gate-coverage.test.ts
+```
+
 ## Method
 
 Test-driven: acceptance tests are written first and watched fail, then the minimal engine is built to pass. See `research/` for the full product teardown, gap analysis, open-source building-block research, and success requirements (docs 01–17).
@@ -124,6 +133,7 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Autorouter stress verification: 6 consecutive full pipelines at **0 DRC errors / 0 unconnected**
 - [x] Browser verification: desktop + 430px narrow, forced-failure recovery, no console errors
 - [x] Imaan LLM agent replacing the scripted plan: server-only provider adapter, approval-gated engine tools, streamed editor (SMO-110)
+- [x] Default gates widened to the whole Rust workspace (SMO-140): `npm test` and CI both run `cargo test --workspace` (34 targets, 198 tests) where they previously reached 2 and 5, CI now runs the workspace clippy gate with `-D warnings`, the never-read `crates/engine/Cargo.lock` is gone, and `tests/gate-coverage.test.ts` fails a re-narrowed gate **or** a deleted one — 11 mutation rows, 10 caught, 1 documented limit (`artifacts/native-router/gate-coverage-evidence.md`, 2026-12-04)
 - [x] Shared-plan fixture race removed (SMO-180): every workspace-writing test file claims a private copy of the reference workspace, and the guard that enforces it discovers the writers by scanning `tests/` instead of listing them, so `fixtures/reference-plan.json` and the published board files stay read-only to tests — 20 consecutive default-parallel runs at **0 failures / 0 tracked-fixture writes / 0 files created in the repository**, the real build/route job passing inside its own workspace with **all tracked files byte-identical**, and **141 Node tests ran: 139 passed, 0 failed, 2 opt-in tests skipped** (2026-12-04)
 
 Browser evidence is saved in `artifacts/editor-integration/`.

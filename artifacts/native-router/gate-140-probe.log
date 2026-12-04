@@ -1,0 +1,22 @@
+tree: 693b44f
+start: 2026-12-04T05:08:31Z
+gate_command: cargo test --workspace  (package.json scripts.test step 1 + CI step 1)
+probes_written=5/5
+modified_tracked=5
+
+fail_fast exit=101
+fail_fast red_targets=1
+fail_fast first_failure=test mid_edge_keepout_attachments_are_rejected
+
+no_fail_fast exit=101
+no_fail_fast targets_run=27
+no_fail_fast red_targets=5
+no_fail_fast failed_tests=5
+  test result: FAILED. 24 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: FAILED. 19 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+end: 2026-12-04T05:08:49Z
+cleanup modified_tracked=0

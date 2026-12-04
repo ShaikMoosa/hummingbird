@@ -1,0 +1,39 @@
+# workspace clippy gate (SMO-140)
+tree: 4e41893
+start: 2026-12-04T05:20:58Z
+modified_tracked=0 created=4
+rust: rustc 1.100.0 (0ef1bc386 2026-11-09) / cargo 1.100.0 (3acc79c0c 2026-11-05)
+node: v24.13.0
+
+## command
+cargo clippy --workspace --all-targets -- -D warnings
+
+## cargo clean -p (forces every workspace crate to be re-examined)
+cargo clean -p humming-engine -p humming-router-engine -p humming-router-algorithms -p humming-router-geometry -p humming-router-types -p humming-router-io -p humming-router-cli
+clean_exit=0
+         Removed 6724 files, 2.6GiB total
+
+## clippy output
+    Checking humming-router-types v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\types)
+    Checking humming-router-geometry v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\geometry)
+    Checking humming-router-io v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\io)
+    Checking humming-router-algorithms v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\algorithms)
+    Checking humming-router-engine v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\engine)
+    Checking humming-router-cli v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\cli)
+    Checking humming-engine v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\engine)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.63s
+
+## result
+exit=0
+warning_lines=0
+error_lines=0
+checking_lines=7
+checked_humming-engine=1
+checked_humming-router-types=1
+checked_humming-router-geometry=1
+checked_humming-router-algorithms=1
+checked_humming-router-io=1
+checked_humming-router-engine=1
+checked_humming-router-cli=1
+end: 2026-12-04T05:21:12Z
+modified_tracked_after=0 created_after=4

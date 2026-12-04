@@ -1,0 +1,71 @@
+tree: 4e41893
+guard_md5: a1267a089bdc719b8155d878597cde4c
+workflow_md5: 0647a67a0f2804c9db3861609bfccccb
+start: 2026-12-04T05:18:08Z
+baseline modified_tracked=0
+
+-- G0 control (no mutation)
+G0 | exit=0 tests=6 pass=6 fail=0 | expected=green | guard intact
+
+-- G1 package.json gate narrowed back to the engine manifest
+G1 applied=1
+G1 | exit=1 tests=6 pass=4 fail=2 | expected=caught | npm test step 1 no longer workspace-wide
+    not ok 1 - npm test runs the whole Rust workspace, not one manifest
+    not ok 2 - no npm script narrows a cargo test run to one package or manifest
+
+-- G2 CI Rust step narrowed to one package
+G2 applied=1
+G2 | exit=1 tests=6 pass=5 fail=1 | expected=caught | CI runs 5 of 198 tests again
+    not ok 3 - every cargo test step in CI runs the whole workspace
+
+-- G3 CI Rust test step deleted entirely (floor check, not a string check)
+G3 cargo_test_lines_left=0 (0 = step deleted)
+G3 | exit=1 tests=6 pass=5 fail=1 | expected=caught by floor | no cargo test step left in CI
+    not ok 3 - every cargo test step in CI runs the whole workspace
+
+-- G4 CI stops running the guard itself
+G4 guard_lines_left=0 (0 = step deleted)
+G4 | exit=1 tests=6 pass=5 fail=1 | expected=caught | guard becomes decoration
+    not ok 5 - CI runs this guard, so a re-narrowed gate fails in the gate it guards
+
+-- G5 CI keeps the magic word and carves a suite out with --exclude
+G5 applied=1
+G5 | exit=1 tests=6 pass=5 fail=1 | expected=caught | workspace + --exclude still skips 121 tests
+    not ok 3 - every cargo test step in CI runs the whole workspace
+
+-- G6 the router algorithm suites disappear (coverage floor)
+G6 files_left=0 in crates/router/algorithms/tests (0 = suite moved aside)
+G6 | exit=1 tests=6 pass=5 fail=1 | expected=caught by floor | gate command correct, suites it covers gone
+    not ok 6 - the workspace still holds Rust test targets outside the engine crate
+
+-- G7 LIMIT: a second workflow runs Rust tests only through a third-party action
+G7 created=1 (no run: cargo test line to read)
+G7 | exit=0 tests=6 pass=6 fail=0 | expected=limit: stays green | text scan cannot see an action's arguments
+
+-- G8 CI stops running clippy at all (floor check on the lint gate)
+G8 clippy_lines_left=0 (0 = step deleted)
+G8 | exit=1 tests=6 pass=5 fail=1 | expected=caught by floor | no lint step left in CI
+    not ok 4 - every cargo clippy step in CI lints the whole workspace with -D warnings
+
+-- G9 CI clippy narrowed to one package
+G9 applied=1
+G9 | exit=1 tests=6 pass=5 fail=1 | expected=caught | engine crate lint hole reopens
+    not ok 4 - every cargo clippy step in CI lints the whole workspace with -D warnings
+
+-- G10 CI clippy stops linting test targets
+G10 all_targets_left=0 (0 = flag removed from the clippy step)
+G10 | exit=1 tests=6 pass=5 fail=1 | expected=caught | unused imports in Rust tests ship
+    not ok 4 - every cargo clippy step in CI lints the whole workspace with -D warnings
+
+-- G11 CI clippy keeps the flags but stops denying warnings
+G11 deny_left=0 (0 = step deleted)
+G11 | exit=1 tests=6 pass=5 fail=1 | expected=caught | clippy becomes advisory, exit 0 on any warning
+    not ok 4 - every cargo clippy step in CI lints the whole workspace with -D warnings
+
+-- after cleanup --
+final modified_tracked=0
+final created=3
+clippy_step_left=1
+test_step_left=1
+end: 2026-12-04T05:18:20Z
+restore_all modified_tracked=0 created=3
