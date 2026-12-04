@@ -166,12 +166,12 @@ fn collect_obstacles(
     }
     for keepout in &board.keepouts {
         if keepout.layers.contains(&layer) && !keepout.allow_tracks {
+            // The interior of a closed keepout blocks as well as the band within `margin` of its edges.
+            if let Some(polygon) = crate::route_insert::keepout_polygon(keepout) {
+                obstacles.push(Shape::Polygon(polygon));
+            }
             for segment in &keepout.segments {
-                obstacles.push(Shape::Rect(
-                    Segment::new(point(segment.start), point(segment.end))
-                        .bounds()
-                        .expanded(margin),
-                ));
+                obstacles.push(crate::route_insert::keepout_edge_band(segment, margin));
             }
         }
     }
@@ -548,5 +548,54 @@ mod tests {
         assert!(obstacles
             .iter()
             .any(|obstacle| point_in_shape(point, obstacle)));
+    }
+
+    #[test]
+    fn a_diagonal_keepout_blocks_its_interior_and_edge_band_but_not_the_space_beside_it() {
+        let mut board = board();
+        let (net, start, goal) = gnd_pads(&board);
+        let margin = Nm::from_nm(200_000);
+        let before =
+            collect_obstacles(&board, start, goal, margin, Nm::ZERO, LayerId(0), Some(net))
+                .unwrap()
+                .len();
+        let mm = |x: i64, y: i64| Position {
+            x: Nm::from_nm(x * 1_000_000),
+            y: Nm::from_nm(y * 1_000_000),
+        };
+        // A right triangle whose hypotenuse runs from (6, -6) to (14, -14).
+        let corners = [mm(6, -6), mm(14, -14), mm(6, -14)];
+        board.keepouts.push(Keepout {
+            id: humming_router_types::CopperItemId(99),
+            layers: vec![LayerId(0)],
+            segments: corners
+                .iter()
+                .zip(corners.iter().cycle().skip(1))
+                .map(|(start, end)| OutlineSegment {
+                    start: *start,
+                    end: *end,
+                    arc_angle_millideg: None,
+                })
+                .collect(),
+            allow_tracks: false,
+            allow_vias: false,
+            allow_copper_pour: false,
+        });
+        let obstacles =
+            collect_obstacles(&board, start, goal, margin, Nm::ZERO, LayerId(0), Some(net))
+                .unwrap();
+        let keepout = &obstacles[before..];
+        let blocked = |x: i64, y: i64| {
+            let point = Point::new(Nm::from_nm(x), Nm::from_nm(y));
+            keepout
+                .iter()
+                .any(|obstacle| point_in_shape(point, obstacle))
+        };
+        // Deep inside the triangle, never near an edge.
+        assert!(blocked(8_000_000, -12_000_000));
+        // 0.1 mm outside the hypotenuse, inside the margin band.
+        assert!(blocked(10_070_711, -9_929_289));
+        // Inside the triangle's bounding box, 1.4 mm beyond the hypotenuse: free.
+        assert!(!blocked(12_000_000, -8_000_000));
     }
 }

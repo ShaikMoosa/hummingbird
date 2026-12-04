@@ -103,3 +103,82 @@ fn a_track_well_clear_of_a_pad_on_no_net_is_valid() {
         "{violations:?}"
     );
 }
+
+fn keepout(board: &RoutingBoard, corners: &[(f64, f64)]) -> humming_router_types::Keepout {
+    humming_router_types::Keepout {
+        id: CopperItemId(8_000),
+        layers: vec![board.pads[0].layers[0]],
+        segments: corners
+            .iter()
+            .zip(corners.iter().cycle().skip(1))
+            .map(|(start, end)| humming_router_types::OutlineSegment {
+                start: pos(start.0, start.1),
+                end: pos(end.0, end.1),
+                arc_angle_millideg: None,
+            })
+            .collect(),
+        allow_tracks: false,
+        allow_vias: false,
+        allow_copper_pour: false,
+    }
+}
+
+fn short_track(board: &RoutingBoard, from: (f64, f64), to: (f64, f64)) -> RouteItem {
+    RouteItem::Track(Track {
+        id: CopperItemId(9_001),
+        net: board.nets[0].id,
+        layer: board.pads[0].layers[0],
+        start: pos(from.0, from.1),
+        end: pos(to.0, to.1),
+        width: mm(0.25),
+        fixed: false,
+    })
+}
+
+fn enters_keepout(violations: &[humming_router_types::Violation]) -> bool {
+    violations
+        .iter()
+        .any(|violation| violation.description.contains("keepout"))
+}
+
+#[test]
+fn a_route_entirely_inside_a_keepout_is_flagged() {
+    let mut board = board();
+    let square = keepout(
+        &board,
+        &[(6.0, -14.0), (14.0, -14.0), (14.0, -6.0), (6.0, -6.0)],
+    );
+    board.keepouts.push(square);
+    // Starts and ends inside without ever crossing an edge.
+    let route = short_track(&board, (9.0, -10.0), (11.0, -10.0));
+    assert!(enters_keepout(&validate_routes(&board, &[route])));
+}
+
+#[test]
+fn a_route_beside_a_diagonal_keepout_edge_is_allowed() {
+    let mut board = board();
+    // A right triangle whose hypotenuse runs from (6, -6) to (14, -14).
+    let triangle = keepout(&board, &[(6.0, -6.0), (14.0, -14.0), (6.0, -14.0)]);
+    board.keepouts.push(triangle);
+    // Inside the triangle's bounding box, but on the far side of the hypotenuse.
+    let beside = short_track(&board, (11.0, -7.0), (13.0, -9.0));
+    assert!(!enters_keepout(&validate_routes(&board, &[beside])));
+    // A track across the hypotenuse still enters it.
+    let crossing = short_track(&board, (9.0, -12.0), (11.0, -8.0));
+    assert!(enters_keepout(&validate_routes(&board, &[crossing])));
+}
+
+#[test]
+fn keepout_segments_listed_out_of_order_still_close_into_one_loop() {
+    let mut board = board();
+    let mut square = keepout(
+        &board,
+        &[(6.0, -14.0), (14.0, -14.0), (14.0, -6.0), (6.0, -6.0)],
+    );
+    square.segments.swap(0, 2);
+    let reversed = &mut square.segments[1];
+    std::mem::swap(&mut reversed.start, &mut reversed.end);
+    board.keepouts.push(square);
+    let route = short_track(&board, (9.0, -10.0), (11.0, -10.0));
+    assert!(enters_keepout(&validate_routes(&board, &[route])));
+}

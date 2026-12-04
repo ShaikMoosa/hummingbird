@@ -1,10 +1,10 @@
 use humming_router_geometry::{
-    clearance_ok, shapes_intersect, Circle, Point, Rect, Segment, Shape, SpatialIndex,
+    clearance_ok, shapes_intersect, Circle, Point, Polygon, Rect, Segment, Shape, SpatialIndex,
 };
 use humming_router_types::{
-    CopperItem, CopperItemId, LayerId, NetId, Nm, Pad, PadShape, Position, RouteItem, RouterError,
-    RoutingBoard, Severity, Track, Via, ViaKind, ViaStack, Violation, ViolationKind,
-    DEFAULT_EDGE_CLEARANCE,
+    CopperItem, CopperItemId, Keepout, LayerId, NetId, Nm, OutlineSegment, Pad, PadShape, Position,
+    RouteItem, RouterError, RoutingBoard, Severity, Track, Via, ViaKind, ViaStack, Violation,
+    ViolationKind, DEFAULT_EDGE_CLEARANCE,
 };
 use std::collections::BTreeSet;
 
@@ -139,8 +139,89 @@ fn outline_bounds(board: &RoutingBoard) -> Option<Rect> {
     ))
 }
 
-fn keepout_shape(segment: &humming_router_types::OutlineSegment) -> Shape {
-    Shape::Rect(Segment::new(point(segment.start), point(segment.end)).bounds())
+/// The closed loop a keepout's segments form, as a polygon, or `None` when they do not close into one
+/// loop. Segments may be listed in any order and direction. An arc contributes its chord.
+pub(crate) fn keepout_polygon(keepout: &Keepout) -> Option<Polygon> {
+    let segments = &keepout.segments;
+    if segments.len() < 3 {
+        return None;
+    }
+    let first = segments.first()?;
+    let origin = point(first.start);
+    let mut vertices = vec![origin];
+    let mut cursor = point(first.end);
+    let mut used = vec![false; segments.len()];
+    used[0] = true;
+    while cursor != origin {
+        let next = segments.iter().enumerate().find_map(|(index, segment)| {
+            if used[index] {
+                None
+            } else if point(segment.start) == cursor {
+                Some((index, point(segment.end)))
+            } else if point(segment.end) == cursor {
+                Some((index, point(segment.start)))
+            } else {
+                None
+            }
+        });
+        let (index, end) = next?;
+        used[index] = true;
+        vertices.push(cursor);
+        cursor = end;
+    }
+    (used.iter().all(|used| *used) && vertices.len() >= 3).then(|| Polygon::new(vertices))
+}
+
+/// The area within `margin` of a keepout edge: a rectangle aligned with the edge and grown by `margin`
+/// on every side, rounded outward. For an axis-aligned edge this is the edge's bounding box grown by
+/// `margin`; a diagonal edge no longer becomes the much larger box around its two ends.
+pub(crate) fn keepout_edge_band(segment: &OutlineSegment, margin: Nm) -> Shape {
+    let start = point(segment.start);
+    let end = point(segment.end);
+    let margin = margin.as_i64().max(0) as f64;
+    if margin == 0.0 || start == end {
+        return Shape::Rect(
+            Segment::new(start, end)
+                .bounds()
+                .expanded(Nm::from_nm(margin as i64)),
+        );
+    }
+    let dx = (end.x.as_i64() - start.x.as_i64()) as f64;
+    let dy = (end.y.as_i64() - start.y.as_i64()) as f64;
+    let length = dx.hypot(dy);
+    let (ux, uy) = (dx / length * margin, dy / length * margin);
+    let outward = |value: f64| {
+        (if value < 0.0 {
+            value.floor()
+        } else {
+            value.ceil()
+        }) as i64
+    };
+    let at = |base: Point, along: f64, across: f64| {
+        Point::new(
+            Nm::from_nm(base.x.as_i64() + outward(along * ux - across * uy)),
+            Nm::from_nm(base.y.as_i64() + outward(along * uy + across * ux)),
+        )
+    };
+    Shape::Polygon(Polygon::new(vec![
+        at(start, -1.0, 1.0),
+        at(end, 1.0, 1.0),
+        at(end, 1.0, -1.0),
+        at(start, -1.0, -1.0),
+    ]))
+}
+
+/// Whether `shape` reaches into `keepout`: its interior when the outline closes, otherwise any edge.
+fn enters_keepout(shape: &Shape, keepout: &Keepout) -> bool {
+    match keepout_polygon(keepout) {
+        Some(polygon) => shapes_intersect(shape, &Shape::Polygon(polygon)),
+        None => keepout.segments.iter().any(|segment| {
+            shapes_intersect(
+                shape,
+                &Shape::Segment(Segment::new(point(segment.start), point(segment.end))),
+            )
+        }),
+    }
 }
 
 fn violation(
@@ -525,12 +606,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             if allows {
                 continue;
             }
-            if layers_overlap(&layers, &keepout.layers)
-                && keepout
-                    .segments
-                    .iter()
-                    .any(|segment| shapes_intersect(&shape, &keepout_shape(segment)))
-            {
+            if layers_overlap(&layers, &keepout.layers) && enters_keepout(&shape, keepout) {
                 violations.push(violation(
                     ViolationKind::RuleViolation,
                     item,
