@@ -65,7 +65,7 @@ function runRouter(dsn: string, out: string): { result: RouteResult; ses: Buffer
   return { result, ses: readFileSync(join(out, 'routed.ses')) };
 }
 
-function inspectKiCadBoard(boardPath: string): KiCadBoardInspection {
+function inspectKiCadBoard(kicadPython: string, boardPath: string): KiCadBoardInspection {
   const script = String.raw`
 import json
 import sys
@@ -86,7 +86,7 @@ for track in board.GetTracks():
         tracks.append([track.GetLayer(), pcbnew.ToMM(start.x), pcbnew.ToMM(start.y), pcbnew.ToMM(end.x), pcbnew.ToMM(end.y), pcbnew.ToMM(track.GetWidth())])
 print(json.dumps({"layers": board.GetCopperLayerCount(), "edges": sorted(edges), "tracks": sorted(tracks)}))
 `;
-  return JSON.parse(execFileSync(python, ['-c', script, boardPath], {
+  return JSON.parse(execFileSync(kicadPython, ['-c', script, boardPath], {
     cwd: repoRoot,
     encoding: 'utf8',
   })) as KiCadBoardInspection;
@@ -134,7 +134,7 @@ for (const layers of [2, 4, 6]) {
 
     const baseBoard = fixture('kicad_pcb');
     assert.ok(existsSync(baseBoard));
-    const baseInspection = inspectKiCadBoard(baseBoard);
+    const baseInspection = inspectKiCadBoard(python, baseBoard);
     assert.equal(baseInspection.layers, layers);
     assert.deepEqual(baseInspection.edges, [[0, 0, 20, 20]]);
     assert.equal(baseInspection.tracks.length, 2);
@@ -143,7 +143,7 @@ for (const layers of [2, 4, 6]) {
       cwd: repoRoot,
       stdio: 'pipe',
     });
-    assert.deepEqual(inspectKiCadBoard(routedBoard).tracks, baseInspection.tracks);
+    assert.deepEqual(inspectKiCadBoard(python, routedBoard).tracks, baseInspection.tracks);
     // The fixture's two locked OTHER tracks are obstacles that do not touch each other, so KiCad reports
     // them as one missing connection on the base board too. Routing must close every connection it was
     // given and open none: the routed board keeps exactly the base board's unconnected items minus those.
