@@ -2,8 +2,8 @@ use humming_router_geometry::{
     point_in_shape, segment_intersects_shape, Circle, Point, Rect, Segment, Shape,
 };
 use humming_router_types::{
-    CopperItem, LayerId, NetId, Nm, Pad, PadId, PadShape, Position, RouteItem, RouterError,
-    RoutingBoard, DEFAULT_EDGE_CLEARANCE,
+    CopperItem, LayerId, NetId, Nm, Pad, PadId, Position, RouteItem, RouterError, RoutingBoard,
+    DEFAULT_EDGE_CLEARANCE,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -51,38 +51,7 @@ fn point(position: Position) -> Point {
 }
 
 fn pad_obstacle(pad: &Pad, margin: Nm) -> Shape {
-    match pad.shape {
-        PadShape::Circle => Shape::Circle(Circle::new(
-            Point::new(pad.position.x, pad.position.y),
-            Nm::from_nm(pad.size.width.as_i64() / 2 + margin.as_i64()),
-        )),
-        _ => {
-            let rotated = (pad.rotation_millideg / 1000).rem_euclid(180) == 90;
-            let width = if rotated {
-                pad.size.height
-            } else {
-                pad.size.width
-            };
-            let height = if rotated {
-                pad.size.width
-            } else {
-                pad.size.height
-            };
-            Shape::Rect(
-                Rect::new(
-                    Point::new(
-                        Nm::from_nm(pad.position.x.as_i64() - width.as_i64() / 2),
-                        Nm::from_nm(pad.position.y.as_i64() - height.as_i64() / 2),
-                    ),
-                    Point::new(
-                        Nm::from_nm(pad.position.x.as_i64() + width.as_i64() / 2),
-                        Nm::from_nm(pad.position.y.as_i64() + height.as_i64() / 2),
-                    ),
-                )
-                .expanded(margin),
-            )
-        }
-    }
+    crate::route_insert::pad_shape_grown(pad, margin)
 }
 
 fn net_clearance(board: &RoutingBoard, net: Option<NetId>) -> Nm {

@@ -104,6 +104,41 @@ fn a_track_well_clear_of_a_pad_on_no_net_is_valid() {
     );
 }
 
+/// A 4 x 1 mm rectangular pad on no net at (10, -10), rotated by `degrees`.
+fn long_pad(board: &RoutingBoard, degrees: i32) -> Pad {
+    let mut pad = copper_pad(board, None, pos(10.0, -10.0));
+    pad.size = Size {
+        width: mm(4.0),
+        height: mm(1.0),
+    };
+    pad.rotation_millideg = degrees * 1000;
+    pad
+}
+
+fn shorts(board: &RoutingBoard, route: RouteItem) -> bool {
+    validate_routes(board, &[route])
+        .iter()
+        .any(|violation| violation.kind == ViolationKind::Short)
+}
+
+#[test]
+fn a_pad_rotated_45_degrees_is_not_its_unrotated_rectangle() {
+    let mut board = board();
+    // A short vertical track 1.3 mm right of the pad's centre: inside the unrotated 4 mm pad, but well
+    // clear of the same pad turned 45 degrees.
+    let beside = short_track(&board, (11.3, -10.3), (11.3, -9.7));
+    // Along the rotated pad's length, which is still copper.
+    let along = short_track(&board, (11.0, -9.0), (11.2, -8.8));
+
+    board.pads.push(long_pad(&board, 0));
+    assert!(shorts(&board, beside.clone()));
+
+    board.pads.pop();
+    board.pads.push(long_pad(&board, 45));
+    assert!(!shorts(&board, beside));
+    assert!(shorts(&board, along));
+}
+
 fn keepout(board: &RoutingBoard, corners: &[(f64, f64)]) -> humming_router_types::Keepout {
     humming_router_types::Keepout {
         id: CopperItemId(8_000),

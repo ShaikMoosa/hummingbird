@@ -15,35 +15,67 @@ fn point(position: Position) -> Point {
 }
 
 pub(crate) fn pad_shape(pad: &Pad) -> Shape {
-    match pad.shape {
-        PadShape::Circle => Shape::Circle(Circle::new(
+    pad_shape_grown(pad, Nm::ZERO)
+}
+
+/// A pad's copper grown by `margin` on every side; the one pad geometry search and validation share.
+/// Circles are exact. Any other shape is treated as its rectangle (oval and rounded-rect corners are
+/// covered, so this is conservative): exact axis-aligned for multiples of 90 degrees, and a rotated
+/// rectangle, rounded outward, for any other angle.
+pub(crate) fn pad_shape_grown(pad: &Pad, margin: Nm) -> Shape {
+    let margin = margin.as_i64();
+    if pad.shape == PadShape::Circle {
+        return Shape::Circle(Circle::new(
             point(pad.position),
-            Nm::from_nm(pad.size.width.as_i64() / 2),
-        )),
-        _ => {
-            let rotated = (pad.rotation_millideg / 1000).rem_euclid(180) == 90;
-            let width = if rotated {
-                pad.size.height
-            } else {
-                pad.size.width
-            };
-            let height = if rotated {
-                pad.size.width
-            } else {
-                pad.size.height
-            };
-            Shape::Rect(Rect::new(
-                Point::new(
-                    Nm::from_nm(pad.position.x.as_i64() - width.as_i64() / 2),
-                    Nm::from_nm(pad.position.y.as_i64() - height.as_i64() / 2),
-                ),
-                Point::new(
-                    Nm::from_nm(pad.position.x.as_i64() + width.as_i64() / 2),
-                    Nm::from_nm(pad.position.y.as_i64() + height.as_i64() / 2),
-                ),
-            ))
-        }
+            Nm::from_nm(pad.size.width.as_i64() / 2 + margin),
+        ));
     }
+    let rotation = pad.rotation_millideg.rem_euclid(360_000);
+    let (cx, cy) = (pad.position.x.as_i64(), pad.position.y.as_i64());
+    if rotation % 90_000 == 0 {
+        let quarter_turn = rotation % 180_000 == 90_000;
+        let (width, height) = if quarter_turn {
+            (pad.size.height, pad.size.width)
+        } else {
+            (pad.size.width, pad.size.height)
+        };
+        return Shape::Rect(
+            Rect::new(
+                Point::new(
+                    Nm::from_nm(cx - width.as_i64() / 2),
+                    Nm::from_nm(cy - height.as_i64() / 2),
+                ),
+                Point::new(
+                    Nm::from_nm(cx + width.as_i64() / 2),
+                    Nm::from_nm(cy + height.as_i64() / 2),
+                ),
+            )
+            .expanded(Nm::from_nm(margin)),
+        );
+    }
+    let angle = (rotation as f64 / 1000.0).to_radians();
+    let (sin, cos) = angle.sin_cos();
+    let half_width = (pad.size.width.as_i64() / 2 + margin) as f64;
+    let half_height = (pad.size.height.as_i64() / 2 + margin) as f64;
+    let outward = |value: f64| {
+        (if value < 0.0 {
+            value.floor()
+        } else {
+            value.ceil()
+        }) as i64
+    };
+    let corner = |x: f64, y: f64| {
+        Point::new(
+            Nm::from_nm(cx + outward(x * cos - y * sin)),
+            Nm::from_nm(cy + outward(x * sin + y * cos)),
+        )
+    };
+    Shape::Polygon(Polygon::new(vec![
+        corner(-half_width, -half_height),
+        corner(half_width, -half_height),
+        corner(half_width, half_height),
+        corner(-half_width, half_height),
+    ]))
 }
 
 fn track_shape(track: &Track) -> Shape {
