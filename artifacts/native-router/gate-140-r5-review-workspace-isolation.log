@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: without an override the project resolves against the repository
+ok 1 - without an override the project resolves against the repository
+  ---
+  duration_ms: 1.9714
+  type: 'test'
+  ...
+# Subtest: an absolute workspace override redirects every project path
+ok 2 - an absolute workspace override redirects every project path
+  ---
+  duration_ms: 8.0963
+  type: 'test'
+  ...
+# Subtest: a relative or empty override is ignored rather than resolved against the cwd
+ok 3 - a relative or empty override is ignored rather than resolved against the cwd
+  ---
+  duration_ms: 0.4481
+  type: 'test'
+  ...
+# Subtest: the project allowlist still rejects unknown ids under an override
+ok 4 - the project allowlist still rejects unknown ids under an override
+  ---
+  duration_ms: 6.6212
+  type: 'test'
+  ...
+# Subtest: an applied plan edit writes the isolated copy and leaves the shared fixture untouched
+ok 5 - an applied plan edit writes the isolated copy and leaves the shared fixture untouched
+  ---
+  duration_ms: 10.2226
+  type: 'test'
+  ...
+# Subtest: a plan rollback restores the isolated copy only
+ok 6 - a plan rollback restores the isolated copy only
+  ---
+  duration_ms: 10.9213
+  type: 'test'
+  ...
+# Subtest: a redirected workspace keeps regenerated previews out of the repository
+ok 7 - a redirected workspace keeps regenerated previews out of the repository
+  ---
+  duration_ms: 6110.9916
+  type: 'test'
+  ...
+# Subtest: a test file that writes the workspace claims a private copy of it
+ok 8 - a test file that writes the workspace claims a private copy of it
+  ---
+  duration_ms: 4.507
+  type: 'test'
+  ...
+# Subtest: no writer but the guard itself names the tracked fixture
+ok 9 - no writer but the guard itself names the tracked fixture
+  ---
+  duration_ms: 4.0837
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6363.1512

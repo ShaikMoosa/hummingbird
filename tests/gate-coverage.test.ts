@@ -53,6 +53,32 @@ function stepBlocks(lines: string[]): Array<[number, number]> {
   return blocks;
 }
 
+/**
+ * YAML folds a `>` block: lines at the block's own indentation become one line joined by a space, and only a
+ * blank line or a deeper indentation keeps a newline. Joining the body with `\n` for every block indicator —
+ * what the round-4 scanner did — hands `run: >` plus `cargo test --workspace` plus `--no-run` to `segments()` as
+ * two commands, and the flag lands in a segment that nothing checks.
+ */
+function foldBlockBody(body: string[]): string {
+  const lines: string[] = [];
+  let pending = '';
+  for (const line of body) {
+    if (line.trim() === '') {
+      if (pending) { lines.push(pending); pending = ''; }
+      lines.push('');
+      continue;
+    }
+    if (/^\s/.test(line)) {
+      if (pending) { lines.push(pending); pending = ''; }
+      lines.push(line);
+      continue;
+    }
+    pending = pending ? `${pending} ${line}` : line;
+  }
+  if (pending) lines.push(pending);
+  return lines.join('\n');
+}
+
 export function parseRunCommands(yaml: string, file = '<inline>'): Run[] {
   const lines = yaml.split(/\r?\n/);
   const runs: Run[] = [];
@@ -66,7 +92,7 @@ export function parseRunCommands(yaml: string, file = '<inline>'): Run[] {
       const head = m[2]!;
       let text = head;
       let bodyEnd = i + 1;
-      if (/^[|>][+-]?$/.test(head)) {
+      if (/^[|>][+-]?\d*$/.test(head)) {
         const body: string[] = [];
         let blockIndent = -1;
         for (let j = i + 1; j < end; j++) {
@@ -82,7 +108,24 @@ export function parseRunCommands(yaml: string, file = '<inline>'): Run[] {
           body.push(line.slice(blockIndent));
           bodyEnd = j + 1;
         }
-        text = body.join('\n');
+        text = head.startsWith('>') ? foldBlockBody(body) : body.join('\n');
+      } else {
+        const body: string[] = [];
+        let blockIndent = -1;
+        for (let j = i + 1; j < end; j++) {
+          const line = lines[j]!;
+          if (line.trim() === '') {
+            body.push('');
+            bodyEnd = j + 1;
+            continue;
+          }
+          const at = line.match(/^\s*/)![0].length;
+          if (at <= dashIndent) break;
+          if (blockIndent < 0) blockIndent = at;
+          body.push(line.slice(blockIndent));
+          bodyEnd = j + 1;
+        }
+        if (body.length > 0) text = foldBlockBody([head, ...body]);
       }
       heads.push({ at: i, bodyEnd, keyCol, text });
     }
@@ -120,13 +163,136 @@ export function outerKeys(yaml: string, file = '<inline>'): Key[] {
     const m = lines[i]!.match(STEP_KEY);
     if (m) found.push({ key: m[2]!, value: m[3]!, line: i + 1 });
   }
+  const flowDefaults = /\bdefaults\s*:\s*\{[^}]*\bshell\s*:\s*([^,}]+)/.exec(yaml);
+  if (flowDefaults) {
+    found.push({
+      key: 'shell',
+      value: unquote(flowDefaults[1]!),
+      line: yaml.slice(0, flowDefaults.index).split(/\r?\n/).length,
+    });
+  }
   return found;
 }
 
-/** Shell comments are not executed, so a flag that only appears after `#` is not set. */
+function unquote(value: string): string {
+  const text = value.trim();
+  return text.length >= 2
+    && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))
+    ? text.slice(1, -1)
+    : text;
+}
+
+function flowEnvEntries(text: string, line: number): Array<{ key: string; value: string; line: number }> {
+  const found: Array<{ key: string; value: string; line: number }> = [];
+  for (const match of text.matchAll(/([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([^,}]+)/g)) {
+    found.push({ key: match[1]!, value: unquote(match[2]!), line });
+  }
+  return found;
+}
+
+/** Every `KEY: value` pair under any `env:` mapping, at job level or step level. */
+function envEntries(yaml: string): Array<{ key: string; value: string; line: number }> {
+  const lines = yaml.split(/\r?\n/);
+  const found: Array<{ key: string; value: string; line: number }> = [];
+  for (let i = 0; i < lines.length; i++) {
+    const head = lines[i]!.match(/^(\s*)(?:-\s+)?env:\s*(.*?)\s*$/);
+    if (!head) continue;
+    const inline = head[2]!;
+    if (inline.startsWith('{')) {
+      let flow = inline;
+      let j = i + 1;
+      while (!flow.includes('}') && j < lines.length) flow += ` ${lines[j++]!.trim()}`;
+      found.push(...flowEnvEntries(flow, i + 1));
+      continue;
+    }
+    const indent = lines[i]!.indexOf('env:');
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j]!;
+      if (line.trim() === '') continue;
+      const at = (line.match(/^\s*/) as [string, string])[0].length;
+      if (at <= indent) break;
+      const pair = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*(.*?)\s*$/);
+      if (!pair) continue;
+      const raw = pair[2]!;
+      if (/^[|>][+-]?\d*$/.test(raw)) {
+        const body: string[] = [];
+        let blockIndent = -1;
+        let k = j + 1;
+        for (; k < lines.length; k++) {
+          const bodyLine = lines[k]!;
+          if (bodyLine.trim() === '') {
+            body.push('');
+            continue;
+          }
+          const bodyAt = bodyLine.match(/^\s*/)![0].length;
+          if (bodyAt <= at) break;
+          if (blockIndent < 0) blockIndent = bodyAt;
+          body.push(bodyLine.slice(blockIndent));
+        }
+        found.push({ key: pair[1]!, value: raw.startsWith('>') ? foldBlockBody(body) : body.join('\n'), line: j + 1 });
+        j = k - 1;
+      } else if (raw !== '') {
+        found.push({ key: pair[1]!, value: unquote(raw), line: j + 1 });
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Whether the file runs on a pull request. A gate that only runs on push cannot block the merge it is supposed
+ * to police, and deleting `pull_request:` from `on:` is invisible to every command rule in this file.
+ */
+function triggersPullRequest(yaml: string): boolean {
+  const lines = yaml.split(/\r?\n/);
+  const at = lines.findIndex((line) => /^(?:on|true):(\s.*)?$/.test(line));
+  if (at < 0) return false;
+  const head = lines[at]!;
+  if (/pull_request/.test(head)) {
+    return !/paths\s*:\s*\[\s*\]/.test(head) && !/paths-ignore\s*:\s*\[[^\]]*(?:\*\*|\*)[^\]]*\]/.test(head);
+  }
+  let pullRequest = -1;
+  for (let i = at + 1; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.trim() === '') continue;
+    if (!/^\s/.test(line)) break;
+    if (/^\s*-?\s*pull_request\s*:?\s*$/.test(line)) { pullRequest = i; break; }
+  }
+  if (pullRequest < 0) return false;
+  const indent = lines[pullRequest]!.match(/^\s*/)![0].length;
+  for (let i = pullRequest + 1; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.trim() === '') continue;
+    if (line.match(/^\s*/)![0].length <= indent) break;
+    if (/^\s*paths\s*:\s*\[\s*\]/.test(line)) return false;
+    if (/^\s*paths-ignore\s*:\s*\[[^\]]*(?:\*\*|\*)[^\]]*\]/.test(line)) return false;
+    if (/^\s*paths-ignore\s*:\s*$/.test(line)) {
+      for (let j = i + 1; j < lines.length; j++) {
+        const item = lines[j]!;
+        if (item.trim() === '') continue;
+        if (item.match(/^\s*/)![0].length <= line.match(/^\s*/)![0].length) break;
+        if (/^\s*-\s*['"]?(?:\*\*|\*)['"]?\s*$/.test(item)) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * The part of a `run:` body that reaches the shell: a backslash-newline continuation joined into one command,
+ * shell comments removed line by line, and the `--flag=value` spelling folded into the space spelling.
+ *
+ * Cutting the whole body at the first `#`, which is what round 4 did, let a lone comment line hide every command
+ * written after it — the same defect the rule existed to close. Cutting each line at its own `#` still cannot see
+ * inside a quoted string, so `echo "closes #123" && cargo test --workspace --no-run` truncates that line; that
+ * stays a named limit, and the absence floor behind it is what stops it becoming a hole.
+ */
 function executable(text: string): string {
   return text
-    .split(/\s#/)[0]!
+    .replace(/\\\r?\n[ \t]*/g, ' ')
+    .split('\n')
+    .map((line) => line.replace(/(^|\s)#.*$/, ''))
+    .join('\n')
     .replace(/(--[0-9A-Za-z-]+)=/g, '$1 ');
 }
 
@@ -153,14 +319,24 @@ const scripts = (): Record<string, string> => {
 const NARROWS = /\s(-p|--manifest-path|--exclude|--no-run\b|--tests\b|--doc\b|--lib\b|--bins\b|--bin\s+\S+|--benches\b|--examples\b|--name\s+\S+|--test\s+\S+|--bench\s+\S+|--example\s+\S+|--\s+\S)/;
 
 /**
- * Ways a step can run the right command and still never fail. `cargo test --workspace || true` exits 0 on a red
- * suite, and `cargo test --workspace; true` does the same because the step's exit code is the last command's.
+ * Ways a step can run the right command and still never fail. Any `||` tail masks a red suite unless it is the
+ * exceptional `false`/non-zero `exit`/`return` spelling that preserves the failure; enumerating `true`, `:`,
+ * `echo` and `sleep` individually only catches the examples somebody happened to write down. The `;` arms are
+ * belt-and-braces rather than a shell guarantee: under Actions' `bash -e {0}` a failing gate aborts before
+ * `; true` is reached, so `; true` masks only if `-e` is switched off, the step moves to another shell, or the
+ * gate sits inside a compound command. A gate step has no reason to end in one, so the shape stays refused.
  * `&&` is not on this list: `cargo test --workspace && true` still propagates the failure.
  */
-const MASKS = /\|\|\s*(?:true|:|exit\s+0\b|echo\b|printf\b|\[)|;\s*(?:true|:|exit\s+0\b|echo\b|printf\b)(?:\s|$|[;&|])/;
+const MASKS = /\|\|(?!\s*(?:false\b|exit\s+[1-9]\d*\b|return\s+[1-9]\d*\b))|;\s*(?:true|:|exit\s+0\b|echo\b|printf\b)(?:\s|$|[;&|])/;
+const BACKGROUND = /(^|[\s;])&(?!>)(?=\s|$)/m;
+const ERREXIT_OFF = /\bset\s+(?:\+e\b|\+o\s+errexit\b)/;
+const DEAD_BRANCH = /\bif\s+(?:false|0)\s*(?:;|\n)\s*then\b/i;
 
-/** A step whose condition can never be true executes nothing, whatever its command says. */
-const NEVER_RUNS = /(^|[^0-9A-Za-z_.])false([^0-9A-Za-z_.]|$)/;
+/**
+ * A step whose condition can never be true executes nothing, whatever its command says. Case-insensitive
+ * because YAML 1.2 reads `False` and `FALSE` as the boolean, not as the string.
+ */
+const NEVER_RUNS = /(^|[^0-9A-Za-z_.])false([^0-9A-Za-z_.]|$)/i;
 
 /**
  * `node --test --test-name-pattern=^$` names the guard and runs none of it, which is the cargo narrowing
@@ -171,10 +347,28 @@ const SELFSKIP = /--test-(?:name-pattern|skip-pattern|only)\b/;
 /** A single `|` is a pipeline; `||` is a conditional list, which the MASKS rule already owns. */
 const BARE_PIPE = /(^|[^|])\|(?!\|)/;
 
-/** The only thing that makes a pipeline propagate the left-hand failure. */
+/**
+ * The only thing that makes a pipeline propagate the left-hand failure, and it has to be reached before the
+ * pipe: an `shopt -s pipefail` on the line after `cargo test --workspace | tee log` rescues nothing.
+ */
 const PIPEFAIL = /set\s+-\w*o\s+pipefail/;
 
-const truthy = (value: string): boolean => /(^|[^0-9A-Za-z_.])true([^0-9A-Za-z_.]|$)/.test(value);
+/** True when a gate command is piped and no `set -o pipefail` was executed ahead of that pipe. */
+function pipedWithoutPipefail(code: string): boolean {
+  const pipe = code.search(BARE_PIPE);
+  return pipe >= 0 && !PIPEFAIL.test(code.slice(0, pipe));
+}
+
+/**
+ * Flags that make a lint non-blocking no matter what the gate command says. `-D warnings` is decoration behind
+ * `--cap-lints=allow`, and the same waiver can arrive through `RUSTFLAGS` in an `env:` block instead.
+ */
+const LINT_WAIVERS = /(--cap-lints|-A\s+\S|--allow\s+\S|--force-warn)/;
+const ENV_TOOLCHAIN = /^(?:RUSTFLAGS|CARGO_BUILD_RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS)$/i;
+/** An `env:` value that spells a gate command is a gate command wearing a different key name. */
+const GATE_IN_VALUE = /\b(?:cargo\s+(?:test|clippy)|node\s+--test)\b/;
+
+const truthy = (value: string): boolean => /(^|[^0-9A-Za-z_.])(?:true|yes|on)([^0-9A-Za-z_.]|$)/i.test(value);
 
 /**
  * A gate command has to be *invoked*. `echo "cargo test --workspace"` contains the string a scanner looks for
@@ -185,7 +379,40 @@ const truthy = (value: string): boolean => /(^|[^0-9A-Za-z_.])true([^0-9A-Za-z_.
  * and a rule that read the whole line would apply cargo's narrowing list to the flags of whatever followed.
  */
 function segments(text: string): string[] {
-  return text.split(/&&|\|\||[;\n]/).map((segment) => segment.trim()).filter(Boolean);
+  return text.split(/&&|\|\||[;\n]/)
+    .map((segment) => segment.trim().replace(/^(?:then|do|else)\s+/, ''))
+    .filter(Boolean);
+}
+
+/**
+ * Bash runs a list left to right and short-circuits it: `A && B` reaches B only when A succeeds, `A || B` only
+ * when A fails. So `false && cargo test --workspace` never runs cargo and still exits 0, because `set -e` does
+ * not abort on a failing member of an `&&`/`||` list, and `true || cargo test --workspace` is the same hole
+ * mirrored. This walks a list the way the shell does and marks each command reachable or not.
+ */
+const ALWAYS_FALSE = /^(?:false\b|exit\s+[1-9]\d*|return\s+[1-9]\d*)/;
+const ALWAYS_TRUE = /^(?:true\b|:|exit\s+0|return\s+0)(?:\s|$)/;
+
+function listParts(list: string): Array<{ body: string; then: string }> {
+  const tokens = list.split(/\s*(&&|\|\|)\s*/).map((token) => token.trim()).filter(Boolean);
+  const parts: Array<{ body: string; then: string }> = [];
+  for (let i = 0; i < tokens.length; i += 2) parts.push({ body: tokens[i] ?? '', then: tokens[i + 1] ?? '' });
+  return parts;
+}
+
+function walkLists(text: string): Array<{ body: string; live: boolean }> {
+  const walked: Array<{ body: string; live: boolean }> = [];
+  for (const list of text.split(/[;\n]/)) {
+    let status: 'true' | 'false' | 'unknown' = 'unknown';
+    let live = true;
+    for (const { body, then } of listParts(list)) {
+      if (!body) continue;
+      walked.push({ body, live });
+      if (live) status = ALWAYS_FALSE.test(body) ? 'false' : ALWAYS_TRUE.test(body) ? 'true' : 'unknown';
+      live = then === '&&' ? status !== 'false' : then === '||' ? status !== 'true' : true;
+    }
+  }
+  return walked;
 }
 
 const INVOCATION = '(?:[A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)*(?:sudo\\s+|command\\s+|time\\s+)?';
@@ -206,14 +433,37 @@ const isGuardStep = (run: Run): boolean =>
 
 const where = (run: Run): string => `${run.file}:${run.line}`;
 
-/** The two ways a correctly-written command can still gate nothing. */
-function assertRunsAndCanFail(run: Run, what: string): string {
+function commandDefects(run: Run): string[] {
   const code = executable(run.text);
-  assert.doesNotMatch(code, MASKS, `${where(run)} ${what} masks its own exit code, so a red result still passes: ${run.text}`);
+  const defects: string[] = [];
+  if (MASKS.test(code)) {
+    defects.push(`${where(run)} masks its own exit code, so a red result still passes: ${run.text}`);
+  }
+  if (BACKGROUND.test(code)) {
+    defects.push(`${where(run)} backgrounds the gate, so the step can exit 0 before cargo finishes: ${run.text}`);
+  }
+  if (ERREXIT_OFF.test(code)) {
+    defects.push(`${where(run)} disables errexit, so a later command can replace the gate's failing status: ${run.text}`);
+  }
+  if (DEAD_BRANCH.test(code)) {
+    defects.push(`${where(run)} puts the gate in an \`if false; then\` branch that never runs: ${run.text}`);
+  }
+  for (const part of walkLists(code)) {
+    if (!part.live && GATE_IN_VALUE.test(part.body)) {
+      defects.push(`${where(run)} is short-circuited by the command in front of it, so it never runs and the step exits 0: ${run.text}`);
+    }
+  }
+  return defects;
+}
+
+/** The ways a correctly-written command can still gate nothing. */
+function assertRunsAndCanFail(run: Run, what: string): string {
+  const defects = commandDefects(run);
+  assert.deepEqual(defects, [], defects.join('\n'));
   if (run.stepIf !== undefined) {
     assert.doesNotMatch(run.stepIf, NEVER_RUNS, `${where(run)} ${what} sits under \`if: ${run.stepIf}\`, which never runs: ${run.text}`);
   }
-  return code;
+  return executable(run.text);
 }
 
 /**
@@ -221,9 +471,12 @@ function assertRunsAndCanFail(run: Run, what: string): string {
  * command scanning sees.
  *
  * Actions runs a Linux `run:` step as `bash -e {0}`: `-e` aborts on a failing command, but `-o pipefail` is only
- * added when `shell: bash` is written explicitly. So `cargo test --workspace | tee log` reports the exit code of
- * `tee` and passes on a red suite, and `shell: bash {0}` / `shell: python` drops `-e` as well.
+ * added when `shell: bash` is written explicitly, and it has to be reached before the pipe. So
+ * `cargo test --workspace | tee log` reports the exit code of `tee` and passes on a red suite, and
+ * `shell: bash {0}` / `shell: python` drops `-e` as well.
  * `continue-on-error` is the same class at a higher level: the command runs, fails, and the check goes green.
+ * Round 5 added the two layers the command text cannot show: an `env:` block that caps the lints or holds the
+ * narrowed command itself, and a workflow whose triggers never fire on a pull request.
  */
 export function blockingDefects(yaml: string, file: string): string[] {
   const runs = parseRunCommands(yaml, file);
@@ -234,6 +487,7 @@ export function blockingDefects(yaml: string, file: string): string[] {
   const gateSteps = runs.filter((run) =>
     mentions(run, CARGO_TEST) || mentions(run, CARGO_CLIPPY) || isGuardStep(run));
   for (const run of gateSteps) {
+    defects.push(...commandDefects(run));
     if (run.stepContinue !== undefined && truthy(run.stepContinue)) {
       defects.push(`${at(run)} runs a gate with \`continue-on-error: ${run.stepContinue}\`, so a red result cannot fail the check`);
     }
@@ -241,8 +495,8 @@ export function blockingDefects(yaml: string, file: string): string[] {
       defects.push(`${at(run)} runs a gate under \`shell: ${run.stepShell}\`, which does not guarantee the fail-fast default shell`);
     }
     const code = executable(run.text);
-    if (BARE_PIPE.test(code) && !PIPEFAIL.test(run.text) && run.stepShell !== 'bash') {
-      defects.push(`${at(run)} pipes a gate command, so the step reports the last command's exit code instead of cargo's: ${run.text}`);
+    if (run.stepShell !== 'bash' && pipedWithoutPipefail(code)) {
+      defects.push(`${at(run)} pipes a gate command without reaching \`set -o pipefail\` first, so the step reports the last command's exit code instead of cargo's: ${run.text}`);
     }
   }
   for (const key of outerKeys(yaml, file)) {
@@ -256,6 +510,24 @@ export function blockingDefects(yaml: string, file: string): string[] {
     if (key.key === 'shell' && key.value !== 'bash') {
       defects.push(`${file}:${key.line} defaults gate steps to \`shell: ${key.value}\`, which drops the fail-fast default`);
     }
+  }
+  // An environment value reaches the same gate from outside the command text: RUSTFLAGS can cap the lints that
+  // `-D warnings` is there to enforce, and a whole narrowed command can be parked in a key and run as
+  // `${{ env.X }}`, which is why a value spelling a gate command is scanned as one.
+  for (const entry of envEntries(yaml)) {
+    if (ENV_TOOLCHAIN.test(entry.key) && LINT_WAIVERS.test(executable(entry.value))) {
+      defects.push(`${file}:${entry.line} sets \`${entry.key}\` to a value that caps or allows lints, so the gate step's \`-D warnings\` cannot fail anything`);
+    }
+    if (GATE_IN_VALUE.test(entry.value)) {
+      for (const command of cargoTestCommands(executable(entry.value)).concat(cargoClippyCommands(executable(entry.value)))) {
+        if (!/cargo\s+(?:test|clippy)\s+--workspace/.test(command) || NARROWS.test(command)) {
+          defects.push(`${file}:${entry.line} holds a narrowed gate command in \`${entry.key}\`, so the step runs it through \${{ env.* }} without the scanner ever reading it`);
+        }
+      }
+    }
+  }
+  if (gateSteps.length > 0 && !triggersPullRequest(yaml)) {
+    defects.push(`${file} gates the Rust workspace but is not triggered by \`pull_request\`, so no check can fail on a pull request`);
   }
   return defects;
 }
@@ -274,7 +546,7 @@ test('no npm script narrows a cargo test run to one package or manifest', () => 
     assert.doesNotMatch(executable(body), MASKS, `scripts.${name} masks its own exit code: ${body}`);
     // npm hands the script to a plain shell, so `cargo test --workspace | tee log` makes npm report tee's
     // status. Same defect class as a piped workflow step, one layer down.
-    if (BARE_PIPE.test(executable(body)) && !PIPEFAIL.test(body)) {
+    if (pipedWithoutPipefail(executable(body))) {
       assert.fail(`scripts.${name} pipes a cargo test run, so npm reports the pipe's exit code instead of cargo's: ${body}`);
     }
     for (const command of commands) {
@@ -302,9 +574,18 @@ test('every cargo clippy step in CI lints the whole workspace with -D warnings',
   assert.ok(runs.length > 0, 'no workflow step runs cargo clippy — CI gates nothing on lints');
   for (const run of runs) {
     const code = assertRunsAndCanFail(run, 'a cargo clippy step');
-    assert.match(code, /--workspace/, `${where(run)} lints less than the workspace: ${code}`);
-    assert.match(code, /--all-targets/, `${where(run)} skips test targets, so an unused import in a test ships: ${code}`);
-    assert.match(code, /(-D warnings|--deny warnings)/, `${where(run)} lets warnings through: ${code}`);
+    for (const command of cargoClippyCommands(code)) {
+      // cargo hands everything after a bare `--` to rustc, so the narrowing list belongs to the left half and
+      // the lint-waiver list to the right one. Reading the whole line would flag `-- -D warnings` as a filter.
+      const cut = command.indexOf(' -- ');
+      const head = cut < 0 ? command : command.slice(0, cut);
+      const tail = cut < 0 ? '' : command.slice(cut + 4);
+      assert.match(head, /--workspace/, `${where(run)} lints less than the workspace: ${command}`);
+      assert.match(head, /--all-targets/, `${where(run)} skips test targets, so an unused import in a test ships: ${command}`);
+      assert.doesNotMatch(head, NARROWS, `${where(run)} restricts which crates clippy lints: ${command}`);
+      assert.match(command, /(-D warnings|--deny warnings)/, `${where(run)} lets warnings through: ${command}`);
+      assert.doesNotMatch(tail, LINT_WAIVERS, `${where(run)} asks rustc to cap or allow the lints this step denies: ${command}`);
+    }
   }
 });
 
@@ -398,10 +679,15 @@ test('no gate step or its job can be made non-blocking', () => {
     assert.deepEqual(defects, [], `these steps run the Rust gate but cannot fail it:\n${defects.join('\n')}`);
   }
   const sample = [
+    'on:',
+    '  push:',
+    '    branches: [main]',
     'jobs:',
     '  gate:',
     '    if: false',
     '    continue-on-error: true',
+    '    env:',
+    '      RUSTFLAGS: --cap-lints=allow',
     '    defaults:',
     '      run:',
     '        shell: bash {0}',
@@ -415,14 +701,37 @@ test('no gate step or its job can be made non-blocking', () => {
     '          cargo clippy --workspace --all-targets -- -D warnings',
     '      - name: guard',
     '        run: node --test --experimental-strip-types tests/gate-coverage.test.ts | tee log',
+    '      - name: rescued too late',
+    '        run: |',
+    '          cargo test --workspace 2>&1 | tee log',
+    '          set -o pipefail',
+    '      - name: gate in an env value',
+    '        env:',
+    '          GATE: cargo test -p humming-router-cli',
+    '        run: ${{ env.GATE }}',
   ].join('\n');
   const caught = blockingDefects(sample, 'sample.yml');
-  assert.equal(caught.length, 6, `expected six non-blocking shapes, saw:\n${caught.join('\n')}`);
-  assert.ok(caught.every((defect) => /continue-on-error|shell|pipes|if: false/.test(defect)), caught.join('\n'));
+  assert.ok(caught.length >= 10, `expected at least ten non-blocking shapes, saw:\n${caught.join('\n')}`);
+  for (const [name, pattern] of [
+    ['job continue-on-error', /job-level `continue-on-error: true`/],
+    ['job if false', /puts the job behind `if: false`/],
+    ['job default shell', /defaults gate steps to `shell: bash \{0\}`/],
+    ['step continue-on-error', /runs a gate with `continue-on-error: true`/],
+    ['step shell', /runs a gate under `shell: python`/],
+    ['env lint waiver', /sets `RUSTFLAGS` to a value that caps or allows lints/],
+    ['env-held command', /holds a narrowed gate command in `GATE`/],
+    ['trigger scope', /not triggered by `pull_request`/],
+  ] as Array<[string, RegExp]>) {
+    assert.ok(caught.some((defect) => pattern.test(defect)), `missing ${name} in:\n${caught.join('\n')}`);
+  }
+  assert.ok(caught.filter((defect) => /pipes a gate command/.test(defect)).length >= 2,
+    `expected both the bare pipe and the too-late pipefail, saw:\n${caught.join('\n')}`);
 });
 
 test('a step is read as a block, so its keys are found in any order', () => {
   const sample = [
+    'on:',
+    '  pull_request:',
     'jobs:',
     '  gate:',
     '    steps:',
@@ -455,16 +764,24 @@ test('a step is read as a block, so its keys are found in any order', () => {
   // One, not two: the `if: false` step belongs to the never-runs rule, which the cargo/clippy/guard tests own.
   assert.equal(caught.length, 1, `expected only the continue-on-error step, saw:\n${caught.join('\n')}`);
   assert.match(caught[0]!, /continue-on-error: true/);
-  // The committed workflow is clean, and the scanner sees its three gate steps with the keys belonging to each
-  // step, so a condition or override written below the `run:` line is read here rather than skipped. A gate step
-  // may carry a condition that can be true and may name bash explicitly; it may not opt out of failing.
+  // The committed workflow is clean, and the scanner sees its gate steps with the keys belonging to each step, so
+  // a condition or override written below the `run:` line is read here rather than skipped. A floor with named
+  // members, not a snapshot of today's count: adding a fourth honest gate step is legitimate, and an assertion
+  // that fails because the tree grew is the defect this document condemns in its own controls.
   const real = workflowFiles().flatMap((file) =>
     parseRunCommands(readFileSync(join(WORKFLOWS, file), 'utf8'), file));
   const gates = real.filter((run) =>
     cargoTestCommands(executable(run.text)).length > 0
     || cargoClippyCommands(executable(run.text)).length > 0
     || isGuardStep(run));
-  assert.equal(gates.length, 3, `expected the test, lint and guard steps, saw ${gates.map(where).join(', ')}`);
+  assert.ok(gates.length >= 3, `expected at least the test, lint and guard steps, saw ${gates.map(where).join(', ') || 'none'}`);
+  for (const [name, has] of [
+    ['a cargo test step', (run: Run) => cargoTestCommands(executable(run.text)).length > 0],
+    ['a cargo clippy step', (run: Run) => cargoClippyCommands(executable(run.text)).length > 0],
+    ['the guard step', (run: Run) => isGuardStep(run)],
+  ] as Array<[string, (run: Run) => boolean]>) {
+    assert.ok(gates.some(has), `the scanner found no ${name} in the committed workflows`);
+  }
   for (const run of gates) {
     if (run.stepContinue !== undefined) {
       assert.ok(!truthy(run.stepContinue), `${where(run)} sets \`continue-on-error: ${run.stepContinue}\`, so it cannot gate`);
@@ -476,4 +793,190 @@ test('a step is read as a block, so its keys are found in any order', () => {
       assert.doesNotMatch(run.stepIf, NEVER_RUNS, `${where(run)} sits under \`if: ${run.stepIf}\`, which never runs`);
     }
   }
+});
+
+test('a gate command that continues onto the next line is still read as one command', () => {
+  const folded = parseRunCommands([
+    'on:',
+    '  pull_request:',
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - name: folded',
+    '        run: >',
+    '          cargo test --workspace',
+    '          --no-run',
+  ].join('\n'), 'folded.yml');
+  assert.equal(folded.length, 1, `expected the folded step, saw ${folded.length}`);
+  // YAML folds lines written at the block's own indentation into one line, which is what the runner executes.
+  assert.equal(folded[0]!.text, 'cargo test --workspace --no-run');
+  const foldedCommands = cargoTestCommands(executable(folded[0]!.text));
+  assert.equal(foldedCommands.length, 1, foldedCommands.join(' / '));
+  assert.match(foldedCommands[0]!, NARROWS, 'the continuation flag landed in a segment nothing checks');
+  assert.ok(triggersPullRequest([
+    'on:',
+    '  pull_request:',
+  ].join('\n')), 'a list-less trigger was not read');
+  // Deeper indentation inside a folded block keeps its newline, so two commands stay two commands.
+  const deeper = parseRunCommands([
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - run: >',
+    '          cargo test --workspace',
+    '            echo kept apart',
+  ].join('\n'), 'deeper.yml');
+  assert.equal(deeper[0]!.text.split('\n').length, 2, JSON.stringify(deeper[0]!.text));
+  // A shell backslash continues the command, so the flag is part of it here too.
+  const escaped = parseRunCommands([
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - run: |',
+    '          cargo test --workspace \\',
+    '            --no-run',
+  ].join('\n'), 'escaped.yml');
+  const escapedCommands = cargoTestCommands(executable(escaped[0]!.text));
+  assert.equal(escapedCommands.length, 1, escapedCommands.join(' / '));
+  assert.match(escapedCommands[0]!, NARROWS, 'a continued flag was checked as its own command');
+  // Bash runs a list left to right and short-circuits it, so a gate behind a command that cannot succeed never
+  // runs — and the tail of that same list does run, because the list keeps the last executed status.
+  const dead = walkLists('false && cargo test --workspace');
+  assert.deepEqual(dead.map((part) => [part.body, part.live]), [
+    ['false', true],
+    ['cargo test --workspace', false],
+  ], dead.map((part) => `${part.body}=${part.live}`).join(' / '));
+  const chained = walkLists('true || cargo test --workspace && echo ok');
+  assert.deepEqual(chained.map((part) => [part.body, part.live]), [
+    ['true', true],
+    ['cargo test --workspace', false],
+    ['echo ok', true],
+  ], chained.map((part) => `${part.body}=${part.live}`).join(' / '));
+  assert.ok(walkLists('test -f Cargo.toml && cargo test --workspace').every((part) => part.live),
+    'a condition that can be false must not make a gate command look dead');
+  // YAML 1.2 reads `False` as the boolean and Actions treats `yes`/`on` as truthy, so casing is not a defence.
+  assert.match('FALSE', NEVER_RUNS);
+  assert.ok(truthy('True') && truthy('yes') && truthy('On'), 'a truthy spelling the guard still accepts');
+  assert.ok(!truthy('false'), 'a false value reads as truthy, so honest steps would be flagged too');
+});
+
+test('a plain multiline run scalar is folded before the gate rules read it', () => {
+  const folded = parseRunCommands([
+    'on:',
+    '  pull_request:',
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - name: plain multiline',
+    '        run: cargo test --workspace',
+    '          --no-run',
+  ].join('\n'), 'plain.yml');
+  assert.equal(folded.length, 1, `expected the plain multiline step, saw ${folded.length}`);
+  assert.equal(folded[0]!.text, 'cargo test --workspace --no-run');
+  const commands = cargoTestCommands(executable(folded[0]!.text));
+  assert.equal(commands.length, 1, commands.join(' / '));
+  assert.match(commands[0]!, NARROWS, 'the folded continuation flag landed in a segment nothing checks');
+});
+
+test('shell control words do not hide a live gate, but a false branch never runs it', () => {
+  const live = parseRunCommands([
+    'on:',
+    '  pull_request:',
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - run: if true; then cargo test --workspace; fi',
+  ].join('\n'), 'live-branch.yml');
+  assert.equal(cargoTestCommands(executable(live[0]!.text)).length, 1,
+    'the `then` keyword hid a gate command that does run');
+  const dead = blockingDefects([
+    'on:',
+    '  pull_request:',
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - run: if false; then cargo test --workspace; fi',
+  ].join('\n'), 'dead-branch.yml');
+  assert.ok(dead.some((defect) => /if false|never runs/.test(defect)),
+    `a false branch ran no gate but was not refused:\n${dead.join('\n')}`);
+});
+
+test('a gate cannot be backgrounded, masked by an arbitrary || tail, or run after set +e', () => {
+  const sample = [
+    'on:',
+    '  pull_request:',
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - run: cargo test --workspace &',
+    '      - run: cargo test --workspace || (exit 0)',
+    '      - run: cargo test --workspace || { true; }',
+    '      - run: cargo test --workspace || sleep 1',
+    '      - run: |',
+    '          set +e',
+    '          cargo test --workspace',
+    '          pwd',
+  ].join('\n');
+  const caught = blockingDefects(sample, 'masks.yml');
+  assert.ok(caught.some((defect) => /background/.test(defect)), caught.join('\n'));
+  assert.ok(caught.filter((defect) => /masks its own exit code/.test(defect)).length >= 3, caught.join('\n'));
+  assert.ok(caught.some((defect) => /set \+e|errexit/.test(defect)), caught.join('\n'));
+  const preserved = blockingDefects([
+    'on:',
+    '  pull_request:',
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - run: cargo test --workspace || exit 1',
+  ].join('\n'), 'preserved.yml');
+  assert.deepEqual(preserved, [], `a non-zero exit tail preserves the failure:\n${preserved.join('\n')}`);
+});
+
+test('flow and folded env maps and flow defaults are scanned like their block forms', () => {
+  const sample = [
+    'on:',
+    '  pull_request:',
+    'jobs:',
+    '  gate:',
+    '    runs-on: ubuntu-latest',
+    '    defaults: { run: { shell: pwsh } }',
+    '    env: { RUSTFLAGS: --cap-lints=allow }',
+    '    steps:',
+    '      - run: cargo clippy --workspace --all-targets -- -D warnings',
+    '      - env:',
+    '          GATE: >-',
+    '            cargo test -p humming-router-cli',
+    '        run: ${{ env.GATE }}',
+    '      - env: { CARGO_BUILD_RUSTFLAGS: --cap-lints=allow }',
+    '        run: cargo test --workspace',
+    '      - env: { GATE: cargo test -p humming-router-cli }',
+    '        run: ${{ env.GATE }}',
+  ].join('\n');
+  const caught = blockingDefects(sample, 'flow.yml');
+  for (const [name, pattern] of [
+    ['flow default shell', /defaults gate steps to `shell: pwsh`/],
+    ['flow RUSTFLAGS', /sets `RUSTFLAGS` to a value that caps or allows lints/],
+    ['folded env command', /holds a narrowed gate command in `GATE`/],
+    ['build rustflags', /sets `CARGO_BUILD_RUSTFLAGS` to a value that caps or allows lints/],
+  ] as Array<[string, RegExp]>) {
+    assert.ok(caught.some((defect) => pattern.test(defect)), `missing ${name} in:\n${caught.join('\n')}`);
+  }
+  assert.ok(caught.filter((defect) => /holds a narrowed gate command in `GATE`/.test(defect)).length >= 2,
+    `both folded and flow env commands must be caught:\n${caught.join('\n')}`);
+});
+
+test('only provably empty pull_request path filters are refused', () => {
+  const workflow = (filter: string) => [
+    'on:',
+    '  pull_request:',
+    ...filter.split('\n'),
+    'jobs:',
+    '  gate:',
+    '    steps:',
+    '      - run: cargo test --workspace',
+  ].join('\n');
+  assert.ok(triggersPullRequest(workflow('    paths: [no-such-file-xyz.md]')),
+    'a future PR can add that path; the scanner must not claim it can never fire');
+  assert.ok(!triggersPullRequest(workflow('    paths: []')), 'an empty paths list matches no PR');
+  assert.ok(!triggersPullRequest(workflow("    paths-ignore: ['**']")), 'paths-ignore ** excludes every PR');
 });

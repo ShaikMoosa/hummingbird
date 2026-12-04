@@ -1,0 +1,31 @@
+# SMO-140 round 5 — does the merged (round-4) guard see the quoted-# decoy?
+question: round-4 documented `a # inside a quoted string truncates executable()` as a *limit* (row L3, green with a decoy).
+The first round-5 "before" battery reported that same shape RED (2 failures) on the merged guard, which contradicts the
+documented limit. This probe settles it against the committed guard, not against a working copy.
+
+## superseded measurement (do not use)
+`gate-140-battery-r5-superseded.log` row L2: exit=1 tests=9 pass=7 fail=2.
+That run happened at 08:56Z, while `tests/gate-coverage.test.ts` was a **partially edited** round-5 tree — the battery
+always attacks the working copy, so "before" was not the guard that shipped. It is kept, not deleted, because it is the
+reason the merged-guard battery exists.
+
+## invalid probe (recorded because the failure mode is reusable knowledge)
+First probe copied the merged guard to `AppData/Local/Temp/guard-r4.test.ts` and ran it from the repo root:
+exit=1 with 8 failing tests. That is a harness fault, not a finding — `tests/gate-coverage.test.ts:7` computes
+`root = join(dirname(fileURLToPath(import.meta.url)), '..')`, so a guard outside `tests/` resolves the repository root
+to the wrong directory and every file-reading test fails. A guard copy must live in `tests/`.
+
+## valid probe
+guard: `git show HEAD:tests/gate-coverage.test.ts` (blob `76d19cc8`, sha256 prefix `b12ddff2c1ae6bdc`) copied to
+`tests/zz-guard-merged.test.ts`, run as `node --test --test-reporter=tap --experimental-strip-types` from the repo.
+mutation: insert, above `- name: Build release router`, the step
+`- name: Quoted hash decoy` / `run: echo "closes #123" && cargo test --workspace --no-run`.
+The honest `cargo test --workspace` step at line 22 stays in the file, so the non-vacuity floor cannot be what answers.
+
+result: exit=0, `# tests 9 / # pass 9 / # fail 0` — **the merged guard is green on the decoy**, as round 4 documented.
+The workflow was restored byte-identical (`restored=true`) and the copy deleted (`probe_removed=true`).
+
+## what this means
+- The limit is real and belongs to the shipped guard; the earlier "2 failures" was an artifact of a half-edited tree.
+- `gate-140-battery-r5-merged.log` re-measures all 36 rows against `76d19cc8`, so the before/after contrast in the
+  evidence document compares the shipped guard with the round-5 guard on identical mutations.

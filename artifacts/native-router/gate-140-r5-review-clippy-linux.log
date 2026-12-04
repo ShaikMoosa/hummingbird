@@ -1,0 +1,8 @@
+    Checking humming-router-types v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\types)
+    Checking humming-router-io v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\io)
+    Checking humming-router-geometry v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\geometry)
+    Checking humming-router-algorithms v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\algorithms)
+    Checking humming-router-engine v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\engine)
+    Checking humming-router-cli v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\cli)
+    Checking humming-engine v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\engine)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.14s

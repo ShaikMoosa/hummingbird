@@ -1,0 +1,77 @@
+# SMO-140 round 5 — the default gates re-run on the round-5 tree
+recorded: 2026-12-04T09:18:39.334Z
+branch: fix/gate-coverage-r5  base: main@11ca1903 (PR #33 merged)  host: win32 x64, Git Bash
+every counter below is read from the capture file named on its own line, after ANSI stripping.
+
+## 0. the files these gates ran against
+working_* = bytes on disk (may carry CRLF); blob_* = the committed git object (LF). sha256 truncated to 16 hex.
+tests/gate-coverage.test.ts: tracked=yes working_bytes=35848 working_sha256=2ad49031eb222cc8 crlf_lines=0 blob_bytes=22943 blob_sha256=b12ddff2c1ae6bdc blob_obj=76d19cc8
+scripts/gate-coverage-battery.mjs: tracked=no (new this round) working_bytes=13354 working_sha256=41c3e039ec8aebd8 crlf_lines=0
+scripts/gate-coverage-cfg-proof.mjs: tracked=no (new this round) working_bytes=3691 working_sha256=383d6198a2b37c75 crlf_lines=0
+package.json: tracked=yes working_bytes=1191 working_sha256=8fe7e7b542070fe8 crlf_lines=32 blob_bytes=1159 blob_sha256=ff68cc5ae47b49db blob_obj=c4f474e7
+.github/workflows/native-router-benchmark.yml: tracked=yes working_bytes=1333 working_sha256=e2188282af8802e5 crlf_lines=39 blob_bytes=1294 blob_sha256=cd4f870a6f918df9 blob_obj=2eb2709a
+
+## 1. cargo test --workspace (the gate the ticket widened)
+cargo test --workspace exit=0 capture=gate-140-r5-cargo-test.log raw_bytes=19928 stripped_sha256=2bc85651ae49254d
+cargo: rust_test_result_sections=34 passed=198 failed=0
+cargo: clippy_checking_lines=0 doc_test_sections=7
+cargo: node_spec_ran=-1 node_spec_pass=-1 node_spec_fail=-1 node_spec_skipped=-1
+
+## 1b. npm test (the script the ticket widened: cargo workspace, release build, node suites)
+npm test exit=0 capture=gate-140-r5-npmtest.log raw_bytes=31978 stripped_sha256=72c7536a0bba0380
+npmtest: rust_test_result_sections=34 passed=198 failed=0
+npmtest: clippy_checking_lines=0 doc_test_sections=7
+npmtest: node_spec_ran=151 node_spec_pass=149 node_spec_fail=0 node_spec_skipped=2
+npmtest_build_markers=2
+npmtest_fresh_builds=0 (0 means both release binaries were already current, so npm test re-linked rather than rebuilt)
+
+## 2. cargo clippy --workspace --all-targets -- -D warnings, host triple
+caches cleared first (cargo clean -p <each of 7 workspace packages>) exit=0 — a warm cache prints no Checking lines and re-verifies nothing
+clippy host exit=0 capture=gate-140-r5-clippy-host.log raw_bytes=761 stripped_sha256=9ccf1a98c68d42ba
+clippy_host_warning_or_error_lines=0
+clippy_host_checking_lines=7 of 7 packages
+
+## 3. cargo clippy --workspace --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+caches cleared first (cargo clean -p <each of 7> --target x86_64-unknown-linux-gnu) exit=0
+clippy linux exit=0 capture=gate-140-r5-clippy-linux.log raw_bytes=761 stripped_sha256=08de4a09c2a417a6
+clippy_linux_checking_lines=7 of 7 packages
+clippy_linux_warning_or_error_lines=0
+
+## 4. the guards, one process each
+node --test tests/gate-coverage.test.ts exit=0 capture=gate-140-r5-gate-coverage.log raw_bytes=2129 stripped_sha256=31184b14dc9505f3
+gate-coverage: tap tests=10 pass=10 fail=0
+node --test tests/workspace-isolation.test.ts exit=0 capture=gate-140-r5-workspace-isolation.log raw_bytes=1914 stripped_sha256=5020316995b7ff21
+workspace-isolation: tap tests=9 pass=9 fail=0
+node --test tests/native-router-benchmark.test.ts exit=0 capture=gate-140-r5-native-router-benchmark.log raw_bytes=2010 stripped_sha256=dde8bfff29d3691b
+native-router-benchmark: tap tests=10 pass=10 fail=0
+
+## 5. strict tsc over the hand-checked files (no gate typechecks tests/*.test.ts — SMO-181)
+$ npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler src/server/engine.ts tests/workspace-isolation.test.ts tests/jobs.test.ts tests/gate-coverage.test.ts src/engine/router.ts
+tsc --noEmit --strict exit=0 capture=gate-140-r5-tsc.log raw_bytes=0 stripped_sha256=e3b0c44298fc1c14
+tsc --noEmit --strict empty capture is the success shape for this program; the exit code is the result
+tsc_output_lines=0
+
+## 6. tree state after every run
+git_status_lines=19
+   M tests/gate-coverage.test.ts
+  ?? .qoder/
+  ?? artifacts/native-router/gate-140-battery-r5-before.log
+  ?? artifacts/native-router/gate-140-battery-r5.log
+  ?? artifacts/native-router/gate-140-r5-cargo-test.log
+  ?? artifacts/native-router/gate-140-r5-cfg-any.log
+  ?? artifacts/native-router/gate-140-r5-clippy-host.log
+  ?? artifacts/native-router/gate-140-r5-clippy-linux.log
+  ?? artifacts/native-router/gate-140-r5-gate-coverage.log
+  ?? artifacts/native-router/gate-140-r5-gates-attempt1.log
+  ?? artifacts/native-router/gate-140-r5-gates.log
+  ?? artifacts/native-router/gate-140-r5-native-router-benchmark.log
+  ?? artifacts/native-router/gate-140-r5-npmtest.log
+  ?? artifacts/native-router/gate-140-r5-tsc.log
+  ?? artifacts/native-router/gate-140-r5-workspace-isolation.log
+  ?? docs/reviews/
+  ?? research/
+  ?? scripts/gate-coverage-battery.mjs
+  ?? scripts/gate-coverage-cfg-proof.mjs
+untracked_outside_known_dirs=4
+cfg_any_left=0
+finished: 2026-12-04T09:20:25.847Z

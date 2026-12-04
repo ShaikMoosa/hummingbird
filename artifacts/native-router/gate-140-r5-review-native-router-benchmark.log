@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: Tier-A quality regression fails the benchmark command and remains inspectable
+ok 1 - Tier-A quality regression fails the benchmark command and remains inspectable
+  ---
+  duration_ms: 25.2156
+  type: 'test'
+  ...
+# Subtest: benchmark errors still emit the complete numeric schema
+ok 2 - benchmark errors still emit the complete numeric schema
+  ---
+  duration_ms: 19.2244
+  type: 'test'
+  ...
+# Subtest: routing errors fail complete-metrics and baseline-update safety gates
+ok 3 - routing errors fail complete-metrics and baseline-update safety gates
+  ---
+  duration_ms: 35.708
+  type: 'test'
+  ...
+# Subtest: baseline updates fail when a Tier-A-only case cannot complete
+ok 4 - baseline updates fail when a Tier-A-only case cannot complete
+  ---
+  duration_ms: 20.3886
+  type: 'test'
+  ...
+# Subtest: benchmark output cannot overwrite its baseline input
+ok 5 - benchmark output cannot overwrite its baseline input
+  ---
+  duration_ms: 16.1379
+  type: 'test'
+  ...
+# Subtest: corpus hash includes case provenance
+ok 6 - corpus hash includes case provenance
+  ---
+  duration_ms: 36.0541
+  type: 'test'
+  ...
+# Subtest: baseline updates cannot overwrite the manifest or a DSN input
+ok 7 - baseline updates cannot overwrite the manifest or a DSN input
+  ---
+  duration_ms: 31.3885
+  type: 'test'
+  ...
+# Subtest: configured and per-case Tier-A membership must agree
+ok 8 - configured and per-case Tier-A membership must agree
+  ---
+  duration_ms: 15.3991
+  type: 'test'
+  ...
+# Subtest: per-case acceptance membership must exist in configuration
+ok 9 - per-case acceptance membership must exist in configuration
+  ---
+  duration_ms: 15.744
+  type: 'test'
+  ...
+# Subtest: native router benchmark emits complete metrics and passing quality gates
+ok 10 - native router benchmark emits complete metrics and passing quality gates
+  ---
+  duration_ms: 1352.053
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1731.383

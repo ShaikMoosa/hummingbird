@@ -1,0 +1,576 @@
+
+> hummingpcb@0.0.1 test
+> cargo test --workspace && npm run engine:build && npm run router:build && node --test --experimental-strip-types tests/*.test.ts
+
+
+running 2 tests
+test autoroute::tests::publication_requires_complete_native_routing_and_clean_drc ... ok
+test autoroute::tests::atomic_copy_preserves_the_previous_output_on_failure ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test differential::tests::perpendicular_gap_uses_exact_copper_rectangle_separation ... ok
+test visibility::tests::foreign_vias_only_block_layers_in_their_span ... ok
+test visibility::tests::obstacle_margin_uses_the_stricter_net_clearance ... ok
+test visibility::tests::track_forbidden_keepouts_are_obstacles_even_when_vias_are_allowed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 14 tests
+test pair_routing_rejects_already_routed_nets ... ok
+test route_length_and_delta_use_exact_integer_geometry ... ok
+test tuning_rejects_route_id_exhaustion_without_panicking ... ok
+test meander_adds_length_without_new_violations ... ok
+test zero_length_tuning_leaves_routes_unchanged ... ok
+test meander_is_rejected_when_both_directions_are_blocked ... ok
+test tuning_rule_bounds_amplitude_and_meander_count ... ok
+test pair_routing_rejects_impossible_gap ... ok
+test pair_routing_rejects_skew_when_meandering_is_impossible ... ok
+test pair_gap_is_exact_for_odd_widths ... ok
+test pair_routing_applies_stricter_rule_clearance ... ok
+test pair_routing_uses_obstacle_derived_paths_and_tunes_skew ... ok
+test pair_routes_preserve_gap_and_length_tolerance ... ok
+test pair_routing_is_deterministic_under_board_reordering ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 24 tests
+test concave_board_outlines_are_rejected ... ok
+test arc_keepouts_are_rejected ... ok
+test branched_keepout_loops_are_rejected ... ok
+test expansion_rejects_invalid_track_rules ... ok
+test expansion_rejects_unknown_nets_and_missing_outlines ... ok
+test a_full_obstacle_wall_separates_the_room_graph ... ok
+test doors_reject_insufficient_clearance ... ok
+test doors_reject_obstacle_overlap ... ok
+test door_validation_binds_the_registered_geometry ... ok
+test exact_clearance_boundary_contact_is_allowed ... ok
+test door_validation_requires_the_registered_full_shared_edge ... ok
+test closed_keepouts_block_their_interior ... ok
+test expansion_space_is_deterministic ... ok
+test expansion_space_ids_do_not_depend_on_obstacle_input_order ... ok
+test expansion_uses_the_first_signal_layer ... ok
+test foreign_clearance_includes_the_trace_half_width ... ok
+test foreign_circular_pads_are_safe_obstacles ... ok
+test foreign_vias_only_block_layers_in_their_span ... ok
+test mid_edge_keepout_attachments_are_rejected ... ok
+test obstacles_create_separated_rooms_and_valid_doors ... ok
+test malformed_copper_dimensions_and_unknown_vias_are_rejected ... ok
+test required_clearance_offsets_obstacles ... ok
+test room_and_door_ids_and_adjacency_are_stable ... ok
+test same_net_pads_remain_inside_free_space ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 15 tests
+test fanout_rejects_unknown_class_via_stacks ... ok
+test fanout_rejects_invalid_config_and_missing_via_stacks ... ok
+test fanout_detection_accepts_dense_bga_and_rejects_sparse_boards ... ok
+test fanout_requires_microvia_rules ... ok
+test fanout_chooses_a_reachable_target_for_bottom_side_pads ... ok
+test explicit_fanout_stack_still_tries_farther_compatible_targets ... ok
+test fanout_ignores_unrelated_non_smd_pads ... ok
+test fanout_honors_configured_clearance_without_classes ... ok
+test fanout_tries_a_farther_target_when_the_nearest_layer_has_no_stack ... ok
+test fixed_via_only_counts_as_escape_when_it_touches_the_pad_layer ... ok
+test bga_escape_assigns_stable_layers_and_vias ... ok
+test fanout_skips_pads_with_existing_escape_copper ... ok
+test bga_fanout_is_deterministic_under_pad_reordering ... ok
+test fanout_stack_choice_is_deterministic_under_via_reordering ... ok
+test insert_fanout_remaps_ids_and_preserves_fixed_escape_routes ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 14 tests
+test direction_detection_rejects_diagonal_and_zero_length_segments ... ok
+test direction_and_layer_change_preferences_are_applied ... ok
+test same_layer_path_is_cheaper_than_unnecessary_via ... ok
+test invalid_cost_models_are_rejected ... ok
+test invalid_drill_size_candidates_are_skipped ... ok
+test cost_overflow_is_rejected ... ok
+test via_choice_respects_padstack_span_and_validates ... ok
+test via_candidates_require_exact_clearance_validation ... ok
+test via_choice_between_layers_rejects_incompatible_class_via ... ok
+test class_via_wins_equal_cost_ties ... ok
+test via_selection_is_deterministic_under_stack_reordering ... ok
+test via_cost_includes_diameter_and_drill_penalties ... ok
+test single_duplicate_and_unknown_span_layers_are_rejected ... ok
+test via_selection_rejects_unknown_nets_and_layers ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 16 tests
+test disabled_or_zero_pass_optimizer_returns_routes_unchanged ... ok
+test optimizer_honors_cancellation_before_evaluating_candidates ... ok
+test optimizer_rejects_unsupported_pad_geometry ... ok
+test optimizer_rejects_candidate_that_disconnects_net ... ok
+test optimizer_never_changes_fixed_routes ... ok
+test optimizer_honors_midstream_cancellation_before_candidate_construction ... ok
+test optimizer_rejects_routes_that_touch_no_pads ... ok
+test optimizer_preserves_connectivity_of_immutable_branches ... ok
+test optimizer_keeps_detour_when_straightening_would_violate_drc ... ok
+test optimizer_removes_redundant_bend_without_regression ... ok
+test optimizer_output_is_deterministic ... ok
+test optimizer_removes_a_redundant_via_without_disconnecting_layers ... ok
+test optimizer_score_counts_branched_orientation_changes ... ok
+test optimizer_score_counts_unsplit_trunk_junctions ... ok
+test optimizer_score_is_deterministic_and_includes_length_vias_bends_and_conflicts ... ok
+test optimizer_respects_the_configured_pass_bound ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test two_pad_net_produces_one_connection ... ok
+test ratsnest_is_deterministic_and_ids_are_stable ... ok
+test multi_pad_net_forms_a_spanning_forest_without_cycles ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 9 tests
+test ripup_budget_grows_per_pass_and_is_capped ... ok
+test higher_blocking_conflict_receives_higher_price ... ok
+test ripup_eligibility_resets_each_pass_without_erasing_history ... ok
+test over_ripup_blockers_are_not_selected ... ok
+test ripup_selection_is_bounded_and_deterministic ... ok
+test repeated_ripup_is_penalized_for_the_connection_and_net ... ok
+test applying_ripups_removes_only_selected_owners ... ok
+test history_restore_returns_immutable_deterministic_snapshots ... ok
+test bounded_history_evicts_oldest_snapshots_with_stable_ids ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test missing_goal_returns_no_path ... ok
+test equal_cost_paths_use_stable_tie_breaking ... ok
+test routes_around_rectangular_obstacle ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 19 tests
+test connected_plane_is_transparent_to_its_own_net ... ok
+test microvia_adjacency_uses_board_stack_order_not_numeric_ids ... ok
+test direct_via_insertion_and_validation_enforce_microvia_rules ... ok
+test microvia_candidates_require_exact_clearance_validation ... ok
+test final_validation_allows_exact_plane_clearance_boundary ... ok
+test connected_plane_joins_pads_in_the_ratsnest ... ok
+test degenerate_microvia_rule_does_not_authorize_insertion ... ok
+test final_validation_checks_vias_against_every_zone_layer ... ok
+test final_validation_allows_connected_own_plane_but_blocks_disconnected_plane ... ok
+test disjoint_plane_contours_do_not_join_pads ... ok
+test final_validation_enforces_plane_rule_clearance ... ok
+test disconnected_plane_blocks_even_its_own_net ... ok
+test microvia_requires_a_rule_and_adjacent_layers ... ok
+test nested_zone_contours_create_holes_and_do_not_join_pads ... ok
+test normal_via_selection_requires_a_rule_for_microvia_stacks ... ok
+test signal_doors_avoid_plane_keepouts ... ok
+test zone_obstacles_use_the_strictest_plane_clearance ... ok
+test nested_zone_islands_remain_copper_inside_holes ... ok
+test visibility_graphs_respect_plane_clearance_with_or_without_net ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test benchmark::tests::regression_thresholds_use_exact_inclusive_bounds ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test inspect_emits_stable_board_counts ... ok
+test benchmark_report_emits_complete_metrics_and_passing_gates ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.02s
+
+
+running 2 tests
+test route_native_writes_ses_and_metrics ... ok
+test route_native_is_deterministic ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 15 tests
+test pipeline::tests::net_rules_reads_the_assigned_class ... ok
+test pipeline::tests::class_via_must_connect_the_pad_and_target_layers ... ok
+test pipeline::tests::route_plan_requires_microvia_rules ... ok
+test pipeline::tests::routed_percentage_handles_empty_partial_and_complete_results ... ok
+test pipeline::tests::route_plan_chooses_the_shortest_valid_layer ... ok
+test pipeline::negotiation_tests::connected_plane_completes_its_net_without_inserted_routes ... ok
+test pipeline::tests::pipeline_optimizer_reduces_completed_routes_without_regression ... ok
+test pipeline::tests::negotiation_keeps_current_graph_candidates_for_exact_conflict_pricing ... ok
+test pipeline::tests::route_plan_tries_exact_valid_via_stacks_without_an_explicit_class_via ... ok
+test pipeline::negotiation_tests::congestion_aggregation_checks_cancellation_between_connections ... ok
+test pipeline::negotiation_tests::negotiated_pass_rips_up_a_blocker_within_budget ... ok
+test pipeline::tests::via_only_keepouts_allow_endpoint_vias_on_other_layers ... ok
+test pipeline::negotiation_tests::congestion_pricing_accounts_for_all_unrouted_connections ... ok
+test pipeline::negotiation_tests::repeated_ping_pong_is_bounded ... ok
+test pipeline::negotiation_tests::second_pass_restores_best_snapshot_and_uses_the_growing_budget ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 7 tests
+test immediate_cancellation_leaves_no_published_directory ... ok
+test invalid_rules_are_not_published_as_unrouted_results ... ok
+test routing_runs_a_second_pass_then_stops_on_stagnation ... ok
+test routing_is_deterministic ... ok
+test routes_all_fixture_connections_and_reports_metrics ... ok
+test staged_results_are_atomically_published ... ok
+test dense_bga_runs_fanout_before_general_routing ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+
+running 11 tests
+test empty_route_paths_are_rejected_without_panicking ... ok
+test route_items_keep_their_identity ... ok
+test shorting_another_net_is_reported ... ok
+test copper_on_opposite_layers_does_not_conflict ... ok
+test conflicting_route_ids_identify_foreign_copper ... ok
+test violations_are_stable_and_width_rules_are_enforced ... ok
+test via_insertion_uses_the_declared_stack_and_validates_cleanly ... ok
+test negative_clearance_uses_a_full_obstacle_scan ... ok
+test pairwise_clearance_uses_the_stricter_net_rule ... ok
+test route_near_board_edge_uses_kicad_default_clearance ... ok
+test clean_route_has_no_violations ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test spatial::tests::envelopes_round_outward_beyond_float_integer_precision ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 6 tests
+test clearance_uses_integer_distances ... ok
+test polygon_bounds_include_every_vertex ... ok
+test spatial_query_reuses_a_sorted_buffer ... ok
+test spatial_queries_are_sorted_and_exact_at_the_envelope_boundary ... ok
+test segment_rectangle_intersection_is_exact ... ok
+test seeded_geometry_properties_are_symmetric ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 19 tests
+test kicad_bridge_builds_argument_arrays_without_shell_interpolation ... ok
+test dsn_imports_round_capsule_pad_shapes ... ok
+test dsn_microvia_adjacency_uses_stack_order_for_sparse_layer_indices ... ok
+test dsn_imports_layers_pads_nets_and_existing_routes ... ok
+test dsn_expands_via_layer_ranges ... ok
+test dsn_imports_zones_plane_rules_and_microvia_rules ... ok
+test dsn_rejects_unsupported_capsule_paths_without_approximation ... ok
+test kicad_string_quote_directive_is_normalized ... ok
+test malformed_short_paths_return_errors_without_panicking ... ok
+test dsn_entity_order_does_not_change_the_canonical_board ... ok
+test dsn_via_and_class_order_does_not_change_the_canonical_board ... ok
+test dsn_zone_contour_order_does_not_change_the_canonical_board ... ok
+test dsn_zone_rules_validate_their_references ... ok
+test unknown_dsn_construct_is_reported_explicitly ... ok
+test ses_round_trip_preserves_vias ... ok
+test track_route_items_keep_their_identity ... ok
+test ses_write_read_round_trip_preserves_routes_exactly ... ok
+test malformed_via_names_return_errors_without_panicking ... ok
+test dsn_via_ranges_validate_mixed_and_invalid_spans ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 6 tests
+test parses_nested_lists_and_quoted_tokens ... ok
+test parses_the_specctra_quoted_token_fixture ... ok
+test preserves_multiple_top_level_forms_and_atom_order ... ok
+test reports_unclosed_list_with_location ... ok
+test reports_unexpected_close_and_unterminated_string ... ok
+test supports_escapes_and_line_comments ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 5 tests
+test board_ids_are_stable_and_distinct ... ok
+test empty_routing_metrics_report_complete_percentage ... ok
+test default_config_is_deterministic_and_bounded ... ok
+test nanometres_are_exact_and_serialize_as_integers ... ok
+test severity_serializes_for_the_engine_api ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+> hummingpcb@0.0.1 engine:build
+> cargo build --release --manifest-path crates/engine/Cargo.toml
+
+
+> hummingpcb@0.0.1 router:build
+> cargo build --release --manifest-path crates/router/cli/Cargo.toml
+
+✔ readBudgets keeps the documented defaults when the environment is unset (3.341ms)
+✔ readBudgets ignores overrides that would stop every turn on the first call (0.3806ms)
+✔ readBudgets takes positive overrides and floors them to whole units (0.4525ms)
+✔ readBudgets floors an override before it checks it, so a fraction cannot switch the agent off (0.2652ms)
+✔ overBudget names tokens ahead of time when both are spent (0.3478ms)
+✔ overBudget tells the turn budget and the session budget apart (0.2221ms)
+✔ overBudget names time when only the clock is spent (0.2308ms)
+✔ overBudget reports nothing while every budget still has room (0.2001ms)
+﹣ live approved plan-to-schematic change completes with ERC clean (8.0036ms) # SKIP
+✔ a write tool suspends for approval and does not touch the plan (34.5713ms)
+✔ rejecting a proposal ends the turn without writing (6.5372ms)
+✔ approving a plan proposal applies the edit and regenerates (7.4084ms)
+✔ ask mode rejects write tools (3.0009ms)
+✔ cancellation stops the turn (2.5251ms)
+✔ an approved plan apply streams the ERC result and flags errors (7.2636ms)
+✔ a per-turn mode overrides the session mode for write gating (3.4077ms)
+✔ a second turn cannot run while one is in flight (2.6511ms)
+✔ redactPaths strips filesystem locations from streamed errors (1.2616ms)
+✔ a runaway model loop is cut off at the per-turn step cap (11.1873ms)
+✔ the step budget resets for each turn in the same session (17.2952ms)
+✔ agent mode keeps reasoning after a read result instead of stopping at one call (2.3797ms)
+✔ a turn suspended at an await cannot stream into a later turn (12.4972ms)
+✔ a stopped session runs the next turn instead of dead-ending (3.2501ms)
+✔ an approval whose plan drifted is rejected without writing (7.0244ms)
+✔ a plan apply is rolled back when the schematic regeneration fails (22.6002ms)
+✔ a proposal can only be consumed once (11.1777ms)
+✔ a second turn in the same session sees the previous turn (2.0539ms)
+✔ an approval suspension keeps the proposal in the transcript (2.533ms)
+✔ an approved write answers the suspended call in the transcript (7.5658ms)
+✔ the approval answer is tagged with the model call it answers (5.669ms)
+✔ a rejected write answers the suspended call in the transcript (6.8124ms)
+✔ an abandoned approval is not remembered as an unanswered call (2.685ms)
+✔ an abandoned suspension after a read leaves no call unanswered (38.2426ms)
+✔ a late approval failure does not touch the replacement transcript (30.1802ms)
+✔ a call without a provider id is given one the transcript can answer (2.9244ms)
+✔ the transcript a real provider is shown is pairable on the wire (112.9845ms)
+✔ a provider that reuses a call id still answers each call of its own (3.872ms)
+✔ a bloated tool-call payload cannot evict the earlier turns (1.4356ms)
+✔ a tool error is clipped before it is replayed (2.6009ms)
+✔ a healed assistant entry with nothing left is not replayed (2.2602ms)
+✔ the transcript stays bounded as the chat grows (81.6271ms)
+✔ an oversized turn cannot outgrow the session store (0.4708ms)
+✔ a cancelled turn contributes nothing to the transcript (9.247ms)
+✔ a turn token budget stops the turn before the step cap and names the turn (5.4767ms)
+✔ a session token budget names the session rather than blaming the turn (2.6676ms)
+✔ a wall-clock budget stops the turn after the call in flight and names time (54.8678ms)
+✔ a session that spent its token budget ends the next turn without asking the model (4.7235ms)
+✔ a stop that runs out of model calls names steps as its budget (10.4167ms)
+✔ a budget stop keeps the answer a finished model already gave (0.5757ms)
+✔ a budget stop seeds the next turn with a history a provider can accept (0.6014ms)
+✔ a superseded turn cannot spend the live turn steps but is still paid for (3.6746ms)
+✔ an unusable token count cannot switch the budget off (8.3962ms)
+✔ createAdapter falls back to the offline planner without a key (12.8785ms)
+✔ offline planner maps a value change to a validated plan proposal (1.0225ms)
+✔ openai-compatible adapter retries rate limits and gives up with a generic error (725.1527ms)
+✔ openai-compatible adapter turns an unparseable body into a safe error (3.8406ms)
+✔ openai-compatible adapter parses tool calls and never leaks the key (1.2296ms)
+✔ the adapter keeps the provider tool call id so the transcript can answer it (0.7344ms)
+✔ offline planner narrates a tool result instead of calling the same tool again (2.8555ms)
+✔ openai-compatible adapter sends the tool transcript with call ids and a timeout (1.1295ms)
+✔ openai-compatible adapter reports the token usage the provider charged for the call (0.7737ms)
+✔ openai-compatible adapter adds prompt and completion when the provider omits a total (0.7026ms)
+✔ a usage block the provider cannot vouch for reports no spend (0.6344ms)
+✔ a response with no usage block reports no spend (0.5056ms)
+✔ the adapter sends the advertised schema instead of a permissive placeholder (0.871ms)
+✔ pruneSessions drops finished sessions past the idle ttl (9.7382ms)
+✔ pruneSessions never evicts a session that is still working (0.3677ms)
+✔ createSession evicts the oldest finished session at the cap (5.2836ms)
+✔ createSession accepts only the allowlisted modes and efforts (0.868ms)
+✔ createSession refuses new sessions while every slot is live (6.4719ms)
+✔ boundTranscript never leaves a tool result without its call (0.7914ms)
+✔ boundTranscript counts the tool arguments it replays (2.2164ms)
+✔ boundTranscript drops an oversized orphan instead of keeping it (0.2782ms)
+✔ every advertised tool carries a closed object schema (2.2863ms)
+✔ a tool that takes no arguments advertises and accepts none (2.068ms)
+✔ parts_search bounds are the bounds the validator enforces (1.0295ms)
+✔ export advertises exactly the formats the allowlist accepts (0.8917ms)
+✔ plan_propose advertises every edit op the validator handles (0.6742ms)
+✔ every edit variant agrees with the validator on fields and bounds (5.2559ms)
+✔ a non-finite board dimension is rejected, not clamped into the plan (0.4504ms)
+✔ the edits array bound is the number of edits the validator takes (0.4888ms)
+✔ a reference longer than the advertised cap cannot be proposed (0.3697ms)
+✔ a proposal is rejected on shape before its edits are judged against the plan (4.0126ms)
+✔ the orchestrator advertises the real schemas to the adapter (6.6328ms)
+✔ unknown tools are rejected (1.6047ms)
+✔ plan edits reject extra path or command fields (1.5255ms)
+✔ export format is restricted to the allowlist (0.2592ms)
+✔ parts search limit is capped (0.2383ms)
+✔ parts search query has a length cap (0.2159ms)
+✔ valid plan edits pass and invalid references fail (1.9013ms)
+✔ plan edits reject non-finite positions, oversized batches, and runaway values (3.0527ms)
+✔ write flags match the allowlist (0.2894ms)
+✔ autorouter routes a two-pad net to zero unconnected (17049.6144ms)
+✔ autorouter uses native Rust without invoking Java (10704.7214ms)
+✔ board builder turns a component/net plan into a KiCad board (1027.6633ms)
+✔ project registry rejects paths and unknown project ids (2.9071ms)
+✔ engine status reports the real binary and KiCad installation (1136.8694ms)
+✔ engine reports a kicad-cli version (1165.0336ms)
+✔ drc returns a structured result with numeric counts (16465.6842ms)
+✔ exportGerbers writes a fabrication package to disk (1033.7043ms)
+✔ drill export produces an Excellon file for the reference board (1438.1726ms)
+✔ BOM includes LCSC identifiers from the parts catalog (1.8173ms)
+✔ CPL includes component positions, rotation, and side (0.6176ms)
+✔ export format allowlist rejects traversal and unknown formats (1.2285ms)
+✔ KiCad project export is a ZIP containing the fixed design files (34.4788ms)
+✔ npm test runs the whole Rust workspace, not one manifest (3.4553ms)
+✔ no npm script narrows a cargo test run to one package or manifest (1.788ms)
+✔ every cargo test step in CI runs the whole workspace and is allowed to fail (2.9444ms)
+✔ every cargo clippy step in CI lints the whole workspace with -D warnings (1.4316ms)
+✔ CI runs this guard, so a re-narrowed gate fails in the gate it guards (1.2022ms)
+✔ the workspace still holds Rust tests outside the engine crate (6.0812ms)
+✔ the workflow scanner reads block scalars, step conditions and shell comments (0.7562ms)
+✔ no gate step or its job can be made non-blocking (4.811ms)
+✔ a step is read as a block, so its keys are found in any order (1.5569ms)
+✔ a gate command that continues onto the next line is still read as one command (1.439ms)
+✔ build jobs move through fixed stages and retain results (123.6602ms)
+✔ concurrent starts reuse the active job and completed jobs release the project (217.9518ms)
+✔ build job failures retain a bounded useful error (109.5173ms)
+✔ unknown projects cannot start build jobs (0.892ms)
+﹣ real build and route job completes with zero DRC errors (0.2973ms) # SKIP
+✔ Tier-A quality regression fails the benchmark command and remains inspectable (89.5626ms)
+✔ benchmark errors still emit the complete numeric schema (47.4195ms)
+✔ routing errors fail complete-metrics and baseline-update safety gates (74.3749ms)
+✔ baseline updates fail when a Tier-A-only case cannot complete (40.7342ms)
+✔ benchmark output cannot overwrite its baseline input (34.0571ms)
+✔ corpus hash includes case provenance (85.1686ms)
+✔ baseline updates cannot overwrite the manifest or a DSN input (87.4476ms)
+✔ configured and per-case Tier-A membership must agree (37.223ms)
+✔ per-case acceptance membership must exist in configuration (36.6843ms)
+✔ native router benchmark emits complete metrics and passing quality gates (2175.3712ms)
+✔ native router completes 2-layer board (16938.6588ms)
+✔ native router completes 4-layer board (10550.999ms)
+✔ native router completes 6-layer board (8218.447ms)
+✔ native Rust router completes the ATtiny85 reference board with zero DRC errors (37267.5844ms)
+✔ parts catalog finds ATtiny85 by part number (2.3914ms)
+✔ parts catalog finds WS2812B by part number (0.7643ms)
+✔ parts catalog returns exact part by MPN (0.5415ms)
+✔ PCB SVG export produces front and back previews (4642.4254ms)
+✔ reference brief builds, routes, verifies and exports a fab package (37019.393ms)
+✔ router bridge exports DSN and imports SES through KiCad (1787.8853ms)
+✔ schematic SVG export produces a valid standalone preview (3892.7573ms)
+✔ schematic generation from plan passes KiCad ERC and exports PDF (21051.2396ms)
+✔ without an override the project resolves against the repository (2.1878ms)
+✔ an absolute workspace override redirects every project path (10.4741ms)
+✔ a relative or empty override is ignored rather than resolved against the cwd (0.9275ms)
+✔ the project allowlist still rejects unknown ids under an override (8.4779ms)
+✔ an applied plan edit writes the isolated copy and leaves the shared fixture untouched (20.9549ms)
+✔ a plan rollback restores the isolated copy only (14.2468ms)
+✔ a redirected workspace keeps regenerated previews out of the repository (21496.4884ms)
+✔ a test file that writes the workspace claims a private copy of it (9.7317ms)
+✔ no writer but the guard itself names the tracked fixture (6.4095ms)
+ℹ tests 151
+ℹ suites 0
+ℹ pass 149
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 38527.9902
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src\lib.rs (target\debug\build\humming-engine/6dd91b04ef8707af\out\humming_engine-6dd91b04ef8707af.exe)
+     Running unittests src\main.rs (target\debug\build\humming-engine/c06f9d0ab4906a64\out\humming_engine-c06f9d0ab4906a64.exe)
+     Running unittests src\lib.rs (target\debug\build\humming-router-algorithms/bed085b16f7dd5b7\out\humming_router_algorithms-bed085b16f7dd5b7.exe)
+     Running tests\differential.rs (target\debug\build\humming-router-algorithms/9787aed3b230231f\out\differential-9787aed3b230231f.exe)
+     Running tests\expansion.rs (target\debug\build\humming-router-algorithms/601696dda35d9327\out\expansion-601696dda35d9327.exe)
+     Running tests\fanout.rs (target\debug\build\humming-router-algorithms/aca3c079c687831b\out\fanout-aca3c079c687831b.exe)
+     Running tests\layers.rs (target\debug\build\humming-router-algorithms/e65e1458784c9337\out\layers-e65e1458784c9337.exe)
+     Running tests\optimizer.rs (target\debug\build\humming-router-algorithms/5a81c0ae8d7b1d41\out\optimizer-5a81c0ae8d7b1d41.exe)
+     Running tests\ratsnest.rs (target\debug\build\humming-router-algorithms/69ea35a5eba3861c\out\ratsnest-69ea35a5eba3861c.exe)
+     Running tests\ripup.rs (target\debug\build\humming-router-algorithms/f6b4fc4629acf1f3\out\ripup-f6b4fc4629acf1f3.exe)
+     Running tests\search.rs (target\debug\build\humming-router-algorithms/630fa12af9e9443a\out\search-630fa12af9e9443a.exe)
+     Running tests\zones.rs (target\debug\build\humming-router-algorithms/07dcb5a4ad5d6adc\out\zones-07dcb5a4ad5d6adc.exe)
+     Running unittests src\lib.rs (target\debug\build\humming-router-cli/4741b5cf6d3c61b6\out\humming_router_cli-4741b5cf6d3c61b6.exe)
+     Running unittests src\bin\bench.rs (target\debug\build\humming-router-cli/d4d17cbb14b6773f\out\bench-d4d17cbb14b6773f.exe)
+     Running unittests src\main.rs (target\debug\build\humming-router-cli/f7867c9ad005aed2\out\humming_router-f7867c9ad005aed2.exe)
+     Running tests\cli.rs (target\debug\build\humming-router-cli/b1cb3220bf9bb094\out\cli-b1cb3220bf9bb094.exe)
+     Running tests\native-route.rs (target\debug\build\humming-router-cli/8fd1260d5cced4ea\out\native_route-8fd1260d5cced4ea.exe)
+     Running unittests src\lib.rs (target\debug\build\humming-router-engine/d57db10270f6a5a4\out\humming_router_engine-d57db10270f6a5a4.exe)
+     Running tests\pipeline.rs (target\debug\build\humming-router-engine/ef39a5769a97f673\out\pipeline-ef39a5769a97f673.exe)
+     Running tests\validate.rs (target\debug\build\humming-router-engine/8cee3d9c9af09c54\out\validate-8cee3d9c9af09c54.exe)
+     Running unittests src\lib.rs (target\debug\build\humming-router-geometry/1d4a9f40220f7868\out\humming_router_geometry-1d4a9f40220f7868.exe)
+     Running tests\geometry.rs (target\debug\build\humming-router-geometry/0973c870da55ef47\out\geometry-0973c870da55ef47.exe)
+     Running unittests src\lib.rs (target\debug\build\humming-router-io/0dc6a2d7ee56d3c4\out\humming_router_io-0dc6a2d7ee56d3c4.exe)
+     Running tests\roundtrip.rs (target\debug\build\humming-router-io/5063d2fbb83dc52f\out\roundtrip-5063d2fbb83dc52f.exe)
+     Running tests\sexpr.rs (target\debug\build\humming-router-io/75b97dbcc9a3fbf7\out\sexpr-75b97dbcc9a3fbf7.exe)
+     Running unittests src\lib.rs (target\debug\build\humming-router-types/561dc33401cd65d1\out\humming_router_types-561dc33401cd65d1.exe)
+     Running tests\core.rs (target\debug\build\humming-router-types/58d4df35cce0c1c7\out\core-58d4df35cce0c1c7.exe)
+   Doc-tests humming_engine
+   Doc-tests humming_router_algorithms
+   Doc-tests humming_router_cli
+   Doc-tests humming_router_engine
+   Doc-tests humming_router_geometry
+   Doc-tests humming_router_io
+   Doc-tests humming_router_types
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.12s
