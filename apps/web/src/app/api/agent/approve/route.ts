@@ -1,16 +1,18 @@
 import { approveProposal, getSession } from '@engine/server/agent/orchestrator';
+import { errorResponse, HttpError, optionalString, readJsonBody } from '@engine/server/errors';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { sessionId?: string; proposalId?: string; approve?: boolean };
-    if (!body.sessionId || !getSession(body.sessionId)) return Response.json({ error: 'Unknown session' }, { status: 404 });
-    if (!body.proposalId) return Response.json({ error: 'proposalId required' }, { status: 400 });
-    await approveProposal(body.sessionId, body.proposalId, body.approve === true);
+    const body = await readJsonBody(request);
+    const sessionId = optionalString(body, 'sessionId');
+    const proposalId = optionalString(body, 'proposalId');
+    if (!sessionId || !getSession(sessionId)) throw new HttpError(404, 'Unknown session');
+    if (!proposalId) throw new HttpError(400, 'proposalId required');
+    await approveProposal(sessionId, proposalId, body.approve === true);
     return Response.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Approval failed';
-    return Response.json({ error: message }, { status: 500 });
+    return errorResponse(error, 'Approval failed');
   }
 }

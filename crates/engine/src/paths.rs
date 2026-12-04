@@ -1,6 +1,10 @@
-use crate::process::{run, run_path};
+use crate::process::run_with_timeout;
 use anyhow::{bail, Result};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// A `--version` probe should answer in seconds; a candidate that hangs is skipped, not waited on.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub fn repo_root() -> PathBuf {
     if let Ok(root) = std::env::var("HUM_ROOT") {
@@ -34,11 +38,7 @@ pub fn kicad_cli() -> Result<PathBuf> {
     ));
 
     for candidate in candidates {
-        let probe = if candidate.is_absolute() {
-            run_path(&candidate, &["--version"])
-        } else {
-            run(candidate.to_string_lossy().as_ref(), &["--version"])
-        };
+        let probe = run_with_timeout(&candidate, &["--version"], PROBE_TIMEOUT);
         if probe.map(|o| o.code == 0).unwrap_or(false) {
             return Ok(candidate);
         }

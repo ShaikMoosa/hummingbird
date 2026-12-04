@@ -1,0 +1,42 @@
+## M1 type error in a test file: exit=2
+   tests/locks.test.ts(71,7): error TS2322: Type 'string' is not assignable to type 'number'.
+## M2 typecheck step deleted: exit=1
+   ℹ fail 1
+   ℹ pass 15
+   ✖ CI type-checks the tests and server code with the strict root tsconfig (1.4156ms)
+   ✖ failing tests:
+## M3 typecheck step continue-on-error: exit=1
+   ℹ fail 1
+   ℹ pass 15
+   ✖ failing tests:
+   ✖ no gate step or its job can be made non-blocking (2.348ms)
+## M4 typecheck step masked with || true: exit=1
+   ℹ fail 2
+   ℹ pass 14
+   ✖ CI type-checks the tests and server code with the strict root tsconfig (2.1737ms)
+   ✖ failing tests:
+   ✖ no gate step or its job can be made non-blocking (1.9877ms)
+## M5 typecheck script given --noCheck: exit=1
+   ℹ fail 1
+   ℹ pass 15
+   ✖ CI type-checks the tests and server code with the strict root tsconfig (1.0703ms)
+   ✖ failing tests:
+## M6 root tsconfig drops the tests: exit=1
+   ℹ fail 1
+   ℹ pass 15
+   ✖ CI type-checks the tests and server code with the strict root tsconfig (0.9301ms)
+   ✖ failing tests:
+## M7 root tsconfig not strict: exit=1
+   ℹ fail 1
+   ℹ pass 15
+   ✖ CI type-checks the tests and server code with the strict root tsconfig (1.2183ms)
+   ✖ failing tests:
+## M8 new test file in no suite: exit=1
+   ℹ fail 1
+   ℹ pass 1
+   ✖ every root test file belongs to exactly one suite (2.251ms)
+   ✖ failing tests:
+## C1 control: typecheck on the commit: exit=0
+## C2 control: guard + suite partition on the commit: exit=0
+   ℹ fail 0
+   ℹ pass 18

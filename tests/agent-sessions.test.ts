@@ -113,7 +113,9 @@ test('boundTranscript never leaves a tool result without its call', () => {
   const orphaned = bounded.some(
     (entry, index) =>
       entry.role === 'tool' &&
-      !bounded.slice(0, index).some((earlier) => earlier.toolCalls?.some((call) => call.callId === entry.callId)),
+      !bounded.slice(0, index).some((earlier) => (
+        earlier.role !== 'tool' && earlier.toolCalls?.some((call) => call.callId === entry.callId)
+      )),
   );
   assert.equal(orphaned, false, 'a tool result cannot outlive the assistant call it answers');
 });

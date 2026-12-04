@@ -103,14 +103,29 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 CI runs that exact command as a step, and the gate-coverage guard fails a workflow that drops it or narrows it.
 
-### Typecheck the Node tests
-
-No gate typechecks `tests/*.test.ts` yet (SMO-181): `apps/web/tsconfig.json` covers only `apps/web`, and `node --test --experimental-strip-types` strips types without checking them. Run the strict check by hand:
+### Typecheck
 
 ```bash
-npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler \
-  src/server/engine.ts tests/workspace-isolation.test.ts tests/jobs.test.ts tests/gate-coverage.test.ts src/engine/router.ts
+npm run typecheck
 ```
+
+`tsconfig.json` at the root type-checks `src/**`, every test under `tests/` (including the web tests), and the web
+sources they import, in strict mode. `node --test --experimental-strip-types` and vitest strip types without checking
+them, so this is the only gate that does (SMO-181). `apps/web` keeps its own Next-owned config, which CI checks too.
+CI runs `npm run typecheck`, and the gate-coverage guard fails a workflow that drops the step or a config that stops
+being strict or stops including the tests.
+
+### What CI runs
+
+- Rust job: `cargo test --workspace`, the strict workspace Clippy gate, the gate-coverage guard, and the router
+  benchmark gates.
+- Node job: `npm ci`, `npm run typecheck`, the `apps/web` typecheck, `npm run test:unit`, `npm run web:test` and
+  `npm run web:build`.
+
+The runner has no KiCad, so the root Node tests are split in `scripts/node-test-suites.mjs`: `npm run test:unit` runs
+the ones that need neither KiCad nor the release binaries, and `npm run test:kicad` runs the rest locally.
+`tests/test-suites.test.ts` fails when a new test file is in neither list, so no test can silently fall out of CI.
+`npm test` still runs every file.
 
 ## Method
 

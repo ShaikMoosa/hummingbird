@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { EditorProvider, useEditor } from '../../apps/web/src/components/editor/editor-provider'
+import { EditorProvider, MAX_JOB_POLL_FAILURES, useEditor } from '../../apps/web/src/components/editor/editor-provider'
 
 const status = {
   project: 'reference',
@@ -86,6 +86,53 @@ describe('editor engine state', () => {
     expect(result.current.state.job?.stage).toBe('completed')
     expect(result.current.state.operation).toBeNull()
   }, 8000)
+
+  it('stops polling a job the server no longer knows and reports it failed', async () => {
+    let polls = 0
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/api/engine/status')) return Response.json(status)
+      if (url === '/api/jobs/build') return Response.json({ id: 'job-gone', project: 'reference', stage: 'queued', startedAt: new Date().toISOString() }, { status: 202 })
+      polls += 1
+      return Response.json({ error: 'Job not found' }, { status: 404 })
+    }))
+    const { result } = renderHook(() => useEditor(), { wrapper })
+    await waitFor(() => expect(result.current.state.engineStatus.status).toBe('success'))
+
+    await act(async () => result.current.startBuild())
+
+    expect(polls).toBe(1)
+    expect(result.current.state.job?.stage).toBe('failed')
+    expect(result.current.state.job?.error).toMatch(/no longer knows this build job/)
+    expect(result.current.state.operation).toBeNull()
+  }, 8000)
+
+  it('gives up after repeated poll failures instead of polling forever', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let polls = 0
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/api/engine/status')) return Response.json(status)
+        if (url === '/api/jobs/build') return Response.json({ id: 'job-down', project: 'reference', stage: 'queued', startedAt: new Date().toISOString() }, { status: 202 })
+        polls += 1
+        return new Response('<html>Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' })
+      }))
+      const { result } = renderHook(() => useEditor(), { wrapper })
+      await waitFor(() => expect(result.current.state.engineStatus.status).toBe('success'))
+
+      const build = act(async () => result.current.startBuild())
+      for (let i = 0; i < 10 && polls < MAX_JOB_POLL_FAILURES; i += 1) await vi.advanceTimersByTimeAsync(5000)
+      await build
+
+      expect(polls).toBe(MAX_JOB_POLL_FAILURES)
+      expect(result.current.state.job?.stage).toBe('failed')
+      expect(result.current.state.job?.error).toMatch(/Lost contact .*Bad Gateway/)
+      expect(result.current.state.operation).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('polls build jobs until completion and stores final DRC', async () => {
     let polls = 0

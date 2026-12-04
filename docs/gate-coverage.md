@@ -76,6 +76,14 @@ The guard reads a step as a YAML value, not as a set of lines:
 - It normalises `--flag=value` before matching.
 - Shell control words (`then`, `do`, `else`) do not hide a live gate.
 
+## The typecheck gate
+
+`npm run typecheck` is the only check of the TypeScript types in `tests/` and `src/` (SMO-181). The guard requires
+the `typecheck` script to be exactly `tsc -p tsconfig.json`, the root config to be strict with `noEmit` and no
+`noCheck`, to include `src/**/*.ts`, `tests/**/*.ts` and `tests/**/*.tsx` without an `exclude` or `files` list, and
+at least one workflow step to run `npm run typecheck`. That step gets the same blocking checks as the Rust gates:
+masked exit codes, `continue-on-error`, a never-true `if:`, a non-bash shell and an unprotected pipe all fail.
+
 ## Deleted or emptied gates
 
 A deleted gate step fails. The workspace must also still hold at least 15 test files carrying at least 150 `#[test]`

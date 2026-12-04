@@ -420,6 +420,8 @@ const invoked = (command: string): RegExp => new RegExp(`^${INVOCATION}${command
 const CARGO_TEST = invoked('cargo\\s+test');
 const CARGO_CLIPPY = invoked('cargo\\s+clippy');
 const NODE_TEST = invoked('node\\s+--test');
+/** SMO-181: the only gate that type-checks the tests; node --test and vitest strip types unchecked. */
+const NPM_TYPECHECK = invoked('npm\\s+run\\s+typecheck');
 
 function gateCommands(text: string, pattern: RegExp): string[] {
   return segments(executable(text)).filter((segment) => pattern.test(segment));
@@ -485,7 +487,7 @@ export function blockingDefects(yaml: string, file: string): string[] {
   const mentions = (run: Run, pattern: RegExp) =>
     gateCommands(run.text, pattern).length > 0 || pattern.source.includes('gate-coverage') && run.text.includes('gate-coverage.test.ts');
   const gateSteps = runs.filter((run) =>
-    mentions(run, CARGO_TEST) || mentions(run, CARGO_CLIPPY) || isGuardStep(run));
+    mentions(run, CARGO_TEST) || mentions(run, CARGO_CLIPPY) || mentions(run, NPM_TYPECHECK) || isGuardStep(run));
   for (const run of gateSteps) {
     defects.push(...commandDefects(run));
     if (run.stepContinue !== undefined && truthy(run.stepContinue)) {
@@ -601,6 +603,42 @@ test('CI runs this guard, so a re-narrowed gate fails in the gate it guards', ()
     // Running the file is not running its tests either.
     assert.doesNotMatch(code, SELFSKIP, `${where(run)} runs the guard under a filter that selects no tests: ${code}`);
   }
+});
+
+test('CI type-checks the tests and server code with the strict root tsconfig', () => {
+  // The script is the gate's definition, so it is pinned: `tsc -p tsconfig.json --noCheck` or a second config
+  // narrower than this one would keep the step and drop the check.
+  assert.equal(scripts().typecheck, 'tsc -p tsconfig.json', 'package.json "typecheck" must run tsc on the root tsconfig');
+  const config = JSON.parse(readFileSync(join(root, 'tsconfig.json'), 'utf8')) as {
+    compilerOptions?: Record<string, unknown>;
+    include?: string[];
+    exclude?: string[];
+    files?: string[];
+  };
+  const options = config.compilerOptions ?? {};
+  assert.equal(options.strict, true, 'the root tsconfig must be strict');
+  assert.equal(options.noEmit, true, 'the root tsconfig must not emit');
+  assert.ok(!('noCheck' in options), 'the root tsconfig turns type checking off with noCheck');
+  for (const glob of ['src/**/*.ts', 'tests/**/*.ts', 'tests/**/*.tsx']) {
+    assert.ok(config.include?.includes(glob), `the root tsconfig no longer includes ${glob}`);
+  }
+  assert.equal(config.exclude, undefined, 'the root tsconfig excludes files from the typecheck');
+  assert.equal(config.files, undefined, 'a files list would replace the include globs');
+
+  const runs = runCommands().filter((run) => gateCommands(run.text, NPM_TYPECHECK).length > 0);
+  assert.ok(runs.length > 0, 'no workflow step runs npm run typecheck, so a type error in a test merges green');
+  for (const run of runs) assertRunsAndCanFail(run, 'the typecheck step');
+
+  const sample = [
+    'on: [pull_request]',
+    'jobs:',
+    '  node:',
+    '    steps:',
+    '      - name: typecheck',
+    '        run: npm run typecheck',
+    '        continue-on-error: true',
+  ].join('\n');
+  assert.equal(blockingDefects(sample, 'sample.yml').length, 1, 'a non-blocking typecheck step must be refused');
 });
 
 test('the workspace still holds Rust tests outside the engine crate', () => {

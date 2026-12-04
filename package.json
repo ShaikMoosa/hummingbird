@@ -16,17 +16,25 @@
     "web:test": "vitest run",
     "test": "cargo test --workspace && npm run engine:build && npm run router:build && node --test --experimental-strip-types tests/*.test.ts",
     "test:all": "npm test && npm run web:test",
+    "test:unit": "node scripts/node-test-suites.mjs unit",
+    "test:kicad": "node scripts/node-test-suites.mjs kicad",
+    "typecheck": "tsc -p tsconfig.json",
     "test:watch": "node --test --watch --experimental-strip-types tests/*.test.ts"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",
+    "@types/node": "^22.20.7",
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^26.0.0",
+    "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3"
   }
 }

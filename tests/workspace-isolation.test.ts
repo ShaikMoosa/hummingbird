@@ -173,7 +173,7 @@ const WRITE_TRIGGERS = [
   'executeWriteTool(',
   'startBuildJob(',
   'regenerateSchematic(',
-  'regeneratePcbPreview(',
+  'publishPcbPreviews(',
 ];
 
 /**

@@ -1,14 +1,14 @@
+import { errorResponse, optionalString, readJsonBody } from '@engine/server/errors';
 import { resolveProject, runDrc } from '@engine/server/engine';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as { project?: string };
-    const project = resolveProject(body.project ?? 'reference');
+    const body = await readJsonBody(request);
+    const project = resolveProject(optionalString(body, 'project') ?? 'reference');
     return Response.json(await runDrc(project));
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'DRC failed';
-    return Response.json({ error: message }, { status: message.startsWith('Unknown project') ? 400 : 500 });
+    return errorResponse(error, 'DRC failed');
   }
 }

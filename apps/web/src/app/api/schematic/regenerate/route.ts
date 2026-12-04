@@ -1,17 +1,14 @@
+import { errorResponse, optionalString, readJsonBody } from '@engine/server/errors';
 import { regenerateSchematic, resolveProject } from '@engine/server/engine';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as { project?: string };
-    const project = resolveProject(body.project ?? 'reference');
+    const body = await readJsonBody(request);
+    const project = resolveProject(optionalString(body, 'project') ?? 'reference');
     return Response.json(await regenerateSchematic(project));
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Schematic regeneration failed';
-    return Response.json(
-      { error: message },
-      { status: message.startsWith('Unknown project') ? 400 : 500 },
-    );
+    return errorResponse(error, 'Schematic regeneration failed');
   }
 }

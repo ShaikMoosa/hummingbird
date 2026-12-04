@@ -13,7 +13,7 @@ import {
   startTurn,
 } from '../src/server/agent/orchestrator.ts';
 import { MAX_TRANSCRIPT_CHARS, MAX_TRANSCRIPT_ENTRIES } from '../src/server/agent/sessions.ts';
-import { createAdapter } from '../src/server/agent/provider.ts';
+import { createAdapter, type HistoryEntry } from '../src/server/agent/provider.ts';
 
 const workspace = createIsolatedWorkspace();
 after(() => workspace.cleanup());
@@ -144,6 +144,9 @@ test('redactPaths strips filesystem locations from streamed errors', () => {
   assert.ok(!safe.includes('C:\\Users'), 'windows paths must not reach the browser');
   assert.ok(!safe.includes('/home/dev'), 'posix paths must not reach the browser');
   assert.match(safe, /humming-engine erc failed/);
+  const spaced = redactPaths('kicad-cli not found at C:\\Program Files\\KiCad\\10.0\\bin\\kicad-cli.exe; giving up');
+  assert.doesNotMatch(spaced, /Program|Files|KiCad|kicad-cli\.exe/, 'a directory with a space must not leak its tail');
+  assert.match(spaced, /^kicad-cli not found at \[path\].*giving up$/);
 });
 
 test('a runaway model loop is cut off at the per-turn step cap', async () => {
@@ -184,8 +187,8 @@ test('the step budget resets for each turn in the same session', async () => {
 });
 const scriptedAdapter = (turns: { text?: string; toolCalls?: { name: string; args: Record<string, unknown>; callId?: string }[] }[]) => ({
   index: 0,
-  histories: [] as unknown[][],
-  async proposeTurn(input: { history: unknown[] }) {
+  histories: [] as HistoryEntry[][],
+  async proposeTurn(input: { history: HistoryEntry[] }) {
     // Snapshot what the model was shown, not the live array it keeps appending to.
     this.histories.push(input.history.map((entry) => ({ ...entry })));
     const turn = turns[Math.min(this.index, turns.length - 1)];
@@ -484,7 +487,11 @@ test('a call without a provider id is given one the transcript can answer', asyn
   const session = createSession('reference', 'agent', 'Low');
   await startTurn(session.id, 'what is in the plan?');
   const transcript = getSession(session.id)!.transcript;
-  const assistant = transcript.find((entry) => entry.role === 'assistant' && entry.toolCalls?.length);
+  const assistant = transcript.find(
+    (entry): entry is Extract<HistoryEntry, { role: 'assistant' | 'user' }> => (
+      entry.role === 'assistant' && Boolean(entry.toolCalls?.length)
+    ),
+  );
   assert.ok(assistant, 'the offline planner reads the plan first');
   const issued = (assistant!.toolCalls ?? []).map((call) => call.callId);
   assert.ok(issued.every((callId) => typeof callId === 'string' && callId.length > 0), 'every carried call is addressable');

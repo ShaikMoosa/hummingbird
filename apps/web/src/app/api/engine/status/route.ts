@@ -1,3 +1,4 @@
+import { errorResponse } from '@engine/server/errors';
 import { getEngineStatus } from '@engine/server/engine';
 
 export const runtime = 'nodejs';
@@ -7,9 +8,6 @@ export async function GET(request: Request) {
   try {
     return Response.json(await getEngineStatus(project));
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : 'Engine status failed' },
-      { status: 400 },
-    );
+    return errorResponse(error, 'Engine status failed');
   }
 }

@@ -27,6 +27,13 @@ test('drc returns a structured result with numeric counts', async () => {
   assert.equal(result.unconnected, 0);
 });
 
+test('drc counts the missing connection on an unrouted board', async () => {
+  // two-pad-board has one net between two pads and no copper, so KiCad reports one unconnected item.
+  // A DRC result of 0 here would make every "routed board has 0 unconnected" assertion vacuous.
+  const result = await new KicadEngine().drc(join(here, '..', 'fixtures', 'two-pad-board.kicad_pcb'));
+  assert.equal(result.unconnected, 1);
+});
+
 test('exportGerbers writes a fabrication package to disk', async () => {
   const engine = new KicadEngine();
   const out = mkdtempSync(join(tmpdir(), 'humming-gerbers-'));

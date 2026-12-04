@@ -1,15 +1,16 @@
 import { cancelSession, getSession } from '@engine/server/agent/orchestrator';
+import { errorResponse, HttpError, optionalString, readJsonBody } from '@engine/server/errors';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { sessionId?: string };
-    if (!body.sessionId || !getSession(body.sessionId)) return Response.json({ error: 'Unknown session' }, { status: 404 });
-    cancelSession(body.sessionId);
+    const body = await readJsonBody(request);
+    const sessionId = optionalString(body, 'sessionId');
+    if (!sessionId || !getSession(sessionId)) throw new HttpError(404, 'Unknown session');
+    cancelSession(sessionId);
     return Response.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Cancel failed';
-    return Response.json({ error: message }, { status: 500 });
+    return errorResponse(error, 'Cancel failed');
   }
 }
