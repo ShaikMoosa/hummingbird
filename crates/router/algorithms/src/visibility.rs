@@ -2,8 +2,8 @@ use humming_router_geometry::{
     point_in_shape, segment_intersects_shape, Circle, Point, Rect, Segment, Shape,
 };
 use humming_router_types::{
-    CopperItem, LayerId, NetId, Nm, Pad, PadId, PadShape, Position, RouteItem, RouterError,
-    RoutingBoard, DEFAULT_EDGE_CLEARANCE,
+    CopperItem, LayerId, NetId, Nm, Pad, PadId, Position, RouteItem, RouterError, RoutingBoard,
+    DEFAULT_EDGE_CLEARANCE,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,43 +33,25 @@ pub struct SearchGraph {
     pub goal: NodeId,
 }
 
+impl SearchGraph {
+    /// The position of node `id`, or `None` if the graph has no such node. Builders here number nodes
+    /// 1, 2, 3... in order, so that slot is tried first; any other numbering falls back to a scan rather
+    /// than reading the wrong node or underflowing on id 0.
+    pub fn position(&self, id: NodeId) -> Option<Point> {
+        let slot = usize::try_from(id.0).ok()?.checked_sub(1);
+        slot.and_then(|slot| self.nodes.get(slot))
+            .filter(|node| node.id == id)
+            .or_else(|| self.nodes.iter().find(|node| node.id == id))
+            .map(|node| node.position)
+    }
+}
+
 fn point(position: Position) -> Point {
     Point::new(position.x, position.y)
 }
 
 fn pad_obstacle(pad: &Pad, margin: Nm) -> Shape {
-    match pad.shape {
-        PadShape::Circle => Shape::Circle(Circle::new(
-            Point::new(pad.position.x, pad.position.y),
-            Nm::from_nm(pad.size.width.as_i64() / 2 + margin.as_i64()),
-        )),
-        _ => {
-            let rotated = (pad.rotation_millideg / 1000).rem_euclid(180) == 90;
-            let width = if rotated {
-                pad.size.height
-            } else {
-                pad.size.width
-            };
-            let height = if rotated {
-                pad.size.width
-            } else {
-                pad.size.height
-            };
-            Shape::Rect(
-                Rect::new(
-                    Point::new(
-                        Nm::from_nm(pad.position.x.as_i64() - width.as_i64() / 2),
-                        Nm::from_nm(pad.position.y.as_i64() - height.as_i64() / 2),
-                    ),
-                    Point::new(
-                        Nm::from_nm(pad.position.x.as_i64() + width.as_i64() / 2),
-                        Nm::from_nm(pad.position.y.as_i64() + height.as_i64() / 2),
-                    ),
-                )
-                .expanded(margin),
-            )
-        }
-    }
+    crate::route_insert::pad_shape_grown(pad, margin)
 }
 
 fn net_clearance(board: &RoutingBoard, net: Option<NetId>) -> Nm {
@@ -166,12 +148,12 @@ fn collect_obstacles(
     }
     for keepout in &board.keepouts {
         if keepout.layers.contains(&layer) && !keepout.allow_tracks {
+            // The interior of a closed keepout blocks as well as the band within `margin` of its edges.
+            if let Some(polygon) = crate::route_insert::keepout_polygon(keepout) {
+                obstacles.push(Shape::Polygon(polygon));
+            }
             for segment in &keepout.segments {
-                obstacles.push(Shape::Rect(
-                    Segment::new(point(segment.start), point(segment.end))
-                        .bounds()
-                        .expanded(margin),
-                ));
+                obstacles.push(crate::route_insert::keepout_edge_band(segment, margin));
             }
         }
     }
@@ -254,7 +236,7 @@ pub fn build_visibility_graph_on_layer(
     let start_point = Point::new(start_pad.position.x, start_pad.position.y);
     let goal_point = Point::new(goal_pad.position.x, goal_pad.position.y);
     let margin = Nm::from_nm(width.as_i64() / 2 + clearance.as_i64());
-    let obstacles = collect_obstacles(
+    let mut obstacles = collect_obstacles(
         board,
         start,
         goal,
@@ -263,14 +245,24 @@ pub fn build_visibility_graph_on_layer(
         layer,
         net,
     )?;
-    let bounds = board_bounds(
-        board,
-        Nm::from_nm(
-            margin
-                .as_i64()
-                .max(width.as_i64() / 2 + DEFAULT_EDGE_CLEARANCE.as_i64()),
-        ),
+    let edge_margin = Nm::from_nm(
+        margin
+            .as_i64()
+            .max(width.as_i64() / 2 + DEFAULT_EDGE_CLEARANCE.as_i64()),
     );
+    let bounds = board_bounds(board, edge_margin);
+    // A shaped outline (L, notch, chamfer) is more than its bounding box: nodes outside it are dropped
+    // below, and a band within the edge margin of every edge blocks paths that would cut a corner.
+    let outline = crate::route_insert::shaped_outline(board).map(Shape::Polygon);
+    if outline.is_some() {
+        obstacles.extend(
+            board
+                .outline
+                .segments
+                .iter()
+                .map(|segment| crate::route_insert::keepout_edge_band(segment, edge_margin)),
+        );
+    }
 
     let mut xs = BTreeSet::from([start_point.x.as_i64(), goal_point.x.as_i64()]);
     let mut ys = BTreeSet::from([start_point.y.as_i64(), goal_point.y.as_i64()]);
@@ -309,6 +301,12 @@ pub fn build_visibility_graph_on_layer(
                 if !bounds.contains(point) {
                     continue;
                 }
+            }
+            if outline
+                .as_ref()
+                .is_some_and(|outline| !point_in_shape(point, outline))
+            {
+                continue;
             }
             if indexed_obstacles
                 .iter()
@@ -352,8 +350,11 @@ pub fn build_visibility_graph_on_layer(
             .or_default()
             .push(node.id);
     }
-    let positions = nodes.iter().map(|node| node.position).collect::<Vec<_>>();
-    let position = |id: NodeId| positions[id.0 as usize - 1];
+    let positions = nodes
+        .iter()
+        .map(|node| (node.id, node.position))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let position = |id: NodeId| positions[&id];
     let mut edges = Vec::new();
     for line in rows.values_mut().chain(columns.values_mut()) {
         line.sort_by_key(|id| position(*id));
@@ -548,5 +549,80 @@ mod tests {
         assert!(obstacles
             .iter()
             .any(|obstacle| point_in_shape(point, obstacle)));
+    }
+
+    #[test]
+    fn node_positions_are_looked_up_by_id_not_by_slot() {
+        let at = |x: i64| Point::new(Nm::from_nm(x), Nm::ZERO);
+        let graph = SearchGraph {
+            nodes: vec![
+                SearchNode {
+                    id: NodeId(7),
+                    position: at(70),
+                },
+                SearchNode {
+                    id: NodeId(2),
+                    position: at(20),
+                },
+            ],
+            edges: Vec::new(),
+            start: NodeId(7),
+            goal: NodeId(2),
+        };
+        // Id 7 has no slot 6, and slot 1 holds id 2: both need the lookup by id.
+        assert_eq!(graph.position(NodeId(7)), Some(at(70)));
+        assert_eq!(graph.position(NodeId(2)), Some(at(20)));
+        // Id 0 used to underflow `id - 1`.
+        assert_eq!(graph.position(NodeId(0)), None);
+        assert_eq!(graph.position(NodeId(3)), None);
+    }
+
+    #[test]
+    fn a_diagonal_keepout_blocks_its_interior_and_edge_band_but_not_the_space_beside_it() {
+        let mut board = board();
+        let (net, start, goal) = gnd_pads(&board);
+        let margin = Nm::from_nm(200_000);
+        let before =
+            collect_obstacles(&board, start, goal, margin, Nm::ZERO, LayerId(0), Some(net))
+                .unwrap()
+                .len();
+        let mm = |x: i64, y: i64| Position {
+            x: Nm::from_nm(x * 1_000_000),
+            y: Nm::from_nm(y * 1_000_000),
+        };
+        // A right triangle whose hypotenuse runs from (6, -6) to (14, -14).
+        let corners = [mm(6, -6), mm(14, -14), mm(6, -14)];
+        board.keepouts.push(Keepout {
+            id: humming_router_types::CopperItemId(99),
+            layers: vec![LayerId(0)],
+            segments: corners
+                .iter()
+                .zip(corners.iter().cycle().skip(1))
+                .map(|(start, end)| OutlineSegment {
+                    start: *start,
+                    end: *end,
+                    arc_angle_millideg: None,
+                })
+                .collect(),
+            allow_tracks: false,
+            allow_vias: false,
+            allow_copper_pour: false,
+        });
+        let obstacles =
+            collect_obstacles(&board, start, goal, margin, Nm::ZERO, LayerId(0), Some(net))
+                .unwrap();
+        let keepout = &obstacles[before..];
+        let blocked = |x: i64, y: i64| {
+            let point = Point::new(Nm::from_nm(x), Nm::from_nm(y));
+            keepout
+                .iter()
+                .any(|obstacle| point_in_shape(point, obstacle))
+        };
+        // Deep inside the triangle, never near an edge.
+        assert!(blocked(8_000_000, -12_000_000));
+        // 0.1 mm outside the hypotenuse, inside the margin band.
+        assert!(blocked(10_070_711, -9_929_289));
+        // Inside the triangle's bounding box, 1.4 mm beyond the hypotenuse: free.
+        assert!(!blocked(12_000_000, -8_000_000));
     }
 }

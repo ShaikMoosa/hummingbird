@@ -17,7 +17,7 @@ use humming_router_algorithms::visibility::build_visibility_graph_on_layer;
 use humming_router_geometry::Point;
 use humming_router_types::{
     ConnectionId, CopperItemId, LayerId, NetId, Nm, Reproducibility, RouteItem, RouterConfig,
-    RouterError, RoutingBoard, RoutingMetrics, RoutingResult, Severity, ViaStackId,
+    RouterError, RoutingBoard, RoutingMetrics, RoutingResult, Severity, StopPolicy, ViaStackId,
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -240,9 +240,7 @@ fn find_route_plan_impl(
             .iter()
             .map(|id| {
                 graph
-                    .nodes
-                    .get(id.0 as usize - 1)
-                    .map(|node| node.position)
+                    .position(*id)
                     .ok_or_else(|| RouterError::Geometry("A* returned an unknown node".into()))
             })
             .collect::<Result<Vec<Point>, _>>()?;
@@ -315,7 +313,9 @@ fn find_route_plan_impl(
                 .iter()
                 .filter(|route| matches!(route, RouteItem::Via(_)))
                 .count() as i128;
-            let score = trace_length(&candidate).as_i64() as i128 + vias * 5_000_000;
+            // One via price for the whole router: the layer model's, not a second copy of it here.
+            let score = trace_length(&candidate).as_i64() as i128
+                + vias * humming_router_algorithms::layers::LayerCostModel::default().via_penalty;
             if best
                 .as_ref()
                 .map(|(_, best_score, _)| score < *best_score)
@@ -384,6 +384,34 @@ fn select_negotiation_candidate(
     }
 }
 
+/// How many search steps a pass may spend per connection before it stops. Rip-up requeues connections, so
+/// a pass that keeps trading the same conflicts would otherwise never end.
+const STEPS_PER_CONNECTION: usize = 6;
+
+/// The warning a pass records when it hits its step cap with connections still queued, so the unrouted
+/// connections that follow have a stated cause.
+fn step_cap_warning(pass: u32, step_cap: usize, queued: usize) -> humming_router_types::Violation {
+    humming_router_types::Violation {
+        kind: humming_router_types::ViolationKind::Other,
+        severity: Severity::Warning,
+        item: None,
+        net: None,
+        description: format!(
+            "pass {pass} stopped after its {step_cap}-step cap with {queued} connections still queued"
+        ),
+    }
+}
+
+/// The violations of a pass's `routes` against the board they were routed on. `board` must be the
+/// original board: a working copy already holds `routes` as existing copper, so every pair of new routes
+/// would be checked twice, once as existing copper and once as another inserted route.
+fn final_violations(
+    board: &RoutingBoard,
+    routes: &[RouteItem],
+) -> Vec<humming_router_types::Violation> {
+    validate_routes(board, routes)
+}
+
 fn route_pass(
     board: &RoutingBoard,
     connections: &[humming_router_algorithms::ratsnest::Connection],
@@ -419,11 +447,15 @@ fn route_pass(
         .collect::<BTreeMap<_, _>>();
     let mut queue = VecDeque::from(order.to_vec());
     let mut steps = 0_usize;
+    let step_cap = total.saturating_mul(STEPS_PER_CONNECTION);
+    let mut capped = None;
     callbacks.on_stage(RoutingStage::Routing);
 
     while let Some(index) = queue.pop_front() {
         steps += 1;
-        if steps > total.saturating_mul(6) {
+        if steps > step_cap {
+            // Rip-up keeps requeuing connections; past the cap the rest stay unrouted, and say why.
+            capped = Some(queue.len() + 1);
             break;
         }
         check_cancelled(callbacks)?;
@@ -556,7 +588,10 @@ fn route_pass(
         });
     }
 
-    let violations = validate_routes(&working, &routes);
+    let mut violations = final_violations(board, &routes);
+    if let Some(queued) = capped {
+        violations.push(step_cap_warning(pass, step_cap, queued));
+    }
     let unrouted = connections
         .iter()
         .filter(|connection| !routed_ids.contains(&connection.id))
@@ -723,15 +758,14 @@ pub fn route(
         vias,
         bends: count_bends(&routes),
         wall_ms: started.elapsed().as_millis() as u64,
-        cpu_ms: started.elapsed().as_millis() as u64,
-        peak_memory_bytes: 0,
-        allocations: 0,
+        cpu_ms: None,
+        peak_memory_bytes: None,
+        allocations: None,
     };
     let reproducibility = Reproducibility {
         input_hash,
         config_hash,
         engine_version: env!("CARGO_PKG_VERSION").into(),
-        seed: config.seed,
         output_hash: None,
     };
     callbacks.on_stage(RoutingStage::Completed);
@@ -744,6 +778,31 @@ pub fn route(
     })
 }
 
+/// Whether `result` may be published under `config.stop_policy`. `CompleteOrBudget` refuses a result that
+/// leaves connections unrouted or carries error-severity violations, so a failed run never replaces a good
+/// `routed.ses`; `BestEffort` publishes whatever the router reached.
+pub fn ensure_publishable(
+    config: &RouterConfig,
+    result: &RoutingResult,
+) -> Result<(), RouterError> {
+    if config.stop_policy == StopPolicy::BestEffort {
+        return Ok(());
+    }
+    let errors = result
+        .violations
+        .iter()
+        .filter(|violation| violation.severity == Severity::Error)
+        .count();
+    if result.unrouted.is_empty() && errors == 0 {
+        return Ok(());
+    }
+    Err(RouterError::Stopped(format!(
+        "{} of {} connections unrouted and {errors} error violations; nothing was published",
+        result.unrouted.len(),
+        result.metrics.connections,
+    )))
+}
+
 pub fn route_and_publish(
     board: &RoutingBoard,
     config: &RouterConfig,
@@ -751,6 +810,7 @@ pub fn route_and_publish(
     final_dir: &Path,
 ) -> Result<RoutingResult, RouterError> {
     let mut result = route(board, config, callbacks)?;
+    ensure_publishable(config, &result)?;
     let parent = final_dir.parent().unwrap_or_else(|| Path::new("."));
     let staged = write_staged_result(board, &mut result, parent)
         .map_err(|error| RouterError::Validation(error.to_string()))?;
@@ -761,11 +821,104 @@ pub fn route_and_publish(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hitting_the_step_cap_is_reported_as_a_warning_that_does_not_block_publishing() {
+        let warning = super::step_cap_warning(2, 12, 3);
+        assert_eq!(warning.severity, humming_router_types::Severity::Warning);
+        assert_eq!(warning.kind, humming_router_types::ViolationKind::Other);
+        assert!(
+            warning.description.contains("pass 2"),
+            "{}",
+            warning.description
+        );
+        assert!(
+            warning.description.contains("12-step cap"),
+            "{}",
+            warning.description
+        );
+        assert!(
+            warning.description.contains("3 connections"),
+            "{}",
+            warning.description
+        );
+
+        let mut result = humming_router_types::RoutingResult {
+            routes: Vec::new(),
+            unrouted: Vec::new(),
+            violations: vec![warning],
+            metrics: humming_router_types::RoutingMetrics::default(),
+            reproducibility: humming_router_types::Reproducibility {
+                input_hash: String::new(),
+                config_hash: String::new(),
+                engine_version: String::new(),
+                output_hash: None,
+            },
+        };
+        let config = humming_router_types::RouterConfig::default();
+        assert!(super::ensure_publishable(&config, &result).is_ok());
+        // The queued connections it leaves unrouted are what refuses publication.
+        result.unrouted.push(humming_router_types::ConnectionId(1));
+        assert!(super::ensure_publishable(&config, &result).is_err());
+    }
+
     use super::{
-        build_ratsnest, find_route_plan, net_rules, optimize_pass, routed_percentage,
-        select_negotiation_candidate, via_stack_for, LayerId, Nm, PassResult, RouteItem,
+        build_ratsnest, final_violations, find_route_plan, net_rules, optimize_pass,
+        routed_percentage, select_negotiation_candidate, via_stack_for, LayerId, Nm, PassResult,
+        RouteItem,
     };
     use humming_router_io::read_dsn;
+
+    #[test]
+    fn final_validation_reports_each_cross_net_violation_once() {
+        let board = read_dsn(include_str!(
+            "../../../../fixtures/router/benchmark/tier-a-crossing.dsn"
+        ))
+        .unwrap();
+        assert!(board.existing_routes.is_empty());
+        let layer = board.pads[0].layers[0];
+        let mm = |value: i64| Nm::from_nm(value * 1_000_000);
+        let track = |id: u64, net: usize, start: (i64, i64), end: (i64, i64)| {
+            RouteItem::Track(humming_router_types::Track {
+                id: humming_router_types::CopperItemId(id),
+                net: board.nets[net].id,
+                layer,
+                start: humming_router_types::Position {
+                    x: mm(start.0),
+                    y: mm(start.1),
+                },
+                end: humming_router_types::Position {
+                    x: mm(end.0),
+                    y: mm(end.1),
+                },
+                width: Nm::from_nm(250_000),
+                fixed: false,
+            })
+        };
+        // Two new routes of different nets crossing at (10, -10).
+        let routes = vec![
+            track(900, 0, (7, -10), (13, -10)),
+            track(901, 1, (10, -12), (10, -8)),
+        ];
+        let violations = final_violations(&board, &routes);
+        let shorts = violations
+            .iter()
+            .filter(|violation| violation.kind == humming_router_types::ViolationKind::Short)
+            .count();
+        // The later route reports the crossing once; the earlier route is checked before the later exists.
+        assert_eq!(shorts, 1, "{violations:?}");
+
+        // What the pass used to do: validate against a board that already holds the routes.
+        let mut working = board.clone();
+        working.existing_routes.extend(routes.iter().cloned());
+        let doubled = humming_router_algorithms::route_insert::validate_routes(&working, &routes)
+            .iter()
+            .filter(|violation| violation.kind == humming_router_types::ViolationKind::Short)
+            .count();
+        assert!(
+            doubled > shorts,
+            "the working board counts the crossing again"
+        );
+    }
 
     #[test]
     fn routed_percentage_handles_empty_partial_and_complete_results() {
@@ -1826,7 +1979,16 @@ mod negotiation_tests {
             .routes
             .iter()
             .all(|route| matches!(route, RouteItem::Track(track) if track.net == a.net)));
-        assert!(result.violations.is_empty(), "{:?}", result.violations);
+        // The ping-pong ends at the step cap, and the result now says so instead of leaving `b` unrouted
+        // without a reason. Nothing else is wrong with the routes.
+        assert_eq!(result.violations.len(), 1, "{:?}", result.violations);
+        let warning = &result.violations[0];
+        assert_eq!(warning.severity, humming_router_types::Severity::Warning);
+        assert!(
+            warning.description.contains("step cap") && warning.description.contains("pass 2"),
+            "{}",
+            warning.description
+        );
     }
 
     #[test]

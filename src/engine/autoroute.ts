@@ -20,7 +20,6 @@ export interface NativeReproducibility {
   inputHash: string;
   configHash: string;
   engineVersion: string;
-  seed: number;
   outputHash: string | null;
 }
 

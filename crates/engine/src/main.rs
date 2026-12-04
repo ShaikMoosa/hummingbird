@@ -23,6 +23,8 @@ struct Cli {
 enum Command {
     /// Print the KiCad CLI version.
     Version,
+    /// Print where the engine finds kicad-cli and KiCad's Python (null when not found).
+    Paths,
     /// Run KiCad DRC on a board.
     Drc {
         #[arg(long)]
@@ -84,6 +86,13 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Export footprint positions (both sides, mm, CSV) for pick and place.
+    ExportPos {
+        #[arg(long)]
+        pcb: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Export a PCB layer view to SVG.
     PcbExportSvg {
         #[arg(long)]
@@ -142,6 +151,10 @@ fn print_json<T: serde::Serialize>(value: &T) -> Result<()> {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
+        Command::Paths => print_json(&serde_json::json!({
+            "kicadCli": humming_engine::paths::kicad_cli().ok(),
+            "kicadPython": humming_engine::paths::kicad_python().ok(),
+        })),
         Command::Version => {
             let version = KicadEngine::new().version()?;
             print_json(&serde_json::json!({ "version": version }))
@@ -152,6 +165,10 @@ fn main() -> Result<()> {
         }
         Command::ExportGerbers { pcb, out } => {
             let result = KicadEngine::new().export_gerbers(&pcb, &out)?;
+            print_json(&result)
+        }
+        Command::ExportPos { pcb, out } => {
+            let result = KicadEngine::new().export_pos(&pcb, &out)?;
             print_json(&result)
         }
         Command::ExportDrill { pcb, out } => {

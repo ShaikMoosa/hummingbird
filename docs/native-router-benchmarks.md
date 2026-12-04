@@ -53,9 +53,14 @@ No Java/Freerouting output baseline is stored, and the product no longer ships o
 | `four-layer` | 0 | 0 | 4,000,000 | 0 | 0 | 4,000,000 |
 | `multilayer-2` | 0 | 0 | 4,802,000 | 2 | 2 | 7,002,000 |
 | `obstacles` | 0 | 0 | 2,000,000 | 0 | 0 | 2,000,000 |
-| `tier-a-crossing` | 0 | 0 | 18,000,000 | 0 | 0 | 18,000,000 |
+| `tier-a-crossing` | 0 | 0 | 19,602,000 | 0 | 2 | 19,802,000 |
 | `ratsnest` | 0 | 0 | 18,000,000 | 0 | 2 | 18,200,000 |
-| `two-layer` | 0 | 0 | 23,204,000 | 0 | 4 | 23,604,000 |
+| `two-layer` | 0 | 0 | 0 | 0 | 0 | 0 |
+
+`two-layer`'s wiring already joins both of its nets, so the ratsnest asks for no connection and the router
+adds no copper; its baseline of zero checks exactly that. Before SMO-148 the ratsnest ignored existing copper
+and the case re-routed both nets over their own tracks (23.2 mm, 4 bends). `tier-a-crossing`'s baseline moved
+from 18.0 mm to 19.6 mm in SMO-142: the old straight route shorted through a pad on no net.
 
 ## Metrics
 

@@ -55,6 +55,16 @@ The browser talks only to server-only App Router routes. Project IDs are allowli
 | POST | `/api/agent/approve` | Approve or reject the suspended write, each proposal exactly once |
 | POST | `/api/agent/cancel` | Stop the active turn; the session can then start a new turn |
 
+Every POST route requires `Content-Type: application/json` (415 otherwise) and refuses a browser `Origin` other
+than the server's own (403). That stops another web page from triggering builds or agent turns on a local
+server with a cross-site form or `text/plain` POST. Requests with no `Origin` (curl, local scripts) are allowed.
+Behind a proxy that changes the host, list the public origin in `HUM_ALLOWED_ORIGINS` (comma-separated).
+None of this is authentication: put real auth in front before exposing the app beyond localhost.
+
+Errors are JSON `{ "error": "..." }`: 400 for a malformed body or an unknown project or format, 404 for an
+unknown session or job, 409 for a turn already in flight, 429 when the session table is full, and 500 with a
+one-line, path-free summary for an engine failure (the full detail goes to the server log).
+
 Agent configuration is read from server environment only and is never sent to the browser:
 `IMAAN_PROVIDER` (`offline` forces the deterministic planner), `IMAAN_API_KEY`, `IMAAN_BASE_URL`,
 `IMAAN_MODEL`, and `IMAAN_TIMEOUT_MS` (per model request, default 15000). With no key set, Imaan runs

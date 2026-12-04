@@ -1,6 +1,8 @@
 use delaunator::{triangulate, Point as DelaunayPoint};
 use humming_router_geometry::shapes_intersect;
-use humming_router_types::{ConnectionId, Net, NetId, Nm, Pad, PadId, RouterError, RoutingBoard};
+use humming_router_types::{
+    ConnectionId, CopperItem, Net, NetId, Nm, Pad, PadId, RouteItem, RouterError, RoutingBoard,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,6 +14,7 @@ pub struct Connection {
     pub length: Nm,
 }
 
+#[derive(Clone)]
 struct UnionFind {
     parent: Vec<usize>,
     size: Vec<usize>,
@@ -84,13 +87,39 @@ fn candidate_edges(pads: &[Pad]) -> BTreeSet<(usize, usize)> {
     edges
 }
 
-fn join_zone_connected_pads(
+/// Union the pads that copper already on the board joins: connected plane zones, fixed copper and existing
+/// routes of `net`. Pads joined this way need no ratsnest connection between them.
+fn join_copper_connected_pads(
     board: &RoutingBoard,
     net: NetId,
     pads: &[Pad],
     union: &mut UnionFind,
 ) -> Result<(), RouterError> {
     let mut copper = Vec::new();
+    let existing = board
+        .fixed_copper
+        .iter()
+        .map(|item| match item {
+            CopperItem::Track(track) => RouteItem::Track(track.clone()),
+            CopperItem::Via(via) => RouteItem::Via(via.clone()),
+        })
+        .chain(board.existing_routes.iter().cloned());
+    for route in existing {
+        let on_net = match &route {
+            RouteItem::Track(track) => track.net == net,
+            RouteItem::Via(via) => via.net == net,
+        };
+        if !on_net {
+            continue;
+        }
+        let shape = crate::route_insert::route_shape(&route, board);
+        let layers = crate::route_insert::route_layers(&route, board);
+        if let (Some(shape), Some(layers)) = (shape, layers) {
+            for layer in layers {
+                copper.push((layer, shape.clone()));
+            }
+        }
+    }
     for zone in board.zones.iter().filter(|zone| zone.net == Some(net)) {
         if !board
             .plane_rules
@@ -176,23 +205,8 @@ fn build_net_connections(
         .collect::<Result<Vec<_>, _>>()?;
     net_pads.sort_by_key(|pad| pad.id);
 
-    let mut candidates = candidate_edges(&net_pads).into_iter().collect::<Vec<_>>();
-    for a in 0..net_pads.len() {
-        for b in a + 1..net_pads.len() {
-            candidates.push((a, b));
-        }
-    }
-    candidates.sort_by(|(a, b), (c, d)| {
-        let left = manhattan(&net_pads[*a], &net_pads[*b]).unwrap_or(i128::MAX);
-        let right = manhattan(&net_pads[*c], &net_pads[*d]).unwrap_or(i128::MAX);
-        left.cmp(&right)
-            .then_with(|| net_pads[*a].id.cmp(&net_pads[*c].id))
-            .then_with(|| net_pads[*b].id.cmp(&net_pads[*d].id))
-    });
-    candidates.dedup();
-
     let mut union = UnionFind::new(net_pads.len());
-    join_zone_connected_pads(board, net.id, &net_pads, &mut union)?;
+    join_copper_connected_pads(board, net.id, &net_pads, &mut union)?;
     let component_count = (0..net_pads.len())
         .map(|index| union.root(index))
         .collect::<BTreeSet<_>>()
@@ -200,11 +214,23 @@ fn build_net_connections(
     if component_count <= 1 {
         return Ok(Vec::new());
     }
-    let mut connections = Vec::new();
-    for (a, b) in candidates {
-        if !union.union(a, b) {
-            continue;
-        }
+    // Delaunay edges contain the Euclidean MST, so for nets of more than three pads the MST is built from
+    // them alone instead of from every pair. The ratsnest weighs edges by Manhattan length, which the
+    // triangulation does not guarantee to contain, and collinear pads (a pin-header row) triangulate to
+    // nothing; if the Delaunay edges cannot connect every pad, every pair is used instead.
+    let delaunay = candidate_edges(&net_pads).into_iter().collect::<Vec<_>>();
+    let pairs = if spanning_edges(&net_pads, &delaunay, union.clone(), component_count).is_some() {
+        delaunay
+    } else {
+        (0..net_pads.len())
+            .flat_map(|a| (a + 1..net_pads.len()).map(move |b| (a, b)))
+            .collect()
+    };
+    let edges = spanning_edges(&net_pads, &pairs, union, component_count).ok_or_else(|| {
+        RouterError::Geometry(format!("failed to connect every pad on net {}", net.name))
+    })?;
+    let mut connections = Vec::with_capacity(edges.len());
+    for (a, b) in edges {
         let length = i64::try_from(manhattan(&net_pads[a], &net_pads[b])?)
             .map_err(|_| RouterError::Geometry("ratsnest length overflow".into()))?;
         connections.push(Connection {
@@ -215,17 +241,37 @@ fn build_net_connections(
             length: Nm::from_nm(length),
         });
         *next_id += 1;
-        if connections.len() == component_count - 1 {
-            break;
-        }
-    }
-    if connections.len() != component_count - 1 {
-        return Err(RouterError::Geometry(format!(
-            "failed to connect every pad on net {}",
-            net.name
-        )));
     }
     Ok(connections)
+}
+
+/// Kruskal over `candidates` by Manhattan length (ties by pad id), starting from the components `union`
+/// already holds. Returns the edges that join all `component_count` components, or `None` if they can't.
+fn spanning_edges(
+    pads: &[Pad],
+    candidates: &[(usize, usize)],
+    mut union: UnionFind,
+    component_count: usize,
+) -> Option<Vec<(usize, usize)>> {
+    let mut sorted = candidates.to_vec();
+    sorted.sort_by(|(a, b), (c, d)| {
+        let left = manhattan(&pads[*a], &pads[*b]).unwrap_or(i128::MAX);
+        let right = manhattan(&pads[*c], &pads[*d]).unwrap_or(i128::MAX);
+        left.cmp(&right)
+            .then_with(|| pads[*a].id.cmp(&pads[*c].id))
+            .then_with(|| pads[*b].id.cmp(&pads[*d].id))
+    });
+    sorted.dedup();
+    let mut edges = Vec::new();
+    for (a, b) in sorted {
+        if edges.len() == component_count - 1 {
+            break;
+        }
+        if union.union(a, b) {
+            edges.push((a, b));
+        }
+    }
+    (edges.len() == component_count - 1).then_some(edges)
 }
 
 pub fn build_ratsnest(board: &RoutingBoard) -> Result<Vec<Connection>, RouterError> {

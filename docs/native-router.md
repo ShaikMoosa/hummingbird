@@ -48,7 +48,6 @@ The JSON response preserves the existing fields:
     "inputHash": "...",
     "configHash": "...",
     "engineVersion": "0.1.0",
-    "seed": 0,
     "outputHash": "..."
   }
 }
@@ -124,14 +123,15 @@ The SES writer emits placements, padstack `library_out`, `network_out`, wires, a
 | `ripup_budget.maximum` | `16` |
 | `optimization.enabled` | `true` |
 | `optimization.max_passes` | `2` |
-| `seed` | `0` |
 | `stop_policy` | `CompleteOrBudget` |
 
 The engine always runs at least one pass. It stops when the best result is complete and error-free, or after two consecutive non-improving passes. The rip-up budget for pass `n` is `min(maximum, initial + per_pass * (n - 1))`.
 
 The optimizer runs only for complete, error-free routes. It accepts a candidate only when the lexicographic length/via/bend/conflict score improves without increasing conflict pressure, and it preserves fixed copper and connectivity.
 
-`seed` and `stop_policy` are currently recorded in configuration hashes; `seed` also appears in reproducibility metadata. They do not change routing behavior. Routing is deterministic for identical board input and engine version.
+`stop_policy` decides publication: under `CompleteOrBudget` (the default) a result with unrouted connections or error violations is refused and nothing is published, and `humming-router route-native` exits non-zero; `BestEffort` publishes whatever the router reached. There is no `seed`: routing uses no randomness and is deterministic for identical board input and engine version.
+
+A pass spends at most six search steps per connection. Rip-up requeues connections, so a pass that keeps trading the same conflicts stops at that cap; the connections still queued stay unrouted and the result carries a `Warning` violation naming the pass and how many were left.
 
 ## Progress and cancellation
 
@@ -156,7 +156,7 @@ Core metrics include:
 
 Core `cpuMs` currently mirrors wall time and core memory/allocation fields are zero. Use the benchmark harness for measured process CPU time, allocator counts, and heap high-water data; the product wrapper omits unavailable resource fields.
 
-Reproducibility metadata contains input/config hashes, engine version, seed, and output hash. Hashes use deterministic FNV-1a. The benchmark harness separately compares complete quality and route hashes across repeated runs.
+Reproducibility metadata contains input/config hashes, engine version, and output hash. Hashes use deterministic FNV-1a. The benchmark harness separately compares complete quality and route hashes across repeated runs.
 
 ## Failure codes
 

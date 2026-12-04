@@ -1,10 +1,11 @@
 use humming_router_geometry::{
-    clearance_ok, shapes_intersect, Circle, Point, Rect, Segment, Shape, SpatialIndex,
+    clearance_ok, point_in_shape, shapes_intersect, Circle, Point, Polygon, Rect, Segment, Shape,
+    SpatialIndex,
 };
 use humming_router_types::{
-    CopperItem, CopperItemId, LayerId, NetId, Nm, Pad, PadShape, Position, RouteItem, RouterError,
-    RoutingBoard, Severity, Track, Via, ViaKind, ViaStack, Violation, ViolationKind,
-    DEFAULT_EDGE_CLEARANCE,
+    CopperItem, CopperItemId, Keepout, LayerId, NetId, Nm, OutlineSegment, Pad, PadShape, Position,
+    RouteItem, RouterError, RoutingBoard, Severity, Track, Via, ViaKind, ViaStack, Violation,
+    ViolationKind, DEFAULT_EDGE_CLEARANCE,
 };
 use std::collections::BTreeSet;
 
@@ -15,33 +16,82 @@ fn point(position: Position) -> Point {
 }
 
 pub(crate) fn pad_shape(pad: &Pad) -> Shape {
-    match pad.shape {
-        PadShape::Circle => Shape::Circle(Circle::new(
+    pad_shape_grown(pad, Nm::ZERO)
+}
+
+/// A pad's copper grown by `margin` on every side; the one pad geometry search and validation share.
+/// Circles are exact. Any other shape is treated as its rectangle (oval and rounded-rect corners are
+/// covered, so this is conservative): exact axis-aligned for multiples of 90 degrees, and a rotated
+/// rectangle, rounded outward, for any other angle.
+pub(crate) fn pad_shape_grown(pad: &Pad, margin: Nm) -> Shape {
+    let margin = margin.as_i64();
+    if pad.shape == PadShape::Circle {
+        return Shape::Circle(Circle::new(
             point(pad.position),
-            Nm::from_nm(pad.size.width.as_i64() / 2),
-        )),
-        _ => {
-            let rotated = (pad.rotation_millideg / 1000).rem_euclid(180) == 90;
-            let width = if rotated {
-                pad.size.height
-            } else {
-                pad.size.width
-            };
-            let height = if rotated {
-                pad.size.width
-            } else {
-                pad.size.height
-            };
-            Shape::Rect(Rect::new(
+            Nm::from_nm(pad.size.width.as_i64() / 2 + margin),
+        ));
+    }
+    let rotation = pad.rotation_millideg.rem_euclid(360_000);
+    let (cx, cy) = (pad.position.x.as_i64(), pad.position.y.as_i64());
+    if rotation % 90_000 == 0 {
+        let quarter_turn = rotation % 180_000 == 90_000;
+        let (width, height) = if quarter_turn {
+            (pad.size.height, pad.size.width)
+        } else {
+            (pad.size.width, pad.size.height)
+        };
+        return Shape::Rect(
+            Rect::new(
                 Point::new(
-                    Nm::from_nm(pad.position.x.as_i64() - width.as_i64() / 2),
-                    Nm::from_nm(pad.position.y.as_i64() - height.as_i64() / 2),
+                    Nm::from_nm(cx - width.as_i64() / 2),
+                    Nm::from_nm(cy - height.as_i64() / 2),
                 ),
                 Point::new(
-                    Nm::from_nm(pad.position.x.as_i64() + width.as_i64() / 2),
-                    Nm::from_nm(pad.position.y.as_i64() + height.as_i64() / 2),
+                    Nm::from_nm(cx + width.as_i64() / 2),
+                    Nm::from_nm(cy + height.as_i64() / 2),
                 ),
-            ))
+            )
+            .expanded(Nm::from_nm(margin)),
+        );
+    }
+    let angle = (rotation as f64 / 1000.0).to_radians();
+    let (sin, cos) = angle.sin_cos();
+    let half_width = (pad.size.width.as_i64() / 2 + margin) as f64;
+    let half_height = (pad.size.height.as_i64() / 2 + margin) as f64;
+    let outward = |value: f64| {
+        (if value < 0.0 {
+            value.floor()
+        } else {
+            value.ceil()
+        }) as i64
+    };
+    let corner = |x: f64, y: f64| {
+        Point::new(
+            Nm::from_nm(cx + outward(x * cos - y * sin)),
+            Nm::from_nm(cy + outward(x * sin + y * cos)),
+        )
+    };
+    Shape::Polygon(Polygon::new(vec![
+        corner(-half_width, -half_height),
+        corner(half_width, -half_height),
+        corner(half_width, half_height),
+        corner(-half_width, half_height),
+    ]))
+}
+
+/// Points a shape must keep inside the board: its vertices, or a circle's bounding-box corners.
+fn shape_corners(shape: &Shape) -> Vec<Point> {
+    match shape {
+        Shape::Polygon(polygon) => polygon.vertices.clone(),
+        Shape::Segment(segment) => vec![segment.start, segment.end],
+        other => {
+            let bounds = other.bounds();
+            vec![
+                bounds.min,
+                Point::new(bounds.max.x, bounds.min.y),
+                bounds.max,
+                Point::new(bounds.min.x, bounds.max.y),
+            ]
         }
     }
 }
@@ -54,7 +104,7 @@ fn track_shape(track: &Track) -> Shape {
     )
 }
 
-fn route_shape(route: &RouteItem, board: &RoutingBoard) -> Option<Shape> {
+pub(crate) fn route_shape(route: &RouteItem, board: &RoutingBoard) -> Option<Shape> {
     match route {
         RouteItem::Track(track) => Some(track_shape(track)),
         RouteItem::Via(via) => board
@@ -70,7 +120,7 @@ fn route_shape(route: &RouteItem, board: &RoutingBoard) -> Option<Shape> {
     }
 }
 
-fn route_layers(route: &RouteItem, board: &RoutingBoard) -> Option<Vec<LayerId>> {
+pub(crate) fn route_layers(route: &RouteItem, board: &RoutingBoard) -> Option<Vec<LayerId>> {
     match route {
         RouteItem::Track(track) => Some(vec![track.layer]),
         RouteItem::Via(via) => board
@@ -139,8 +189,108 @@ fn outline_bounds(board: &RoutingBoard) -> Option<Rect> {
     ))
 }
 
-fn keepout_shape(segment: &humming_router_types::OutlineSegment) -> Shape {
-    Shape::Rect(Segment::new(point(segment.start), point(segment.end)).bounds())
+/// The closed loop a keepout's segments form, as a polygon, or `None` when they do not close into one
+/// loop.
+pub(crate) fn keepout_polygon(keepout: &Keepout) -> Option<Polygon> {
+    closed_loop(&keepout.segments)
+}
+
+/// The board outline as a polygon when it is anything but its own bounding rectangle: an L shape, a notch,
+/// a chamfer. `None` for a plain rectangle, where the bounding-box checks are already exact, and for an
+/// outline that does not close.
+pub(crate) fn shaped_outline(board: &RoutingBoard) -> Option<Polygon> {
+    let polygon = closed_loop(&board.outline.segments)?;
+    let bounds = outline_bounds(board)?;
+    let is_box = polygon.vertices.len() == 4
+        && polygon.vertices.iter().all(|vertex| {
+            (vertex.x == bounds.min.x || vertex.x == bounds.max.x)
+                && (vertex.y == bounds.min.y || vertex.y == bounds.max.y)
+        });
+    (!is_box).then_some(polygon)
+}
+
+/// The polygon a set of segments closes into, in order, or `None` when they do not form exactly one closed
+/// loop. Segments may be listed in any order and direction. An arc contributes its chord.
+pub(crate) fn closed_loop(segments: &[OutlineSegment]) -> Option<Polygon> {
+    if segments.len() < 3 {
+        return None;
+    }
+    let first = segments.first()?;
+    let origin = point(first.start);
+    let mut vertices = vec![origin];
+    let mut cursor = point(first.end);
+    let mut used = vec![false; segments.len()];
+    used[0] = true;
+    while cursor != origin {
+        let next = segments.iter().enumerate().find_map(|(index, segment)| {
+            if used[index] {
+                None
+            } else if point(segment.start) == cursor {
+                Some((index, point(segment.end)))
+            } else if point(segment.end) == cursor {
+                Some((index, point(segment.start)))
+            } else {
+                None
+            }
+        });
+        let (index, end) = next?;
+        used[index] = true;
+        vertices.push(cursor);
+        cursor = end;
+    }
+    (used.iter().all(|used| *used) && vertices.len() >= 3).then(|| Polygon::new(vertices))
+}
+
+/// The area within `margin` of a keepout edge: a rectangle aligned with the edge and grown by `margin`
+/// on every side, rounded outward. For an axis-aligned edge this is the edge's bounding box grown by
+/// `margin`; a diagonal edge no longer becomes the much larger box around its two ends.
+pub(crate) fn keepout_edge_band(segment: &OutlineSegment, margin: Nm) -> Shape {
+    let start = point(segment.start);
+    let end = point(segment.end);
+    let margin = margin.as_i64().max(0) as f64;
+    if margin == 0.0 || start == end {
+        return Shape::Rect(
+            Segment::new(start, end)
+                .bounds()
+                .expanded(Nm::from_nm(margin as i64)),
+        );
+    }
+    let dx = (end.x.as_i64() - start.x.as_i64()) as f64;
+    let dy = (end.y.as_i64() - start.y.as_i64()) as f64;
+    let length = dx.hypot(dy);
+    let (ux, uy) = (dx / length * margin, dy / length * margin);
+    let outward = |value: f64| {
+        (if value < 0.0 {
+            value.floor()
+        } else {
+            value.ceil()
+        }) as i64
+    };
+    let at = |base: Point, along: f64, across: f64| {
+        Point::new(
+            Nm::from_nm(base.x.as_i64() + outward(along * ux - across * uy)),
+            Nm::from_nm(base.y.as_i64() + outward(along * uy + across * ux)),
+        )
+    };
+    Shape::Polygon(Polygon::new(vec![
+        at(start, -1.0, 1.0),
+        at(end, 1.0, 1.0),
+        at(end, 1.0, -1.0),
+        at(start, -1.0, -1.0),
+    ]))
+}
+
+/// Whether `shape` reaches into `keepout`: its interior when the outline closes, otherwise any edge.
+fn enters_keepout(shape: &Shape, keepout: &Keepout) -> bool {
+    match keepout_polygon(keepout) {
+        Some(polygon) => shapes_intersect(shape, &Shape::Polygon(polygon)),
+        None => keepout.segments.iter().any(|segment| {
+            shapes_intersect(
+                shape,
+                &Shape::Segment(Segment::new(point(segment.start), point(segment.end))),
+            )
+        }),
+    }
 }
 
 fn violation(
@@ -365,8 +515,10 @@ pub fn conflicting_route_ids(board: &RoutingBoard, routes: &[RouteItem]) -> BTre
 pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violation> {
     let mut violations = Vec::new();
     let bounds = outline_bounds(board);
+    let shaped_outline = shaped_outline(board).map(Shape::Polygon);
     struct IndexedObstacle {
-        net: NetId,
+        /// `None` for copper on no net (an NC pin, a mounting pad): every route conflicts with it.
+        net: Option<NetId>,
         shape: Shape,
         layers: Vec<LayerId>,
         source: &'static str,
@@ -381,7 +533,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
     let mut spatial = SpatialIndex::new();
     let mut obstacles = Vec::new();
     let mut insert_obstacle =
-        |net: NetId, shape: Shape, layers: Vec<LayerId>, source: &'static str| {
+        |net: Option<NetId>, shape: Shape, layers: Vec<LayerId>, source: &'static str| {
             let id = obstacles.len() as u64;
             if use_spatial {
                 spatial.insert(id, shape.bounds());
@@ -394,15 +546,18 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             });
         };
     for pad in &board.pads {
-        if let Some(net) = pad.net {
-            insert_obstacle(net, pad_shape(pad), pad.layers.clone(), "pad");
-        }
+        let source = if pad.net.is_some() {
+            "pad"
+        } else {
+            "a pad on no net"
+        };
+        insert_obstacle(pad.net, pad_shape(pad), pad.layers.clone(), source);
     }
     for item in &board.fixed_copper {
         match item {
             CopperItem::Track(track) => {
                 insert_obstacle(
-                    track.net,
+                    Some(track.net),
                     track_shape(track),
                     vec![track.layer],
                     "existing copper",
@@ -411,7 +566,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             CopperItem::Via(via) => {
                 if let Some(stack) = board.vias.iter().find(|stack| stack.id == via.stack) {
                     insert_obstacle(
-                        via.net,
+                        Some(via.net),
                         Shape::Circle(Circle::new(
                             point(via.position),
                             Nm::from_nm(stack.diameter.as_i64() / 2),
@@ -426,7 +581,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
     for route in &board.existing_routes {
         if let Some(shape) = route_shape(route, board) {
             if let Some(layers) = route_layers(route, board) {
-                insert_obstacle(route_net(route), shape, layers, "existing copper");
+                insert_obstacle(Some(route_net(route)), shape, layers, "existing copper");
             }
         }
     }
@@ -495,10 +650,26 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
                 }
             }
         }
-        if let Some(bounds) = bounds {
-            let inset = bounds.expanded(Nm::from_nm(
-                -clearance.as_i64().max(DEFAULT_EDGE_CLEARANCE.as_i64()),
-            ));
+        let edge_clearance = Nm::from_nm(clearance.as_i64().max(DEFAULT_EDGE_CLEARANCE.as_i64()));
+        if let Some(outline) = &shaped_outline {
+            // Every corner of the route inside the outline, and the route clear of every edge.
+            let inside = shape_corners(&shape)
+                .into_iter()
+                .all(|corner| point_in_shape(corner, outline));
+            let clear = board.outline.segments.iter().all(|segment| {
+                let edge = Shape::Segment(Segment::new(point(segment.start), point(segment.end)));
+                clearance_ok(&shape, &edge, edge_clearance)
+            });
+            if !inside || !clear {
+                violations.push(violation(
+                    ViolationKind::EdgeClearance,
+                    item,
+                    net,
+                    "route violates board edge clearance".into(),
+                ));
+            }
+        } else if let Some(bounds) = bounds {
+            let inset = bounds.expanded(Nm::from_nm(-edge_clearance.as_i64()));
             let route_bounds = shape.bounds();
             if route_bounds.min.x < inset.min.x
                 || route_bounds.min.y < inset.min.y
@@ -521,12 +692,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             if allows {
                 continue;
             }
-            if layers_overlap(&layers, &keepout.layers)
-                && keepout
-                    .segments
-                    .iter()
-                    .any(|segment| shapes_intersect(&shape, &keepout_shape(segment)))
-            {
+            if layers_overlap(&layers, &keepout.layers) && enters_keepout(&shape, keepout) {
                 violations.push(violation(
                     ViolationKind::RuleViolation,
                     item,
@@ -571,10 +737,14 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
         }
 
         let mut check_obstacle = |obstacle: &IndexedObstacle| {
-            if obstacle.net == net || !layers_overlap(&layers, &obstacle.layers) {
+            if obstacle.net == Some(net) || !layers_overlap(&layers, &obstacle.layers) {
                 return;
             }
-            let clearance = pairwise_clearance(board, net, obstacle.net);
+            // Copper on no net has no class of its own, so the route's own clearance applies.
+            let clearance = match obstacle.net {
+                Some(other) => pairwise_clearance(board, net, other),
+                None => clearance,
+            };
             if shapes_intersect(&shape, &obstacle.shape) {
                 violations.push(violation(
                     ViolationKind::Short,
@@ -609,7 +779,7 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
             spatial.insert(id, shape.bounds());
         }
         obstacles.push(IndexedObstacle {
-            net,
+            net: Some(net),
             shape,
             layers,
             source: "another inserted route",

@@ -13,6 +13,8 @@ export async function GET(request: Request, context: { params: Promise<{ format:
         'content-type': result.contentType,
         'content-disposition': `attachment; filename="${result.filename}"`,
         'cache-control': 'no-store',
+        // A CSV cannot carry its own warnings; the count travels with the download, the text in the manifest.
+        ...(result.warnings.length > 0 ? { 'x-export-warnings': String(result.warnings.length) } : {}),
       },
     });
   } catch (error) {

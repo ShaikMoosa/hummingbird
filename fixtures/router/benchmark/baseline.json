@@ -36,18 +36,18 @@
     "tier-a-crossing": {
       "unrouted": 0,
       "drcErrors": 0,
-      "traceLengthNm": 18000000,
+      "traceLengthNm": 19602000,
       "vias": 0,
-      "bends": 0,
-      "score": 18000000
+      "bends": 2,
+      "score": 19802000
     },
     "two-layer": {
       "unrouted": 0,
       "drcErrors": 0,
-      "traceLengthNm": 23204000,
+      "traceLengthNm": 0,
       "vias": 0,
-      "bends": 4,
-      "score": 23604000
+      "bends": 0,
+      "score": 0
     }
   }
 }

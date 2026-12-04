@@ -45,11 +45,13 @@ pub struct RoutingMetrics {
     pub bends: u64,
     #[serde(rename = "wallMs")]
     pub wall_ms: u64,
+    /// Process CPU time, peak heap and allocation count are `None` (`null` in JSON) until something
+    /// measures them; the router itself does not. `humming-router bench` measures and reports its own.
     #[serde(rename = "cpuMs")]
-    pub cpu_ms: u64,
+    pub cpu_ms: Option<u64>,
     #[serde(rename = "peakMemoryBytes")]
-    pub peak_memory_bytes: u64,
-    pub allocations: u64,
+    pub peak_memory_bytes: Option<u64>,
+    pub allocations: Option<u64>,
 }
 
 impl Default for RoutingMetrics {
@@ -65,9 +67,9 @@ impl Default for RoutingMetrics {
             vias: 0,
             bends: 0,
             wall_ms: 0,
-            cpu_ms: 0,
-            peak_memory_bytes: 0,
-            allocations: 0,
+            cpu_ms: None,
+            peak_memory_bytes: None,
+            allocations: None,
         }
     }
 }
@@ -80,7 +82,6 @@ pub struct Reproducibility {
     pub config_hash: String,
     #[serde(rename = "engineVersion")]
     pub engine_version: String,
-    pub seed: u64,
     #[serde(rename = "outputHash")]
     pub output_hash: Option<String>,
 }

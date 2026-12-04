@@ -57,7 +57,7 @@ test('Tier-A quality regression fails the benchmark command and remains inspecta
     const corpus = JSON.parse(readFileSync(corpusPath, 'utf8'));
     const baselinePath = join(root, 'fixtures', 'router', 'benchmark', 'baseline.json');
     const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
-    const original = corpus.cases.find((item: { name: string }) => item.name === 'two-layer');
+    const original = corpus.cases.find((item: { name: string }) => item.name === 'ratsnest');
     const manifest = {
       ...corpus,
       thresholds: {
@@ -66,15 +66,16 @@ test('Tier-A quality regression fails the benchmark command and remains inspecta
         maxBendsRegressionPercent: 0,
         maxScoreRegressionPercent: 0,
       },
-      sets: { productAcceptance: ['two-layer'], tierA: ['two-layer'] },
+      sets: { productAcceptance: ['ratsnest'], tierA: ['ratsnest'] },
       cases: [{
         ...original,
-        dsn: join(root, 'fixtures', 'router', 'two-layer.dsn'),
+        dsn: join(root, 'fixtures', 'router', 'ratsnest.dsn'),
         sets: ['productAcceptance', 'tierA'],
       }],
     };
-    baseline.cases['two-layer'].traceLengthNm = 0;
-    baseline.cases['two-layer'].score = 0;
+    // A case that routes real copper, so a zeroed baseline is a regression the gate must catch.
+    baseline.cases['ratsnest'].traceLengthNm = 0;
+    baseline.cases['ratsnest'].score = 0;
     const manifestPath = join(outDir, 'cases.json');
     const localBaselinePath = join(outDir, 'baseline.json');
     writeFileSync(manifestPath, JSON.stringify({ ...manifest, baseline: 'baseline.json' }));

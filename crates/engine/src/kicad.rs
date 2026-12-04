@@ -38,6 +38,12 @@ pub struct DrillResult {
 }
 
 #[derive(Debug, Serialize)]
+pub struct PosResult {
+    #[serde(rename = "posPath")]
+    pub pos_path: PathBuf,
+}
+
+#[derive(Debug, Serialize)]
 pub struct PcbSvgResult {
     #[serde(rename = "svgPath")]
     pub svg_path: PathBuf,
@@ -174,6 +180,42 @@ impl KicadEngine {
         }
         files.sort();
         Ok(files)
+    }
+
+    /// Write the board's footprint positions (both sides, mm, CSV) as KiCad reports them, so a
+    /// pick-and-place file matches the board that was fabricated rather than the plan it was built from.
+    pub fn export_pos(&mut self, pcb: &Path, out: &Path) -> Result<PosResult> {
+        let cli = self.resolve_cli()?;
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("failed to create position dir {}", parent.display()))?;
+        }
+        let pcb_s = pcb.to_string_lossy();
+        let out_s = out.to_string_lossy();
+        let output = run(
+            &cli,
+            &[
+                "pcb",
+                "export",
+                "pos",
+                "--format",
+                "csv",
+                "--units",
+                "mm",
+                "--side",
+                "both",
+                "-o",
+                out_s.as_ref(),
+                pcb_s.as_ref(),
+            ],
+        )?;
+        ensure_ok(&output, "Position export")?;
+        if !out.exists() {
+            bail!("position export produced no file {}", out.display());
+        }
+        Ok(PosResult {
+            pos_path: out.to_path_buf(),
+        })
     }
 
     pub fn export_pcb_svg(

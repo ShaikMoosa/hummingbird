@@ -197,9 +197,7 @@ fn astar_candidate(
         .iter()
         .map(|id| {
             graph
-                .nodes
-                .get(id.0 as usize - 1)
-                .map(|node| node.position)
+                .position(*id)
                 .ok_or_else(|| RouterError::Geometry("A* returned an unknown node".into()))
         })
         .collect::<Result<Vec<_>, _>>()?;

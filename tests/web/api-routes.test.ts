@@ -63,6 +63,38 @@ describe('API route errors', () => {
     expect(missing.status).toBe(404)
   })
 
+  it('refuses a cross-site simple request and a foreign origin before doing any work', async () => {
+    const plain = new Request('http://localhost/api', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' })
+    const response = await drc(plain)
+    expect(response.status).toBe(415)
+    expect(runDrc).not.toHaveBeenCalled()
+
+    const foreign = new Request('http://localhost/api', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+      body: '{}',
+    })
+    expect((await drc(foreign)).status).toBe(403)
+    expect(runDrc).not.toHaveBeenCalled()
+  })
+
+  it('accepts JSON from its own origin, from no origin, and from an allowed extra origin', async () => {
+    runDrc.mockResolvedValue({ errors: 0, warnings: 0, unconnected: 0, violations: [] })
+    const from = (origin?: string) => new Request('http://localhost/api', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json; charset=utf-8', ...(origin ? { origin } : {}) },
+      body: '{}',
+    })
+    expect((await drc(from('http://localhost'))).status).toBe(200)
+    expect((await drc(from())).status).toBe(200)
+    vi.stubEnv('HUM_ALLOWED_ORIGINS', 'https://pcb.example.com')
+    try {
+      expect((await drc(from('https://pcb.example.com'))).status).toBe(200)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('rejects an unsupported export format with 400', async () => {
     const response = await exportFile(
       new Request('http://localhost/api/exports/exe'),
