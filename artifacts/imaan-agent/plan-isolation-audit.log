@@ -1,0 +1,2 @@
+# cmd: npm audit --omit=dev   (exit 0)
+found 0 vulnerabilities

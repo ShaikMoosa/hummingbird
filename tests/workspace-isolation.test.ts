@@ -1,0 +1,136 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { repoRoot } from '../src/engine/client.ts';
+import { regenerateSchematic, resolveProject } from '../src/server/engine.ts';
+import { applyPlanEdits, backupPlan } from '../src/server/agent/tools.ts';
+
+const SHARED_PLAN = join(repoRoot, 'fixtures', 'reference-plan.json');
+const ENV_NAME = 'HUM_TEST_WORKSPACE';
+
+/** A private copy of the reference workspace, the way a test file is meant to claim one. */
+function isolatedWorkspace() {
+  const root = mkdtempSync(join(tmpdir(), 'humming-isolation-'));
+  mkdirSync(join(root, 'fixtures'), { recursive: true });
+  mkdirSync(join(root, 'artifacts', 'reference'), { recursive: true });
+  cpSync(SHARED_PLAN, join(root, 'fixtures', 'reference-plan.json'));
+  return root;
+}
+
+function withWorkspace<T>(root: string, body: () => T): T {
+  const previous = process.env[ENV_NAME];
+  process.env[ENV_NAME] = root;
+  try {
+    return body();
+  } finally {
+    if (previous === undefined) delete process.env[ENV_NAME];
+    else process.env[ENV_NAME] = previous;
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('without an override the project resolves against the repository', () => {
+  delete process.env[ENV_NAME];
+  const project = resolveProject('reference');
+  assert.equal(project.planPath, SHARED_PLAN);
+  assert.ok(isAbsolute(project.schematicPath));
+  assert.ok(project.schematicPath.startsWith(repoRoot));
+  assert.ok(project.outputDir.startsWith(repoRoot));
+});
+
+test('an absolute workspace override redirects every project path', () => {
+  const root = isolatedWorkspace();
+  withWorkspace(root, () => {
+    const project = resolveProject('reference');
+    assert.equal(project.planPath, join(root, 'fixtures', 'reference-plan.json'));
+    for (const path of [project.planPath, project.schematicPath, project.pcbPath, project.outputDir]) {
+      assert.ok(path.startsWith(root), `${path} must live inside the isolated workspace`);
+      assert.ok(!path.startsWith(repoRoot), `${path} must not reach the repository`);
+    }
+  });
+});
+
+test('a relative or empty override is ignored rather than resolved against the cwd', () => {
+  const previous = process.env[ENV_NAME];
+  try {
+    for (const value of ['fixtures-only', '.', '']) {
+      process.env[ENV_NAME] = value;
+      assert.equal(resolveProject('reference').planPath, SHARED_PLAN, `${JSON.stringify(value)} must not redirect`);
+    }
+  } finally {
+    if (previous === undefined) delete process.env[ENV_NAME];
+    else process.env[ENV_NAME] = previous;
+  }
+});
+
+test('the project allowlist still rejects unknown ids under an override', () => {
+  const root = isolatedWorkspace();
+  withWorkspace(root, () => {
+    assert.throws(() => resolveProject('../private'), /Unknown project/);
+    assert.throws(() => resolveProject('reference/../../private'), /Unknown project/);
+    assert.throws(() => resolveProject(''), /Unknown project/);
+  });
+});
+
+test('an applied plan edit writes the isolated copy and leaves the shared fixture untouched', () => {
+  const before = readFileSync(SHARED_PLAN, 'utf8');
+  const root = isolatedWorkspace();
+  withWorkspace(root, () => {
+    const project = resolveProject('reference');
+    applyPlanEdits([{ op: 'set_value', ref: 'R1', value: '10k' }], project);
+    const written = JSON.parse(readFileSync(project.planPath, 'utf8')) as { components: { ref: string; value: string }[] };
+    assert.equal(written.components.find((c) => c.ref === 'R1')?.value, '10k', 'the isolated plan is updated');
+  });
+  assert.equal(readFileSync(SHARED_PLAN, 'utf8'), before, 'the shared fixture must not be written');
+});
+
+test('a plan rollback restores the isolated copy only', () => {
+  const before = readFileSync(SHARED_PLAN, 'utf8');
+  const root = isolatedWorkspace();
+  withWorkspace(root, () => {
+    const project = resolveProject('reference');
+    const original = readFileSync(project.planPath, 'utf8');
+    // Mirrors the orchestrator: the backup is taken before the edit, so it holds the pre-approval contents.
+    const rollback = backupPlan(project);
+    applyPlanEdits([{ op: 'add_net', name: 'TESTNET' }], project);
+    assert.notEqual(readFileSync(project.planPath, 'utf8'), original, 'the edit reached the isolated plan');
+    assert.equal(readFileSync(SHARED_PLAN, 'utf8'), before, 'the shared fixture never sees the edit, even mid-apply');
+    rollback();
+    assert.equal(readFileSync(project.planPath, 'utf8'), original, 'rollback restores the isolated plan');
+  });
+  assert.equal(readFileSync(SHARED_PLAN, 'utf8'), before);
+});
+
+test('a redirected workspace keeps regenerated previews out of the repository', async () => {
+  const trackedPreview = join(repoRoot, 'apps', 'web', 'public', 'reference', 'schematic.svg');
+  const before = existsSync(trackedPreview) ? readFileSync(trackedPreview) : null;
+  const root = isolatedWorkspace();
+  mkdirSync(join(root, 'apps', 'web', 'public', 'reference'), { recursive: true });
+  process.env[ENV_NAME] = root;
+  try {
+    await regenerateSchematic(resolveProject('reference'));
+    assert.ok(
+      existsSync(join(root, 'apps', 'web', 'public', 'reference', 'schematic.svg')),
+      'the regenerated preview belongs to the isolated workspace',
+    );
+  } finally {
+    delete process.env[ENV_NAME];
+    rmSync(root, { recursive: true, force: true });
+  }
+  const after = existsSync(trackedPreview) ? readFileSync(trackedPreview) : null;
+  assert.deepEqual(after, before, 'the tracked preview is not rewritten by an isolated regeneration');
+});
+
+test('the plan-writing test files claim an isolated workspace instead of the tracked fixture', () => {
+  for (const file of ['tests/agent-orchestrator.test.ts', 'tests/agent-live.test.ts']) {
+    const source = readFileSync(join(repoRoot, file), 'utf8');
+    assert.match(source, /createIsolatedWorkspace/, `${file} must resolve its plan through the isolation helper`);
+    assert.doesNotMatch(
+      source,
+      /join\(\s*repoRoot\s*,\s*'fixtures'\s*,\s*'reference-plan\.json'\s*\)/,
+      `${file} must not point at the tracked fixture`,
+    );
+  }
+});

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { engineBinary, repoRoot, runEngine } from '../engine/client.ts';
 
 export type ProjectId = 'reference';
@@ -42,14 +42,26 @@ export interface SchematicRegenerationResult {
   previewUrl: string;
 }
 
+/**
+ * Test-only redirect for the reference workspace. A plan write truncates its file before refilling it, so
+ * two test processes sharing `fixtures/reference-plan.json` can hand a reader half-written JSON. Each writer
+ * claims a private copy instead. Only an absolute override is honoured, so a stray value can never resolve
+ * against the process cwd; production leaves it unset and keeps using the repository root.
+ */
+export function workspaceRoot(): string {
+  const override = process.env.HUM_TEST_WORKSPACE;
+  return override && isAbsolute(override) ? override : repoRoot;
+}
+
 export function resolveProject(id: string): ProjectWorkspace {
   if (id !== 'reference') throw new Error(`Unknown project: ${id}`);
+  const root = workspaceRoot();
   return {
     id,
-    planPath: join(repoRoot, 'fixtures', 'reference-plan.json'),
-    schematicPath: join(repoRoot, 'artifacts', 'reference', 'design.kicad_sch'),
-    pcbPath: join(repoRoot, 'artifacts', 'reference', 'routed.kicad_pcb'),
-    outputDir: join(repoRoot, 'artifacts', 'reference'),
+    planPath: join(root, 'fixtures', 'reference-plan.json'),
+    schematicPath: join(root, 'artifacts', 'reference', 'design.kicad_sch'),
+    pcbPath: join(root, 'artifacts', 'reference', 'routed.kicad_pcb'),
+    outputDir: join(root, 'artifacts', 'reference'),
   };
 }
 
@@ -86,7 +98,7 @@ export function runDrc(project: ProjectWorkspace) {
 }
 
 export async function regeneratePcbPreview(project: ProjectWorkspace, pcbPath = project.pcbPath): Promise<void> {
-  const previewDir = join(repoRoot, 'apps', 'web', 'public', 'reference');
+  const previewDir = join(workspaceRoot(), 'apps', 'web', 'public', 'reference');
   await runEngine<{ svgPath: string }>([
     'pcb-export-svg',
     '--pcb',
@@ -117,7 +129,7 @@ export async function regenerateSchematic(project: ProjectWorkspace): Promise<Sc
     project.schematicPath,
   ]);
   const erc = await runErc(project);
-  const previewPath = join(repoRoot, 'apps', 'web', 'public', 'reference', 'schematic.svg');
+  const previewPath = join(workspaceRoot(), 'apps', 'web', 'public', 'reference', 'schematic.svg');
   await runEngine<{ svgPath: string }>([
     'schematic-export-svg',
     '--schematic',

@@ -1,8 +1,7 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { repoRoot } from '../src/engine/client.ts';
+import { createIsolatedWorkspace } from './helpers/isolated-workspace.ts';
 import {
   approveProposal,
   cancelSession,
@@ -16,7 +15,10 @@ import {
 import { MAX_TRANSCRIPT_CHARS, MAX_TRANSCRIPT_ENTRIES } from '../src/server/agent/sessions.ts';
 import { createAdapter } from '../src/server/agent/provider.ts';
 
-const planPath = join(repoRoot, 'fixtures', 'reference-plan.json');
+const workspace = createIsolatedWorkspace();
+after(() => workspace.cleanup());
+
+const planPath = workspace.planPath;
 const snapshot = () => readFileSync(planPath, 'utf8');
 const restore = (content: string) => writeFileSync(planPath, content);
 const planValue = (content: string, ref: string) =>

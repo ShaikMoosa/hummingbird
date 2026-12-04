@@ -1,0 +1,28 @@
+# 20 consecutive default-parallel runs of the plan-touching agent/engine files, exit code and tracked-fixture hash after each
+# exit codes recorded by the loop, not piped
+### SMO-180 repeat run: 20 x [node --test --experimental-strip-types tests/workspace-isolation.test.ts tests/agent-orchestrator.test.ts tests/agent-live.test.ts tests/agent-tools.test.ts tests/agent-tool-schemas.test.ts tests/exports.test.ts tests/engine-api.test.ts]
+start: 2026-12-04T02:13:23Z
+fixture baseline: 47111824bde66d58969c9820f16611e7
+iter 1 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 2 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 3 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 4 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 5 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 6 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 7 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 8 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 9 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 10 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 11 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 12 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 13 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 14 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 15 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 16 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 17 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 18 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 19 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+iter 20 exit=0 tests=77 pass=76 fail=0 skipped=1 fixture_changed=no
+end: 2026-12-04T02:15:33Z
+RESULT: red=0/20 dirty_fixture_writes=0/20
+fixture at end: 47111824bde66d58969c9820f16611e7 (baseline 47111824bde66d58969c9820f16611e7)

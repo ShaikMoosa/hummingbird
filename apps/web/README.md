@@ -104,7 +104,10 @@ Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pd
 Verified on 2026-12-04 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
 
 - Rust workspace tests (198) and strict Clippy passed.
-- 132 Node engine/benchmark/agent tests ran: 130 passed, 2 opt-in tests (real job, live agent) skipped in the default suite.
+- 140 Node engine/benchmark/agent tests ran: 138 passed, 2 opt-in tests (real job, live agent) skipped in the default suite.
+- The plan-writing agent suites claim a private copy of the reference workspace (`HUM_TEST_WORKSPACE`), so
+  `fixtures/reference-plan.json` stays read-only to tests; 20 consecutive default-parallel runs finished with 0 failures
+  and 0 tracked-fixture writes (`../../artifacts/imaan-agent/plan-isolation-evidence.md`).
 - 35 web tests across 13 files passed.
 - Production build passed.
 - Production dependency audit reported 0 vulnerabilities.

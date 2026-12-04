@@ -1,0 +1,77 @@
+### SMO-180 isolation-guard mutation proof
+run: 2026-12-04T02:10:38Z  cwd: /c/Users/Admin/Documents/hummingpcb
+cmd: node --test --experimental-strip-types tests/workspace-isolation.test.ts tests/agent-orchestrator.test.ts
+
+=== control: unmutated tree
+  exit=0 tests=51 pass=51 fail=0
+
+=== M1: workspaceRoot() ignores the override (seam inert)
+  file: src/server/engine.ts
+  mutation: applied
+  exit=1 tests=51 pass=44 fail=7
+    caught: a plan rollback restores the isolated copy only
+    caught: a proposal can only be consumed once
+    caught: a redirected workspace keeps regenerated previews out of the repository
+    caught: an absolute workspace override redirects every project path
+    caught: an applied plan edit writes the isolated copy and leaves the shared fixture untouched
+    caught: an approval whose plan drifted is rejected without writing
+    caught: approving a plan proposal applies the edit and regenerates
+    caught: failing tests:
+  tree: all 6 guarded files byte-identical to the pre-mutation state
+
+=== M2: workspaceRoot() accepts a relative override (isAbsolute check dropped)
+  file: src/server/engine.ts
+  mutation: applied
+  exit=1 tests=51 pass=50 fail=1
+    caught: a relative or empty override is ignored rather than resolved against the cwd
+    caught: failing tests:
+  tree: all 6 guarded files byte-identical to the pre-mutation state
+
+=== M3: schematicPath stops following the workspace
+  file: src/server/engine.ts
+  mutation: applied
+  exit=1 tests=51 pass=50 fail=1
+    caught: an absolute workspace override redirects every project path
+    caught: failing tests:
+  tree: all 6 guarded files byte-identical to the pre-mutation state
+
+=== M4: regenerated preview written into the repository
+  file: src/server/engine.ts
+  mutation: applied
+  exit=1 tests=51 pass=50 fail=1
+    caught: a redirected workspace keeps regenerated previews out of the repository
+    caught: failing tests:
+  tree: all 6 guarded files byte-identical to the pre-mutation state
+
+=== M6: helper never exports the override (line deleted)
+  file: tests/helpers/isolated-workspace.ts
+  mutation: applied
+  exit=1 tests=51 pass=47 fail=4
+    caught: a plan rollback restores the isolated copy only
+    caught: a proposal can only be consumed once
+    caught: an approval whose plan drifted is rejected without writing
+    caught: approving a plan proposal applies the edit and regenerates
+    caught: failing tests:
+  tree: all 6 guarded files byte-identical to the pre-mutation state
+
+=== M5: the writer test file points back at the tracked fixture
+  file: tests/agent-orchestrator.test.ts
+  mutation: applied
+  exit=1 tests=51 pass=48 fail=3
+    caught: a write tool suspends for approval and does not touch the plan
+    caught: approving a plan proposal applies the edit and regenerates
+    caught: failing tests:
+    caught: the plan-writing test files claim an isolated workspace instead of the tracked fixture
+  tree: all 6 guarded files byte-identical to the pre-mutation state
+
+=== final tree state
+ M README.md
+ M src/server/engine.ts
+ M tests/agent-live.test.ts
+ M tests/agent-orchestrator.test.ts
+?? .qoder/
+?? docs/reviews/
+?? research/
+?? tests/helpers/
+?? tests/workspace-isolation.test.ts
+fixture: 47111824bde66d58969c9820f16611e7

@@ -1,0 +1,48 @@
+# SMO-180 reproduction on an UNMODIFIED tree (HEAD 9f305b1), before the isolation seam existed.
+# Set: the five agent files that read/write the plan, run the way developers run them (node default parallel).
+# cmd: node --test --experimental-strip-types tests/agent-orchestrator.test.ts tests/agent-tools.test.ts tests/agent-tool-schemas.test.ts tests/exports.test.ts tests/engine-api.test.ts
+#
+iter 1 exit=0 ℹ tests 68 ℹ pass 68 ℹ fail 0 ℹ skipped 0 
+iter 2 exit=1 ℹ tests 68 ℹ pass 67 ℹ fail 1 ℹ skipped 0 
+iter 3 exit=0 ℹ tests 68 ℹ pass 68 ℹ fail 0 ℹ skipped 0 
+iter 4 exit=0 ℹ tests 68 ℹ pass 68 ℹ fail 0 ℹ skipped 0 
+iter 5 exit=0 ℹ tests 68 ℹ pass 68 ℹ fail 0 ℹ skipped 0 
+iter 6 exit=0 ℹ tests 68 ℹ pass 68 ℹ fail 0 ℹ skipped 0 
+iter 7 exit=1 ℹ tests 68 ℹ pass 67 ℹ fail 1 ℹ skipped 0 
+iter 8 exit=0 ℹ tests 68 ℹ pass 68 ℹ fail 0 ℹ skipped 0 
+iter 9 exit=0 ℹ tests 68 ℹ pass 68 ℹ fail 0 ℹ skipped 0 
+iter 10 exit=0 ℹ tests 68 ℹ pass 68 ℹ fail 0 ℹ skipped 0 
+RED_COUNT=2 / 10
+fixture md5 after loop: 47111824bde66d58969c9820f16611e7
+
+# Red iteration 2 (reader side):
+
+test at tests\agent-tools.test.ts:10:1
+✖ plan edits reject extra path or command fields (1.8115ms)
+  SyntaxError: Unexpected end of JSON input
+      at JSON.parse (<anonymous>)
+      at readPlan (file:///C:/Users/Admin/Documents/hummingpcb/src/server/agent/tools.ts:160:15)
+      at validateToolCall (file:///C:/Users/Admin/Documents/hummingpcb/src/server/agent/tools.ts:291:33)
+      at TestContext.<anonymous> (file:///C:/Users/Admin/Documents/hummingpcb/tests/agent-tools.test.ts:11:18)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+
+# Red iteration 7 (reader side):
+
+test at tests\agent-tools.test.ts:39:1
+✖ plan edits reject non-finite positions, oversized batches, and runaway values (2.1727ms)
+  SyntaxError: Unexpected end of JSON input
+      at JSON.parse (<anonymous>)
+      at readPlan (file:///C:/Users/Admin/Documents/hummingpcb/src/server/agent/tools.ts:160:15)
+      at validateToolCall (file:///C:/Users/Admin/Documents/hummingpcb/src/server/agent/tools.ts:291:33)
+      at TestContext.<anonymous> (file:///C:/Users/Admin/Documents/hummingpcb/tests/agent-tools.test.ts:43:16)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
