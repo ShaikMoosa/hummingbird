@@ -5,21 +5,27 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const WORKFLOWS = join(root, '.github', 'workflows');
 
-/** Every `run:` command in a workflow file that invokes cargo test, with its file name for messages. */
-function cargoTestRuns() {
-  const dir = join(root, '.github', 'workflows');
-  const files = readdirSync(dir).filter((name) => /\.(yml|yaml)$/.test(name));
-  assert.ok(files.length > 0, `no workflow files found in ${dir}`);
-  const found: { file: string; run: string }[] = [];
-  for (const file of files) {
-    const text = readFileSync(join(dir, file), 'utf8');
-    for (const line of text.split(/\r?\n/)) {
-      const match = line.match(/^\s*(?:-\s*)?run:\s*(.+?)\s*$/);
-      if (match && /\bcargo\s+test\b/.test(match[1]!)) found.push({ file, run: match[1]! });
-    }
-  }
-  return found;
+function workflowFiles(): string[] {
+  const files = readdirSync(WORKFLOWS).filter((name) => /\.(yml|yaml)$/.test(name));
+  assert.ok(files.length > 0, `no workflow files found in ${WORKFLOWS}`);
+  return files;
+}
+
+/** Every `run:` command in every workflow file, tagged with the file it came from. */
+function runCommands(): { file: string; run: string }[] {
+  return workflowFiles().flatMap((file) =>
+    readFileSync(join(WORKFLOWS, file), 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.match(/^\s*(?:-\s*)?run:\s*(.+?)\s*$/)?.[1])
+      .filter((run): run is string => typeof run === 'string')
+      .map((run) => ({ file, run })),
+  );
+}
+
+function stepsMatching(pattern: RegExp): { file: string; run: string }[] {
+  return runCommands().filter(({ run }) => pattern.test(run));
 }
 
 const scripts = (): Record<string, string> => {
@@ -29,40 +35,43 @@ const scripts = (): Record<string, string> => {
   return pkg.scripts;
 };
 
+const NARROWS = /\s(-p|--manifest-path|--exclude)\b/;
+
 test('npm test runs the whole Rust workspace, not one manifest', () => {
-  const test_script = scripts().test!;
-  assert.match(test_script, /cargo\s+test\s+--workspace/,
-    `the default gate must run cargo test --workspace; it runs: ${test_script}`);
+  assert.match(scripts().test!, /cargo\s+test\s+--workspace/,
+    `the default gate must run cargo test --workspace; it runs: ${scripts().test}`);
 });
 
 test('no npm script narrows a cargo test run to one package or manifest', () => {
-  const all = Object.entries(scripts());
-  const cargoRuns = all.filter(([, body]) => /\bcargo\s+test\b/.test(body));
+  const cargoRuns = Object.entries(scripts()).filter(([, body]) => /\bcargo\s+test\b/.test(body));
   assert.ok(cargoRuns.length > 0, 'no npm script runs cargo test at all — the guard cannot be checking anything');
   for (const [name, body] of cargoRuns) {
-    assert.doesNotMatch(body, /cargo\s+test[^\n]*\s(-p|--manifest-path|--exclude)\b/,
-      `scripts.${name} restricts which Rust tests run: ${body}`);
+    assert.doesNotMatch(body, NARROWS, `scripts.${name} restricts which Rust tests run: ${body}`);
   }
 });
 
 test('every cargo test step in CI runs the whole workspace', () => {
-  const runs = cargoTestRuns();
+  const runs = stepsMatching(/\bcargo\s+test\b/);
   assert.ok(runs.length > 0, 'no workflow step runs cargo test — CI gates nothing on Rust tests');
   for (const { file, run } of runs) {
     assert.match(run, /cargo\s+test\s+--workspace/, `${file} runs a narrowed cargo test: ${run}`);
-    assert.doesNotMatch(run, /\s(-p|--manifest-path|--exclude)\b/, `${file} restricts which Rust tests run: ${run}`);
+    assert.doesNotMatch(run, NARROWS, `${file} restricts which Rust tests run: ${run}`);
+  }
+});
+
+test('every cargo clippy step in CI lints the whole workspace with -D warnings', () => {
+  const runs = stepsMatching(/\bcargo\s+clippy\b/);
+  assert.ok(runs.length > 0, 'no workflow step runs cargo clippy — CI gates nothing on lints');
+  for (const { file, run } of runs) {
+    assert.match(run, /--workspace/, `${file} lints less than the workspace: ${run}`);
+    assert.match(run, /--all-targets/, `${file} skips test targets, so an unused import in a test ships: ${run}`);
+    assert.match(run, /(-D warnings|--deny warnings)/, `${file} lets warnings through: ${run}`);
   }
 });
 
 test('CI runs this guard, so a re-narrowed gate fails in the gate it guards', () => {
-  const runs = cargoTestRuns().length;
-  assert.ok(runs > 0, 'no workflow step runs cargo test — nothing to anchor this guard to');
-  const guardRuns = readdirSync(join(root, '.github', 'workflows'))
-    .filter((name) => /\.(yml|yaml)$/.test(name))
-    .flatMap((file) => readFileSync(join(root, '.github', 'workflows', file), 'utf8')
-      .split(/\r?\n/)
-      .filter((line) => line.includes('gate-coverage.test.ts')));
-  assert.ok(guardRuns.length > 0, 'no workflow step runs tests/gate-coverage.test.ts');
+  assert.ok(stepsMatching(/\bgate-coverage\.test\.ts\b/).length > 0,
+    'no workflow step runs tests/gate-coverage.test.ts');
 });
 
 test('the workspace still holds Rust test targets outside the engine crate', () => {

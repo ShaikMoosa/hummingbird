@@ -20,6 +20,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test Rust workspace
         run: cargo test --workspace
+      - name: Lint Rust workspace
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Guard the gate coverage itself
         run: node --test --experimental-strip-types tests/gate-coverage.test.ts
       - name: Build release router
