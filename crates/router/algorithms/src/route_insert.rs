@@ -1,5 +1,6 @@
 use humming_router_geometry::{
-    clearance_ok, shapes_intersect, Circle, Point, Polygon, Rect, Segment, Shape, SpatialIndex,
+    clearance_ok, point_in_shape, shapes_intersect, Circle, Point, Polygon, Rect, Segment, Shape,
+    SpatialIndex,
 };
 use humming_router_types::{
     CopperItem, CopperItemId, Keepout, LayerId, NetId, Nm, OutlineSegment, Pad, PadShape, Position,
@@ -76,6 +77,23 @@ pub(crate) fn pad_shape_grown(pad: &Pad, margin: Nm) -> Shape {
         corner(half_width, half_height),
         corner(-half_width, half_height),
     ]))
+}
+
+/// Points a shape must keep inside the board: its vertices, or a circle's bounding-box corners.
+fn shape_corners(shape: &Shape) -> Vec<Point> {
+    match shape {
+        Shape::Polygon(polygon) => polygon.vertices.clone(),
+        Shape::Segment(segment) => vec![segment.start, segment.end],
+        other => {
+            let bounds = other.bounds();
+            vec![
+                bounds.min,
+                Point::new(bounds.max.x, bounds.min.y),
+                bounds.max,
+                Point::new(bounds.min.x, bounds.max.y),
+            ]
+        }
+    }
 }
 
 fn track_shape(track: &Track) -> Shape {
@@ -172,9 +190,28 @@ fn outline_bounds(board: &RoutingBoard) -> Option<Rect> {
 }
 
 /// The closed loop a keepout's segments form, as a polygon, or `None` when they do not close into one
-/// loop. Segments may be listed in any order and direction. An arc contributes its chord.
+/// loop.
 pub(crate) fn keepout_polygon(keepout: &Keepout) -> Option<Polygon> {
-    let segments = &keepout.segments;
+    closed_loop(&keepout.segments)
+}
+
+/// The board outline as a polygon when it is anything but its own bounding rectangle: an L shape, a notch,
+/// a chamfer. `None` for a plain rectangle, where the bounding-box checks are already exact, and for an
+/// outline that does not close.
+pub(crate) fn shaped_outline(board: &RoutingBoard) -> Option<Polygon> {
+    let polygon = closed_loop(&board.outline.segments)?;
+    let bounds = outline_bounds(board)?;
+    let is_box = polygon.vertices.len() == 4
+        && polygon.vertices.iter().all(|vertex| {
+            (vertex.x == bounds.min.x || vertex.x == bounds.max.x)
+                && (vertex.y == bounds.min.y || vertex.y == bounds.max.y)
+        });
+    (!is_box).then_some(polygon)
+}
+
+/// The polygon a set of segments closes into, in order, or `None` when they do not form exactly one closed
+/// loop. Segments may be listed in any order and direction. An arc contributes its chord.
+pub(crate) fn closed_loop(segments: &[OutlineSegment]) -> Option<Polygon> {
     if segments.len() < 3 {
         return None;
     }
@@ -478,6 +515,7 @@ pub fn conflicting_route_ids(board: &RoutingBoard, routes: &[RouteItem]) -> BTre
 pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violation> {
     let mut violations = Vec::new();
     let bounds = outline_bounds(board);
+    let shaped_outline = shaped_outline(board).map(Shape::Polygon);
     struct IndexedObstacle {
         /// `None` for copper on no net (an NC pin, a mounting pad): every route conflicts with it.
         net: Option<NetId>,
@@ -612,10 +650,26 @@ pub fn validate_routes(board: &RoutingBoard, routes: &[RouteItem]) -> Vec<Violat
                 }
             }
         }
-        if let Some(bounds) = bounds {
-            let inset = bounds.expanded(Nm::from_nm(
-                -clearance.as_i64().max(DEFAULT_EDGE_CLEARANCE.as_i64()),
-            ));
+        let edge_clearance = Nm::from_nm(clearance.as_i64().max(DEFAULT_EDGE_CLEARANCE.as_i64()));
+        if let Some(outline) = &shaped_outline {
+            // Every corner of the route inside the outline, and the route clear of every edge.
+            let inside = shape_corners(&shape)
+                .into_iter()
+                .all(|corner| point_in_shape(corner, outline));
+            let clear = board.outline.segments.iter().all(|segment| {
+                let edge = Shape::Segment(Segment::new(point(segment.start), point(segment.end)));
+                clearance_ok(&shape, &edge, edge_clearance)
+            });
+            if !inside || !clear {
+                violations.push(violation(
+                    ViolationKind::EdgeClearance,
+                    item,
+                    net,
+                    "route violates board edge clearance".into(),
+                ));
+            }
+        } else if let Some(bounds) = bounds {
+            let inset = bounds.expanded(Nm::from_nm(-edge_clearance.as_i64()));
             let route_bounds = shape.bounds();
             if route_bounds.min.x < inset.min.x
                 || route_bounds.min.y < inset.min.y

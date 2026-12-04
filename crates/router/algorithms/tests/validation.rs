@@ -217,3 +217,71 @@ fn keepout_segments_listed_out_of_order_still_close_into_one_loop() {
     let route = short_track(&board, (9.0, -10.0), (11.0, -10.0));
     assert!(enters_keepout(&validate_routes(&board, &[route])));
 }
+
+/// The 20 mm board with a 5 x 5 mm notch cut from its bottom-right corner: an L whose bounding box is
+/// still the full square. The four pads stay inside.
+fn l_shaped_board() -> RoutingBoard {
+    let mut board = board();
+    let corners = [
+        (0.0, 0.0),
+        (20.0, 0.0),
+        (20.0, -15.0),
+        (15.0, -15.0),
+        (15.0, -20.0),
+        (0.0, -20.0),
+    ];
+    board.outline.segments = corners
+        .iter()
+        .zip(corners.iter().cycle().skip(1))
+        .map(|(start, end)| humming_router_types::OutlineSegment {
+            start: pos(start.0, start.1),
+            end: pos(end.0, end.1),
+            arc_angle_millideg: None,
+        })
+        .collect();
+    board
+}
+
+fn breaks_edge_clearance(board: &RoutingBoard, route: RouteItem) -> bool {
+    validate_routes(board, &[route])
+        .iter()
+        .any(|violation| violation.kind == ViolationKind::EdgeClearance)
+}
+
+#[test]
+fn a_route_in_the_notch_of_a_shaped_board_is_off_the_board() {
+    let board = l_shaped_board();
+    // Inside the bounding box, which is all the old check looked at, but outside the L.
+    let in_notch = short_track(&board, (17.0, -18.0), (19.0, -18.0));
+    assert!(breaks_edge_clearance(&board, in_notch));
+}
+
+#[test]
+fn a_route_hugging_an_inner_edge_breaks_edge_clearance() {
+    let board = l_shaped_board();
+    // On the board, 0.05 mm from the notch's top edge at y = -15.
+    let hugging = short_track(&board, (16.0, -14.95), (18.0, -14.95));
+    assert!(breaks_edge_clearance(&board, hugging));
+    // Well inside the L.
+    let inside = short_track(&board, (12.0, -12.0), (14.0, -12.0));
+    assert!(!breaks_edge_clearance(&board, inside));
+}
+
+#[test]
+fn the_search_graph_has_no_node_in_the_notch() {
+    let board = l_shaped_board();
+    let net = &board.nets[0];
+    let graph = humming_router_algorithms::visibility::build_visibility_graph(
+        &board,
+        net.pads[0],
+        net.pads[1],
+        mm(0.2),
+        mm(0.2),
+    )
+    .unwrap();
+    let in_notch = |node: &humming_router_algorithms::visibility::SearchNode| {
+        node.position.x.as_i64() > 15_000_000 && node.position.y.as_i64() < -15_000_000
+    };
+    assert!(!graph.nodes.is_empty());
+    assert!(!graph.nodes.iter().any(in_notch));
+}

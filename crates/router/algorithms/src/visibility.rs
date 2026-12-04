@@ -236,7 +236,7 @@ pub fn build_visibility_graph_on_layer(
     let start_point = Point::new(start_pad.position.x, start_pad.position.y);
     let goal_point = Point::new(goal_pad.position.x, goal_pad.position.y);
     let margin = Nm::from_nm(width.as_i64() / 2 + clearance.as_i64());
-    let obstacles = collect_obstacles(
+    let mut obstacles = collect_obstacles(
         board,
         start,
         goal,
@@ -245,14 +245,24 @@ pub fn build_visibility_graph_on_layer(
         layer,
         net,
     )?;
-    let bounds = board_bounds(
-        board,
-        Nm::from_nm(
-            margin
-                .as_i64()
-                .max(width.as_i64() / 2 + DEFAULT_EDGE_CLEARANCE.as_i64()),
-        ),
+    let edge_margin = Nm::from_nm(
+        margin
+            .as_i64()
+            .max(width.as_i64() / 2 + DEFAULT_EDGE_CLEARANCE.as_i64()),
     );
+    let bounds = board_bounds(board, edge_margin);
+    // A shaped outline (L, notch, chamfer) is more than its bounding box: nodes outside it are dropped
+    // below, and a band within the edge margin of every edge blocks paths that would cut a corner.
+    let outline = crate::route_insert::shaped_outline(board).map(Shape::Polygon);
+    if outline.is_some() {
+        obstacles.extend(
+            board
+                .outline
+                .segments
+                .iter()
+                .map(|segment| crate::route_insert::keepout_edge_band(segment, edge_margin)),
+        );
+    }
 
     let mut xs = BTreeSet::from([start_point.x.as_i64(), goal_point.x.as_i64()]);
     let mut ys = BTreeSet::from([start_point.y.as_i64(), goal_point.y.as_i64()]);
@@ -291,6 +301,12 @@ pub fn build_visibility_graph_on_layer(
                 if !bounds.contains(point) {
                     continue;
                 }
+            }
+            if outline
+                .as_ref()
+                .is_some_and(|outline| !point_in_shape(point, outline))
+            {
+                continue;
             }
             if indexed_obstacles
                 .iter()
