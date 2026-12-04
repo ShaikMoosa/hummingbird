@@ -44,7 +44,7 @@ commit in its own text, so the rest are placed by their start time against the c
 | `plan-isolation-tsc-strict-r2.log` | 02:46:28Z | round-2 working tree, before `2adb5ce` |
 | `plan-isolation-web-test-r2.log` | 02:48:29Z | round-2 working tree, 28 s before `2adb5ce` |
 | `plan-isolation-full-r2.log` | 02:50:20Z | `2adb5ce`, clean tree |
-| `plan-isolation-guard-r3.log` | 03:26:48Z | `ea5e14b` — the discovered-writer guard, four mutations and a control |
+| `plan-isolation-guard-r3.log` | 03:28:02Z | `ea5e14b` — the discovered-writer guard, four mutations and a control |
 | `plan-isolation-repeat-r3.log` | 03:38:32Z → 03:40:46Z | `ee9ff6e`, clean tree, 20 runs |
 | `plan-isolation-full-r3.log` | 03:40:46Z → 03:42:32Z | `ee9ff6e`, clean tree, 3 runs |
 | `plan-isolation-jobs-integration-r3.log` | 03:42:32Z → 03:42:45Z | `ee9ff6e` — replaces the `jobs-integration` capture above |
