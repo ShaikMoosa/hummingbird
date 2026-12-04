@@ -1,0 +1,43 @@
+### SMO-180 round 3: the real build/route job inside a private workspace
+run: 2026-12-04T03:42:32Z  tree: ee9ff6e  cwd: /c/Users/Admin/Documents/hummingpcb
+cmd: HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
+supersedes plan-isolation-jobs-integration.log, which was captured while tests/jobs.test.ts still had uncommitted changes
+
+BEFORE fixtures/reference-plan.json 47111824bde66d58969c9820f16611e7
+BEFORE artifacts/reference/routed.kicad_pcb 10534aff50e65d812a4819ef695ea2d9
+BEFORE artifacts/reference/design.kicad_sch 1acd290b5dbaab2bec196ffd7d0632df
+BEFORE artifacts/reference/unrouted.kicad_pcb absent
+BEFORE apps/web/public/reference/schematic.svg fdb49046957dc354cec19489c5d10648
+BEFORE apps/web/public/reference/pcb-front.svg dad2c8a1d0404a25d633e5a30e5d114b
+BEFORE apps/web/public/reference/pcb-back.svg 0f839b90a1ebe76e30050c29950feb94
+✔ build jobs move through fixed stages and retain results (111.85ms)
+✔ concurrent starts reuse the active job and completed jobs release the project (228.54ms)
+✔ build job failures retain a bounded useful error (101.9396ms)
+✔ unknown projects cannot start build jobs (0.9586ms)
+✔ real build and route job completes with zero DRC errors (9981.77ms)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 10633.6214
+exit=0 (read from the command, not a pipeline)
+
+AFTER  fixtures/reference-plan.json 47111824bde66d58969c9820f16611e7
+AFTER  artifacts/reference/routed.kicad_pcb 10534aff50e65d812a4819ef695ea2d9
+AFTER  artifacts/reference/design.kicad_sch 1acd290b5dbaab2bec196ffd7d0632df
+AFTER  artifacts/reference/unrouted.kicad_pcb absent
+AFTER  apps/web/public/reference/schematic.svg fdb49046957dc354cec19489c5d10648
+AFTER  apps/web/public/reference/pcb-front.svg dad2c8a1d0404a25d633e5a30e5d114b
+AFTER  apps/web/public/reference/pcb-back.svg 0f839b90a1ebe76e30050c29950feb94
+
+comparison (before hash vs after hash, read from the BEFORE/AFTER lines above):
+  UNCHANGED fixtures/reference-plan.json before=47111824bde66d58969c9820f16611e7 after=47111824bde66d58969c9820f16611e7
+  UNCHANGED artifacts/reference/routed.kicad_pcb before=10534aff50e65d812a4819ef695ea2d9 after=10534aff50e65d812a4819ef695ea2d9
+  UNCHANGED artifacts/reference/design.kicad_sch before=1acd290b5dbaab2bec196ffd7d0632df after=1acd290b5dbaab2bec196ffd7d0632df
+  UNCHANGED artifacts/reference/unrouted.kicad_pcb before=absent after=absent
+  UNCHANGED apps/web/public/reference/schematic.svg before=fdb49046957dc354cec19489c5d10648 after=fdb49046957dc354cec19489c5d10648
+  UNCHANGED apps/web/public/reference/pcb-front.svg before=dad2c8a1d0404a25d633e5a30e5d114b after=dad2c8a1d0404a25d633e5a30e5d114b
+  UNCHANGED apps/web/public/reference/pcb-back.svg before=0f839b90a1ebe76e30050c29950feb94 after=0f839b90a1ebe76e30050c29950feb94
+untracked repo paths before launch: 0 ; after: 0
+git status after the run (local dirs omitted):
+end: 2026-12-04T03:42:45Z

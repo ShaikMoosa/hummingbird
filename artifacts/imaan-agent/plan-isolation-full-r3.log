@@ -1,0 +1,9 @@
+### SMO-180 round 3: full suite (node --test --experimental-strip-types tests/*.test.ts) repeated 3x
+start: 2026-12-04T03:40:46Z  tree: ee9ff6e  fixture baseline md5: 47111824bde66d58969c9820f16611e7
+dirtiness counts both tracked modifications and untracked files the run creates in the repository
+run 1 exit=0 tests=141 pass=139 fail=0 skipped=2 duration_ms=33290 fixture_changed=no created_files=0 modified_tracked=0
+run 2 exit=0 tests=141 pass=139 fail=0 skipped=2 duration_ms=32914 fixture_changed=no created_files=0 modified_tracked=0
+run 3 exit=0 tests=141 pass=139 fail=0 skipped=2 duration_ms=34984 fixture_changed=no created_files=0 modified_tracked=0
+fixture md5 at end: 47111824bde66d58969c9820f16611e7
+git diff --quiet 9f305b1 -- fixtures/reference-plan.json -> clean: the tracked fixture matches the 9f305b1 blob
+end: 2026-12-04T03:42:32Z

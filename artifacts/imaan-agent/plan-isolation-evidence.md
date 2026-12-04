@@ -27,7 +27,8 @@ they cite. Each is now restated from the committed evidence; the check that sett
 
 Round 2's log list stated which tree a capture came from without checking. Only `plan-isolation-repro.log` records a
 commit in its own text, so the rest are placed by their start time against the commit times, all UTC:
-`1edd86c` 02:19:16Z, `2adb5ce` 02:48:57Z, `eb69601` 02:53:10Z, merge `6d7faa3` 02:55:39Z, round-3 `ea5e14b` 03:23:32Z.
+`1edd86c` 02:19:16Z, `2adb5ce` 02:48:57Z, `eb69601` 02:53:10Z, merge `6d7faa3` 02:55:39Z, round-3 `ea5e14b` 03:23:32Z,
+`13f6cdf` 03:36:02Z, branch tip `ee9ff6e` 03:38:25Z.
 
 | File | Run started | Tree it measured |
 | --- | --- | --- |
@@ -44,10 +45,13 @@ commit in its own text, so the rest are placed by their start time against the c
 | `plan-isolation-web-test-r2.log` | 02:48:29Z | round-2 working tree, 28 s before `2adb5ce` |
 | `plan-isolation-full-r2.log` | 02:50:20Z | `2adb5ce`, clean tree |
 | `plan-isolation-guard-r3.log` | 03:26:48Z | `ea5e14b` — the discovered-writer guard, four mutations and a control |
-| `plan-isolation-repeat-r3.log` | round 3 | `ea5e14b`, clean tree, 20 runs |
-| `plan-isolation-full-r3.log` | round 3 | `ea5e14b`, clean tree, 3 runs |
-| `plan-isolation-jobs-integration-r3.log` | round 3 | `ea5e14b` — replaces the `jobs-integration` capture above |
-| `plan-isolation-tsc-strict-r3.log` | round 3 | `ea5e14b` |
+| `plan-isolation-repeat-r3.log` | 03:38:32Z → 03:40:46Z | `ee9ff6e`, clean tree, 20 runs |
+| `plan-isolation-full-r3.log` | 03:40:46Z → 03:42:32Z | `ee9ff6e`, clean tree, 3 runs |
+| `plan-isolation-jobs-integration-r3.log` | 03:42:32Z → 03:42:45Z | `ee9ff6e` — replaces the `jobs-integration` capture above |
+| `plan-isolation-tsc-strict-r3.log` | 03:43:14Z | `ee9ff6e` |
+
+`ee9ff6e` is the branch tip and differs from `ea5e14b` only in this document and its logs, so these four measure the
+tree that merges; `plan-isolation-guard-r3.log` predates the doc commits and records `ea5e14b` in its own header.
 
 ## The defect, measured
 
@@ -198,7 +202,7 @@ round-2 loops did not take.
 
 `plan-isolation-jobs-integration-r3.log` runs the opt-in end-to-end test inside a private workspace
 (`HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts`): exit 0, 5 tests, 5 pass, 0 fail,
-the real build/route job finishing in 10.7 s. The test's own assertion is that both previews exist under its temp
+the real build/route job finishing in 10.0 s. The test's own assertion is that both previews exist under its temp
 root with an mtime after launch, which only holds if the job wrote there. The log pairs the md5 of every tracked
 workspace path before launch with the same hash after the run: the plan, `routed.kicad_pcb`, `design.kicad_sch` and
 all three previews are `UNCHANGED`, `unrouted.kicad_pcb` is `absent` on both sides, and the untracked-path count
@@ -226,15 +230,15 @@ each capture measured, using the timestamps in the log table above.
 
 | Gate | Result | Log |
 | --- | --- | --- |
-| the eight workspace-touching files, 20× on the merging tree (`ea5e14b`) | exit 0 every iteration — 83 tests, 81 pass, 0 fail, 2 skipped; `RESULT: red=0/20 dirty_runs=0/20`, `created_files=0` and `modified_tracked=0` on all 20 runs | `plan-isolation-repeat-r3.log` |
+| the eight workspace-touching files, 20× on the branch tip (`ee9ff6e`, the guarded tree plus this document) | exit 0 every iteration — 83 tests, 81 pass, 0 fail, 2 skipped; `RESULT: red=0/20 dirty_runs=0/20`, `created_files=0` and `modified_tracked=0` on all 20 runs | `plan-isolation-repeat-r3.log` |
 | same loop on `2adb5ce` | exit 0 every iteration — 82 tests, 80 pass, 0 fail, 2 skipped; the dirtiness column was `dirty_fixture_writes`, which only counted the fixture and `^ M` paths | `plan-isolation-repeat-r2.log` |
-| full suite `node --test --experimental-strip-types tests/*.test.ts`, 3× on `ea5e14b` | exit 0 each time — 141 tests, 139 pass, 0 fail, 2 opt-in skips, 36.7/35.5/36.2 s; `created_files=0`, and `git diff 9f305b1 -- fixtures/reference-plan.json` clean at the end | `plan-isolation-full-r3.log` |
+| full suite `node --test --experimental-strip-types tests/*.test.ts`, 3× on `ee9ff6e` | exit 0 each time — 141 tests, 139 pass, 0 fail, 2 opt-in skips, 33.3/32.9/35.0 s; `created_files=0` and `modified_tracked=0`, and `git diff 9f305b1 -- fixtures/reference-plan.json` clean at the end | `plan-isolation-full-r3.log` |
 | same, 3× on `2adb5ce` | exit 0 each time — 140 tests, 138 pass, 0 fail, 2 skipped; `fixture_changed=no`, `tracked_dirty=0` | `plan-isolation-full-r2.log` |
 | same, 3× on the round-1 tree | exit 0 each time — 140 tests, 138 pass, 0 fail, 2 skipped, but runs 1–2 report `tracked_dirty=4`: the full suite still modified four tracked workspace paths before `tests/jobs.test.ts` moved behind the seam | `plan-isolation-full-repeat.log` |
 | the full suite as one run on the round-1 tree | exit 0 — 140 tests, 138 pass, 0 fail, 2 opt-in skips, 35.7 s | `plan-isolation-node-full.log` (round-1 tree: it names the round-1 wiring test) |
 | the guard, broken on purpose (4 mutations + control, `ea5e14b`) | every mutation landed and every mutation failed the guard — see the round-3 table | `plan-isolation-guard-r3.log` |
 | the isolation guards, broken on purpose (8 mutations, round-2 tree) | M1–M8 each failed, `mutations intended: 8; labelled applied: 8; labelled NOT APPLIED: 0` | `plan-isolation-mutation-r2.log` |
-| the real build/route job inside a private workspace, `ea5e14b` | exit 0 — 5 tests, 5 pass, 0 fail; seven tracked paths `UNCHANGED`, `unrouted.kicad_pcb` absent before and after, untracked paths 0 → 0 | `plan-isolation-jobs-integration-r3.log` |
+| the real build/route job inside a private workspace, `ee9ff6e` | exit 0 — 5 tests, 5 pass, 0 fail; seven tracked paths `UNCHANGED`, `unrouted.kicad_pcb` absent before and after, untracked paths 0 → 0 | `plan-isolation-jobs-integration-r3.log` |
 | `cargo test --workspace` | exit 0 — 198 passed, 0 failed | `plan-isolation-cargo-test.log` (round 1; no `crates/**` change since) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 — no diagnostics | `plan-isolation-clippy.log` (round 1) |
 | `npm run web:test` | exit 0 — 13 files, 35 tests passed | `plan-isolation-web-test.log` (round 1), `plan-isolation-web-test-r2.log` (round 2) |
@@ -255,9 +259,10 @@ Round 2's loops reported `tracked_dirty=0` because their filter kept only `^ M` 
 — a run that *created* a file would have looked clean, and `plan-isolation-jobs-integration.log` shows that a run
 really can. Round 3 counts both: `created_files` (`^??`) and `modified_tracked` (`^ M`), excluding only the local
 directories `.qoder/`, `docs/reviews/` and `research/`, and printing the offending `git status` lines for any run
-that trips either counter. The counter earned its keep while it was being written: the first 20-run pass flagged
-`dirty_runs=1/20`, and the flagged path was this document, edited while the run was in flight. The committed capture
-is the clean re-run with the tree untouched.
+that trips either counter. The counter earned its keep while it was being written: an earlier 20-run pass flagged
+`dirty_runs=1/20`, and the flagged path was this document, edited while the run was in flight. What is committed here
+is the re-run after that document was committed, so its own rows report `created_files=0` and `modified_tracked=0`
+twenty times over, and its header shows the tree it measured.
 
 ## Limits, stated plainly
 
