@@ -1,0 +1,67 @@
+tree: c503446
+command: cargo clippy -p humming-router-cli --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+target_std_rlibs: 63
+md5_fixed: de086ddbb6e7ef5df7d3ca40ba9b8af0
+
+== A. red: the committed line, cache cleared ==
+restored_committed_md5: 7eb876fe7c2afc8695d80555c6f00de2
+    154:        nanoseconds: i64,
+    165:            nanoseconds: 0,
+    172:            value.nanoseconds.max(0).min(999_999_999) as u32,
+     Removed 209 files, 200.8MiB total
+exit=101
+error_lines=3
+    error: clamp-like pattern without using clamp function
+       --> crates\router\cli\src\benchmark.rs:172:13
+        = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_clamp
+        = help: to override `-D warnings` add `#[allow(clippy::manual_clamp)]`
+    error: could not compile `humming-router-cli` (lib) due to 1 previous error
+    error: could not compile `humming-router-cli` (lib test) due to 1 previous error
+restored_fixed_md5=de086ddbb6e7ef5df7d3ca40ba9b8af0 matches_fixed=yes
+
+== B. green: the fixed line, cache cleared ==
+     Removed 10 files, 3.7MiB total
+exit=0 error_lines=0 checking=1
+
+== C. whole workspace on the Linux target, every package cache-cleared ==
+     Removed 97 files, 46.9MiB total
+cleaned_humming-engine=0
+     Removed 123 files, 139.0MiB total
+cleaned_humming-router-engine=0
+     Removed 287 files, 374.9MiB total
+cleaned_humming-router-algorithms=0
+     Removed 79 files, 16.9MiB total
+cleaned_humming-router-geometry=0
+     Removed 79 files, 27.7MiB total
+cleaned_humming-router-types=0
+     Removed 105 files, 48.1MiB total
+cleaned_humming-router-io=0
+     Removed 89 files, 7.7MiB total
+cleaned_humming-router-cli=0
+exit=0
+checking_lines=7
+checked_humming-engine=1
+checked_humming-router-engine=1
+checked_humming-router-algorithms=1
+checked_humming-router-geometry=1
+checked_humming-router-types=1
+checked_humming-router-io=1
+checked_humming-router-cli=1
+warning_lines=0
+error_lines=0
+finished:     Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.13s
+
+== D. the same workspace command on the host target ==
+     Removed 214 files, 30.5MiB total
+     Removed 354 files, 49.6MiB total
+     Removed 821 files, 152.5MiB total
+     Removed 156 files, 13.2MiB total
+     Removed 78 files, 33.4MiB total
+     Removed 247 files, 38.9MiB total
+     Removed 411 files, 153.3MiB total
+windows_exit=0 windows_checking_lines=7 windows_error_lines=0
+
+== tree after ==
+modified_tracked=1 created=3
+diff_stat:  1 file changed, 1 insertion(+), 1 deletion(-)
+end: 2026-12-04T05:40:55Z

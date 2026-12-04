@@ -1,0 +1,102 @@
+tree: 8484ff5
+guard_md5: 32f62a6712cff2f5a76546cb44507cfd
+pre_review_guard_md5: a1267a089bdc719b8155d878597cde4c (extracted from c503446)
+workflow_md5: 0647a67a0f2804c9db3861609bfccccb
+start: 2026-12-04T05:44:04Z
+baseline modified_tracked=0
+
+-- G0 control (no mutation)
+G0 [current] exit=0 tests=6 pass=6 fail=0 | expected=green | guard intact
+
+-- G1 package.json gate narrowed back to the engine manifest
+G1 applied=1
+G1 [current] exit=1 tests=6 pass=4 fail=2 | expected=caught | npm test step 1 no longer workspace-wide
+    not ok 1 - npm test runs the whole Rust workspace, not one manifest
+    not ok 2 - no npm script narrows a cargo test run to one package or manifest
+
+-- G2 CI Rust step narrowed to one package
+G2 applied=1
+G2 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | CI runs 5 of 198 tests again
+    not ok 3 - every cargo test step in CI runs the whole workspace
+
+-- G3 CI Rust test step deleted entirely (floor check, not a string check)
+G3 cargo_test_lines_left=0 (0 = step deleted)
+G3 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught by floor | no cargo test step left in CI
+    not ok 3 - every cargo test step in CI runs the whole workspace
+
+-- G4 CI stops running the guard itself
+G4 guard_lines_left=0 (0 = step deleted)
+G4 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | guard becomes decoration
+    not ok 5 - CI runs this guard, so a re-narrowed gate fails in the gate it guards
+
+-- G5 CI keeps the magic word and carves a suite out with --exclude
+G5 applied=1
+G5 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | workspace + --exclude still skips 121 tests
+    not ok 3 - every cargo test step in CI runs the whole workspace
+
+-- G6 the router algorithm suites disappear (coverage floor)
+G6 files_left=0 in crates/router/algorithms/tests (0 = suite moved aside)
+G6 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught by floor | gate command correct, suites it covers gone
+    not ok 6 - the workspace still holds Rust test targets outside the engine crate
+
+-- G7 LIMIT: a second workflow runs Rust tests only through a third-party action
+G7 created=1 (no run: cargo test line to read)
+G7 [current] exit=0 tests=6 pass=6 fail=0 | expected=limit: stays green | text scan cannot see an action's arguments
+
+-- G8 CI stops running clippy at all (floor check on the lint gate)
+G8 clippy_lines_left=0 (0 = step deleted)
+G8 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught by floor | no lint step left in CI
+    not ok 4 - every cargo clippy step in CI lints the whole workspace with -D warnings
+
+-- G9 CI clippy narrowed to one package
+G9 applied=1
+G9 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | engine crate lint hole reopens
+    not ok 4 - every cargo clippy step in CI lints the whole workspace with -D warnings
+
+-- G10 CI clippy stops linting test targets
+G10 all_targets_left=0 (0 = flag removed from the clippy step)
+G10 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | unused imports in Rust tests ship
+    not ok 4 - every cargo clippy step in CI lints the whole workspace with -D warnings
+
+-- G11 CI clippy keeps the flags but stops denying warnings
+G11 deny_left=0 (0 = the deny flag removed; the step itself is still present)
+G11 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | clippy becomes advisory, exit 0 on any warning
+    not ok 4 - every cargo clippy step in CI lints the whole workspace with -D warnings
+
+-- N12 CI runs only doc-tests (the pre-review guard let this through)
+N12 applied=1
+N12 [pre-review] exit=0 tests=6 pass=6 fail=0 | expected=green | doc-tests only: 0 of the 198 unit+integration tests run
+N12 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | doc-tests only: 0 of the 198 unit+integration tests run
+    not ok 3 - every cargo test step in CI runs the whole workspace
+
+-- N13 CI filters the run by test name (the pre-review guard let this through)
+N13 applied=1
+N13 [pre-review] exit=0 tests=6 pass=6 fail=0 | expected=green | only tests named expansion run
+N13 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | only tests named expansion run
+    not ok 3 - every cargo test step in CI runs the whole workspace
+
+-- N14 npm test narrows its Rust step to lib targets (the pre-review guard let this through)
+N14 applied=1
+N14 [pre-review] exit=0 tests=6 pass=6 fail=0 | expected=green | integration suites under crates/router stop running in the default gate
+N14 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | integration suites under crates/router stop running in the default gate
+    not ok 2 - no npm script narrows a cargo test run to one package or manifest
+
+-- N15 CI names the guard file without executing it (the pre-review guard let this through)
+N15 applied=1
+N15 [pre-review] exit=0 tests=6 pass=6 fail=0 | expected=green | a passing echo replaces the guard run
+N15 [current] exit=1 tests=6 pass=5 fail=1 | expected=caught | a passing echo replaces the guard run
+    not ok 5 - CI runs this guard, so a re-narrowed gate fails in the gate it guards
+
+-- N16 overreach check: a legitimate non-narrowing flag stays green
+N16 applied=1
+N16 [current] exit=0 tests=6 pass=6 fail=0 | expected=green | runs all 198 tests and reports every red target
+
+-- after cleanup --
+old_guard_copy_left=0
+final modified_tracked=0
+final created=3
+clippy_step_left=1
+test_step_left=1
+guard_step_left=1
+end: 2026-12-04T05:44:18Z
+restore_all modified_tracked=0 created=3
