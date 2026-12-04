@@ -388,6 +388,21 @@ fn select_negotiation_candidate(
 /// a pass that keeps trading the same conflicts would otherwise never end.
 const STEPS_PER_CONNECTION: usize = 6;
 
+/// How many distinct connections a pass leaves unrouted when it stops at its step cap: the one it was about
+/// to take plus the queue, without duplicates (rip-up can queue a connection twice) or ones already routed.
+fn still_queued(
+    current: usize,
+    queue: &VecDeque<usize>,
+    routed: &BTreeSet<ConnectionId>,
+    connections: &[humming_router_algorithms::ratsnest::Connection],
+) -> usize {
+    std::iter::once(current)
+        .chain(queue.iter().copied())
+        .filter(|index| !routed.contains(&connections[*index].id))
+        .collect::<BTreeSet<_>>()
+        .len()
+}
+
 /// The warning a pass records when it hits its step cap with connections still queued, so the unrouted
 /// connections that follow have a stated cause.
 fn step_cap_warning(pass: u32, step_cap: usize, queued: usize) -> humming_router_types::Violation {
@@ -454,8 +469,9 @@ fn route_pass(
     while let Some(index) = queue.pop_front() {
         steps += 1;
         if steps > step_cap {
-            // Rip-up keeps requeuing connections; past the cap the rest stay unrouted, and say why.
-            capped = Some(queue.len() + 1);
+            // Rip-up keeps requeuing connections; past the cap the rest stay unrouted, and say why. The queue
+            // can hold a connection twice, or one routed since it was queued, so count distinct unrouted ones.
+            capped = Some(still_queued(index, &queue, &routed_ids, connections));
             break;
         }
         check_cancelled(callbacks)?;
@@ -821,6 +837,17 @@ pub fn route_and_publish(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_step_cap_counts_each_unrouted_connection_once() {
+        let board = read_dsn(include_str!("../../../../fixtures/router/ratsnest.dsn")).unwrap();
+        let connections = build_ratsnest(&board).unwrap();
+        assert!(connections.len() >= 3);
+        // Connection 1 is queued twice, connection 0 is current and queued again, connection 2 is routed.
+        let queue = std::collections::VecDeque::from(vec![1, 0, 1, 2]);
+        let routed = std::collections::BTreeSet::from([connections[2].id]);
+        assert_eq!(super::still_queued(0, &queue, &routed, &connections), 2);
+    }
+
     #[test]
     fn hitting_the_step_cap_is_reported_as_a_warning_that_does_not_block_publishing() {
         let warning = super::step_cap_warning(2, 12, 3);
@@ -1986,6 +2013,15 @@ mod negotiation_tests {
         assert_eq!(warning.severity, humming_router_types::Severity::Warning);
         assert!(
             warning.description.contains("step cap") && warning.description.contains("pass 2"),
+            "{}",
+            warning.description
+        );
+        // It names exactly the connections the cap left unrouted: here only `b`.
+        assert!(
+            warning.description.ends_with(&format!(
+                "with {} connections still queued",
+                result.unrouted.len()
+            )),
             "{}",
             warning.description
         );
