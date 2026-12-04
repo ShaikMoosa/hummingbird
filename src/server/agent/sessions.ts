@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { HttpError } from '../errors.ts';
 import type { HistoryEntry } from './provider.ts';
 import type { PlanEdit } from './tools.ts';
 
@@ -85,15 +86,15 @@ const globalForSessions = globalThis as typeof globalThis & {
 const sessions = globalForSessions.__imaanAgentSessions ??= new Map<string, AgentSession>();
 
 export function validateTurnMode(mode: string): string {
-  if (!MODES.includes(mode)) throw new Error(`unsupported agent mode: ${mode}`);
+  if (!MODES.includes(mode)) throw new HttpError(400, `unsupported agent mode: ${mode.slice(0, 32)}`);
   return mode;
 }
 
 export function createSession(project: string, mode: string, effort: string): AgentSession {
-  if (!MODES.includes(mode)) throw new Error(`unsupported agent mode: ${mode}`);
-  if (!EFFORTS.includes(effort)) throw new Error(`unsupported agent effort: ${effort}`);
+  if (!MODES.includes(mode)) throw new HttpError(400, `unsupported agent mode: ${mode.slice(0, 32)}`);
+  if (!EFFORTS.includes(effort)) throw new HttpError(400, `unsupported agent effort: ${effort.slice(0, 32)}`);
   pruneSessions(Date.now());
-  if (sessions.size >= MAX_SESSIONS) throw new Error('agent session limit reached');
+  if (sessions.size >= MAX_SESSIONS) throw new HttpError(429, 'agent session limit reached', { retryAfterMs: SESSION_TTL_MS, maxSessions: MAX_SESSIONS });
   const session: AgentSession = {
     id: randomUUID(),
     project,

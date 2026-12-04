@@ -144,6 +144,9 @@ test('redactPaths strips filesystem locations from streamed errors', () => {
   assert.ok(!safe.includes('C:\\Users'), 'windows paths must not reach the browser');
   assert.ok(!safe.includes('/home/dev'), 'posix paths must not reach the browser');
   assert.match(safe, /humming-engine erc failed/);
+  const spaced = redactPaths('kicad-cli not found at C:\\Program Files\\KiCad\\10.0\\bin\\kicad-cli.exe; giving up');
+  assert.doesNotMatch(spaced, /Program|Files|KiCad|kicad-cli\.exe/, 'a directory with a space must not leak its tail');
+  assert.match(spaced, /^kicad-cli not found at \[path\].*giving up$/);
 });
 
 test('a runaway model loop is cut off at the per-turn step cap', async () => {

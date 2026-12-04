@@ -1,3 +1,4 @@
+import { errorResponse } from '@engine/server/errors';
 import { exportProject } from '@engine/server/exports';
 
 export const runtime = 'nodejs';
@@ -15,10 +16,6 @@ export async function GET(request: Request, context: { params: Promise<{ format:
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Export failed';
-    return Response.json(
-      { error: message },
-      { status: message.startsWith('Unknown project') || message.startsWith('Unsupported export') ? 400 : 500 },
-    );
+    return errorResponse(error, 'Export failed');
   }
 }

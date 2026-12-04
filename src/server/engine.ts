@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { engineBinary, repoRoot, runEngine } from '../engine/client.ts';
+import { UnknownProjectError } from './errors.ts';
 import { withProjectLock, writeFileAtomic } from './locks.ts';
 
 export type ProjectId = 'reference';
@@ -55,7 +56,7 @@ export function workspaceRoot(): string {
 }
 
 export function resolveProject(id: string): ProjectWorkspace {
-  if (id !== 'reference') throw new Error(`Unknown project: ${id}`);
+  if (id !== 'reference') throw new UnknownProjectError(id);
   const root = workspaceRoot();
   return {
     id,

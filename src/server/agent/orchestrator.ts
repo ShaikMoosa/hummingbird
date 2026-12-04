@@ -1,4 +1,5 @@
 import { regenerateSchematic, resolveProject, type ProjectWorkspace } from '../engine.ts';
+import { redactPaths } from '../errors.ts';
 import { withProjectLock } from '../locks.ts';
 import { appendAudit } from './audit.ts';
 import { overBudget, readBudgets, wholeSpend, type BudgetCause, type Spend, type TurnBudgets } from './budgets.ts';
@@ -55,11 +56,7 @@ export interface TurnDeps {
 /** An approval runs a write the user already agreed to, so it is not a place to renegotiate model spend. */
 export type ApproveDeps = Pick<TurnDeps, 'regenerateSchematic'>;
 
-export function redactPaths(message: string): string {
-  return message
-    .replace(/[A-Za-z]:[\\/][^\s'"]+/g, '[path]')
-    .replace(/(?:[\\/][\w.-]+){2,}[\\/]*/g, '[path]');
-}
+export { redactPaths };
 
 function safeMessage(error: unknown): string {
   return redactPaths(error instanceof Error ? error.message : String(error)).slice(0, 200);

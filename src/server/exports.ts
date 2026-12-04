@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { repoRoot, runEngine } from '../engine/client.ts';
 import { resolveProject } from './engine.ts';
+import { HttpError } from './errors.ts';
 
 export type ExportFormat = 'kicad' | 'gerbers' | 'bom' | 'cpl' | 'schematic-pdf';
 
@@ -111,7 +112,7 @@ function filesFromDirectory(directory: string) {
 }
 
 export async function exportProject(format: string, projectId: string): Promise<ExportResult> {
-  if (!formats.includes(format as ExportFormat)) throw new Error(`Unsupported export: ${format}`);
+  if (!formats.includes(format as ExportFormat)) throw new HttpError(400, `Unsupported export: ${format.slice(0, 32)}`);
   const { project, plan, catalog } = readPlan(projectId);
 
   if (format === 'bom') {
