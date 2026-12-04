@@ -1,6 +1,7 @@
 use humming_router_engine::pipeline::{route, route_and_publish};
 use humming_router_engine::progress::{RoutingCallbacks, RoutingProgress, RoutingStage};
 use humming_router_io::read_dsn;
+use humming_router_types::StopPolicy;
 use humming_router_types::{Nm, RouterConfig, RouterError, RoutingBoard};
 use std::path::{Path, PathBuf};
 
@@ -125,8 +126,8 @@ fn routing_is_deterministic() {
     assert_eq!(first_callbacks.progress, second_callbacks.progress);
 }
 
-#[test]
-fn routing_runs_a_second_pass_then_stops_on_stagnation() {
+/// The ratsnest fixture squeezed into a 1 mm square outline, so no connection can be routed.
+fn unroutable_board() -> RoutingBoard {
     let mut board = fixture("ratsnest");
     let corners = [
         humming_router_types::Position {
@@ -156,6 +157,12 @@ fn routing_runs_a_second_pass_then_stops_on_stagnation() {
             arc_angle_millideg: None,
         })
         .collect();
+    board
+}
+
+#[test]
+fn routing_runs_a_second_pass_then_stops_on_stagnation() {
+    let board = unroutable_board();
     let config = RouterConfig {
         passes: 5,
         ..RouterConfig::default()
@@ -205,5 +212,66 @@ fn staged_results_are_atomically_published() {
                 .starts_with(".humming-stage-")
         });
     assert!(!staging);
+    let _ = std::fs::remove_dir_all(final_dir);
+}
+
+#[test]
+fn an_incomplete_result_is_refused_and_the_previous_output_survives() {
+    let final_dir = temp_dir("incomplete");
+    route_and_publish(
+        &fixture("ratsnest"),
+        &RouterConfig::default(),
+        &mut Recorder::default(),
+        &final_dir,
+    )
+    .unwrap();
+    let before = std::fs::read(final_dir.join("routed.ses")).unwrap();
+
+    let result = route_and_publish(
+        &unroutable_board(),
+        &RouterConfig::default(),
+        &mut Recorder::default(),
+        &final_dir,
+    );
+    let error = result.unwrap_err();
+    assert!(matches!(error, RouterError::Stopped(_)), "{error}");
+    assert!(
+        error.to_string().contains("nothing was published"),
+        "{error}"
+    );
+    assert_eq!(std::fs::read(final_dir.join("routed.ses")).unwrap(), before);
+    let leftovers = final_dir
+        .parent()
+        .unwrap()
+        .read_dir()
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".humming-stage-")
+        })
+        .count();
+    assert_eq!(leftovers, 0);
+    let _ = std::fs::remove_dir_all(final_dir);
+}
+
+#[test]
+fn best_effort_publishes_an_incomplete_result() {
+    let final_dir = temp_dir("best-effort");
+    let config = RouterConfig {
+        stop_policy: StopPolicy::BestEffort,
+        ..RouterConfig::default()
+    };
+    let result = route_and_publish(
+        &unroutable_board(),
+        &config,
+        &mut Recorder::default(),
+        &final_dir,
+    )
+    .unwrap();
+    assert!(!result.unrouted.is_empty());
+    assert!(final_dir.join("routed.ses").exists());
     let _ = std::fs::remove_dir_all(final_dir);
 }

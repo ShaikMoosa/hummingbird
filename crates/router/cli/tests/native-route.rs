@@ -98,3 +98,51 @@ fn route_native_is_deterministic() {
     let _ = std::fs::remove_dir_all(first);
     let _ = std::fs::remove_dir_all(second);
 }
+
+#[test]
+fn route_native_exits_non_zero_and_keeps_the_previous_output_when_routing_is_incomplete() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let out = temp_dir("incomplete");
+    run(&[
+        "route-native",
+        "--dsn",
+        "fixtures/router/ratsnest.dsn",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    let before = std::fs::read(out.join("routed.ses")).unwrap();
+
+    // The same board squeezed into a 1 mm square outline, so no connection fits.
+    let dsn = std::fs::read_to_string(root.join("fixtures/router/ratsnest.dsn")).unwrap();
+    let squeezed = dsn.replace(
+        "(boundary (path pcb 0 20000 -20000 0 -20000 0 0 20000 0 20000 -20000))",
+        "(boundary (path pcb 0 1000 -1000 0 -1000 0 0 1000 0 1000 -1000))",
+    );
+    assert_ne!(squeezed, dsn, "the fixture's boundary line moved");
+    let unroutable = temp_dir("unroutable").with_extension("dsn");
+    std::fs::write(&unroutable, squeezed).unwrap();
+
+    let output = Command::new(router_binary())
+        .args([
+            "route-native",
+            "--dsn",
+            unroutable.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+        ])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(
+        !output.status.success(),
+        "an incomplete route must fail the command"
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("nothing was published"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(std::fs::read(out.join("routed.ses")).unwrap(), before);
+    let _ = std::fs::remove_dir_all(out);
+    let _ = std::fs::remove_file(unroutable);
+}

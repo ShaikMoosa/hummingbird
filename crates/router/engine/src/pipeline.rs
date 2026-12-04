@@ -17,7 +17,7 @@ use humming_router_algorithms::visibility::build_visibility_graph_on_layer;
 use humming_router_geometry::Point;
 use humming_router_types::{
     ConnectionId, CopperItemId, LayerId, NetId, Nm, Reproducibility, RouteItem, RouterConfig,
-    RouterError, RoutingBoard, RoutingMetrics, RoutingResult, Severity, ViaStackId,
+    RouterError, RoutingBoard, RoutingMetrics, RoutingResult, Severity, StopPolicy, ViaStackId,
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -744,6 +744,31 @@ pub fn route(
     })
 }
 
+/// Whether `result` may be published under `config.stop_policy`. `CompleteOrBudget` refuses a result that
+/// leaves connections unrouted or carries error-severity violations, so a failed run never replaces a good
+/// `routed.ses`; `BestEffort` publishes whatever the router reached.
+pub fn ensure_publishable(
+    config: &RouterConfig,
+    result: &RoutingResult,
+) -> Result<(), RouterError> {
+    if config.stop_policy == StopPolicy::BestEffort {
+        return Ok(());
+    }
+    let errors = result
+        .violations
+        .iter()
+        .filter(|violation| violation.severity == Severity::Error)
+        .count();
+    if result.unrouted.is_empty() && errors == 0 {
+        return Ok(());
+    }
+    Err(RouterError::Stopped(format!(
+        "{} of {} connections unrouted and {errors} error violations; nothing was published",
+        result.unrouted.len(),
+        result.metrics.connections,
+    )))
+}
+
 pub fn route_and_publish(
     board: &RoutingBoard,
     config: &RouterConfig,
@@ -751,6 +776,7 @@ pub fn route_and_publish(
     final_dir: &Path,
 ) -> Result<RoutingResult, RouterError> {
     let mut result = route(board, config, callbacks)?;
+    ensure_publishable(config, &result)?;
     let parent = final_dir.parent().unwrap_or_else(|| Path::new("."));
     let staged = write_staged_result(board, &mut result, parent)
         .map_err(|error| RouterError::Validation(error.to_string()))?;

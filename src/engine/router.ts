@@ -75,6 +75,11 @@ export class NativeRouter {
       await run(python, [bridge, 'export-dsn', pcbPath, dsn]);
       await run(routerBinary, ['route-native', '--dsn', dsn, '--out', routeDir]);
       const metrics = JSON.parse(readFileSync(join(routeDir, 'routing-result.json'), 'utf8'));
+      // The CLI already refuses to publish these under its default stop policy; never import one regardless.
+      const errors = (metrics.violations as Array<{ severity: string }>).filter((v) => v.severity === 'error').length;
+      if (metrics.unrouted.length > 0 || errors > 0) {
+        throw new Error(`Native routing left ${metrics.unrouted.length} connections unrouted and ${errors} error violations`);
+      }
       await run(python, [bridge, 'import-ses', pcbPath, join(routeDir, 'routed.ses'), outPath]);
       const drc = await new KicadEngine().drc(outPath);
       return {
