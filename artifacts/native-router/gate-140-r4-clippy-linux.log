@@ -1,0 +1,16 @@
+     Removed 73 files, 8.8MiB total
+     Removed 55 files, 15.5MiB total
+     Removed 55 files, 3.8MiB total
+     Removed 199 files, 16.5MiB total
+     Removed 73 files, 4.8MiB total
+     Removed 91 files, 5.8MiB total
+     Removed 145 files, 7.8MiB total
+    Checking humming-router-types v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\types)
+    Checking humming-router-io v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\io)
+    Checking humming-router-geometry v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\geometry)
+    Checking humming-router-algorithms v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\algorithms)
+    Checking humming-router-engine v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\engine)
+    Checking humming-router-cli v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\router\cli)
+    Checking humming-engine v0.1.0 (C:\Users\Admin\Documents\hummingpcb\crates\engine)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.62s
+exit=0
