@@ -1,0 +1,17 @@
+# SMO-140 round-5 review follow-up — #[cfg(any())] remains a named limit
+recorded: 2026-12-04T09:48:47.836Z
+harness: scripts/gate-coverage-cfg-proof.mjs, with only the output log name changed for this follow-up
+file padded: crates/router/algorithms/tests/search.rs
+padded_attrs=3  mutation landed=true  file restored byte-identical=true
+
+before padding: router_suite_files=17 router_suite_attrs=175  guard exit=0 pass=15 fail=0  cargo exit=0 passed=3 failed=0
+after padding:  router_suite_files=17 router_suite_attrs=175  guard exit=0 pass=15 fail=0  cargo exit=0 passed=0 failed=0
+tests_that_stopped_running=3  attrs_the_floor_still_counts=175
+
+## what this does and does not prove
+The guard cannot see the padding: file count and #[test] count are unchanged, so it stays green while rustc
+compiles nothing inside each cfg(any()) block. The cargo line is the other half of the claim — the suite
+itself stops running those tests, which is why the floors are stated as reach and the execution proof is the
+`cargo test --workspace` step these rules protect. This is why the padding is a named limit rather than a hole:
+closing it needs macro expansion, and the guard is a text scan by design.
+cfg_any_left=0

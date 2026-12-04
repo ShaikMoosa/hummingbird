@@ -2,7 +2,7 @@
 
 Ticket: [SMO-140](https://linear.app/smoosa/issue/SMO-140/review-h1-npm-test-skips-the-native-router-s-tests).
 Branch `fix/router-test-gate` (merged as `45bd1bf`), hardened further on `fix/gate-coverage-hardening`. Captures below were taken on this machine (Windows, Node 24, Rust 1.100) except `gate-140-ci-run.log` and `gate-140-ci-green.log`, which are ubuntu-latest runner jobs transcribed from the Actions API. The transferable claims are the counts, exit codes and command strings, all of which a reviewer can re-run.
-Five rounds are recorded here: the widening itself, round 2 closing two command-spelling holes an independent review found, round 3 closing the shapes that are not commands at all, [round 4](#round-4-a-review-of-the-round-3-guard-and-the-idioms-that-cannot-fail) closing the platform idioms the round-3 guard passed, and [round 5](#round-5-the-review-of-the-round-4-guard-and-the-shapes-that-are-not-lines) closing the shapes that are not *lines* — folded scalars, continuations, dead `&&` chains, environment-held commands, and a gate workflow that no pull request triggers. Hashes from round 3 onward are **blob ids** and `git show <tree>:<path> | sha256sum`, which reproduce from the commit; the round-1 workflow md5 is a working-copy value that does not, and [why](#the-hash-method-was-wrong) is stated where it is quoted.
+Five rounds are recorded here: the widening itself, round 2 closing two command-spelling holes an independent review found, round 3 closing the shapes that are not commands at all, [round 4](#round-4-a-review-of-the-round-3-guard-and-the-idioms-that-cannot-fail) closing the platform idioms the round-3 guard passed, and [round 5](#round-5-the-review-of-the-round-4-guard-and-the-shapes-that-are-not-lines) closing the shapes that are not *lines* — folded scalars, continuations, dead `&&` chains, environment-held commands, and a gate workflow that no pull request triggers. A [review of round 5](#review-of-round-5-yaml-values-shell-reachability-and-counters-that-could-lie) then closed the remaining YAML-value and shell-reachability holes and replaced the guard's last exact-count snapshot with a floor. Hashes from round 3 onward are **blob ids** and `git show <tree>:<path> | sha256sum`, which reproduce from the commit; the round-1 workflow md5 is a working-copy value that does not, and [why](#the-hash-method-was-wrong) is stated where it is quoted.
 
 ## The defect, in numbers
 
@@ -210,7 +210,7 @@ Three of the nine claims were verified and *not* closed, because closing them me
 
 ## Round 5: the review of the round-4 guard, and the shapes that are not lines
 
-The fresh review of the round-4 rules came back **do not ship**: seven CRITICAL bypasses, two IMPORTANT defects, five documentation claims — and a list of seventeen shapes it confirmed the round-4 guard *does* refuse (tabs in block bodies, `#` between keys, `- name:` inside quotes, flow-style steps, `if:` on the dash line, `--name=x`, `--test=x`, `--quiet test`, `( … )`, `if…fi`, a herestring, `cargo t`, `||   true`, `|| ( exit 0 )`, `cargo test $FLAGS` with the flags in `env:`, `--no-run;` inside `package.json`, and `--test-name-pattern` on the guard step). Every claim was reproduced before anything was written: 36 mutations run against the shipped guard (blob `76d19cc8`, merged as `11ca1903`) in `gate-140-battery-r5-merged.log`, then the same 36 against the round-5 guard in `gate-140-battery-r5.log`.
+The fresh review of the round-4 rules came back **do not ship**: seven CRITICAL bypasses, two IMPORTANT defects, five documentation claims — and a list of seventeen shapes it said the round-4 guard refused. Every claim was reproduced before anything was written: 36 mutations run against the shipped guard (blob `76d19cc8`, merged as `11ca1903`) in `gate-140-battery-r5-merged.log`, then the same 36 against the round-5 guard in `gate-140-battery-r5.log`. One item in that list was wrong: `|| ( exit 0 )` was **not** refused by the round-4 or pre-review round-5 guard. The review-of-round-5 battery measures it as row R15 and closes it; the correction is recorded [below](#corrections-found-by-the-review-of-round-5) rather than left as a false confirmation.
 
 PR #33 was merged while this review was open, on the instruction to merge on the green `benchmark` check and fix forward, so this round is a follow-up branch (`fix/gate-coverage-r5`) rather than a commit added to #33.
 
@@ -295,6 +295,53 @@ YAML 1.2 core reads `True/TRUE/False/FALSE` as booleans while `yes`/`on` remain 
 | "round-3 regressions \| M1, M2, M4, M9" against a 43-row total | the round-4 log contains M1, M2, M4, M7, M8, M9 | the same cell names all six, split by a semicolon; the arithmetic closes as 1 baseline + 21 attacks + 6 regressions + 3 absence + 7 controls + 5 limit rows (L1, L2, L3, L2b, L3b) = 43 |
 | "continue-on-error is rejected … when its value is truthy" (round 4, claim 1's fix) | true only for lowercase `true`: `True`/`TRUE`/`yes` passed (I2) | as of round 5 it is rejected for any casing of `true`/`yes`/`on`; row R8/R8c |
 | the reviewer's own claim that a body containing `; true` masks a failure under `bash -e {0}` | it does not: a prior command aborts the script | the `MASKS` comment now calls those arms belt-and-braces rather than a shell guarantee |
+
+## Review of round 5: YAML values, shell reachability, and counters that could lie
+
+The independent review of `18fcc42` returned **7 CRITICAL, 2 IMPORTANT and 2 MINOR** findings. The confirmed holes were turned into battery rows before the guard changed. The first red run (`gate-140-battery-r5-review-red.log`) had 60 rows and 15 mismatches, including the `if true; then` false positive described below; the final battery has 64 rows and the fixed guard matches every one (`gate-140-battery-r5-review-green.log`). The same 64 rows were then run against the pre-review guard recovered from `18fcc42` and against the shipped round-4 guard recovered from `11ca1903`, so "green before, red after" is measured rather than asserted.
+
+| Review finding | Verdict | What the battery measures |
+| --- | --- | --- |
+| a plain multiline `run:` scalar folds its continuation into the command | **real** | R12 narrows the folded command; R12c hides a pipe in it; both green on the pre-review guard, red now |
+| `if false; then …` never runs a gate, and shell control words can hide a live invocation | **real, with one claim overstated** | R13c/R13d put a dead branch beside an honest gate and are green → red. Replacing the *only* gate with the dead branch was already caught by the absence floor. R13b is the matching `if true` control: the pre-review guard wrongly reported no gate because `then` remained prefixed to the command; it is red → green |
+| `cargo test --workspace &` can finish the step before cargo | **real** | R14 green → red |
+| an arbitrary `||` tail can replace a red gate's status | **real** | R15 (`\|\| (exit 0)`), R15b (`\|\| { true; }`) and R15c (`\|\| sleep 1`) green → red; R15d (`\|\| exit 1`) stays green because it preserves failure |
+| `set +e` lets a later command replace the gate's failing status | **real** | R16 green → red; R16b (`set -e`) stays green |
+| flow-form `env:`, `- env:`, folded env values and `CARGO_BUILD_RUSTFLAGS` evade the block-map scan | **real** | R17/R17c/R21/R21c attack flow maps, R18 attacks a folded env-held command, R19 attacks `CARGO_BUILD_RUSTFLAGS`; their harmless controls stay green |
+| flow-form `defaults.run.shell` evades the shell rule | **real** | R20 green → red; R20b's `bash` default stays green |
+| a provably empty PR path filter makes the workflow unable to run | **real** | A5 (`paths: []`) and A6 (`paths-ignore: ['**']`) green → red |
+| an arbitrary `paths: [no-such-file-xyz.md]` filter is a deterministic never-fire shape | **not supported** | a future PR can add that path, so L4 is a named limit and stays green; only provably empty filters are refused |
+| the guard asserts its own exact test count | **real, MINOR** | `assert.equal(caught.length, 10)` became a floor plus named membership, so adding an honest regression test cannot make the guard fail |
+
+### What changed in the guard
+
+Fifteen tests instead of ten. `parseRunCommands()` now folds a plain multiline scalar as YAML does, including deeper-indented continuation lines. `segments()` strips the shell control words `then`, `do` and `else` before the anchored invocation match, which fixes the live `if true` false positive without weakening the dead-branch rule. `commandDefects()` rejects a backgrounded gate, a non-failure-preserving `||` tail, `set +e`, and a literal `if false`/`if 0` branch; `walkLists()` still owns short-circuit reachability. `envEntries()` reads flow maps, multiline flow maps, `- env:` and folded/literal values, and `ENV_TOOLCHAIN` now includes `CARGO_BUILD_RUSTFLAGS`. `outerKeys()` reads flow-form `defaults.run.shell`. `triggersPullRequest()` refuses `paths: []` and `paths-ignore: ['**']` in flow or block form.
+
+### The review battery: 64 rows, both guards, one mutation each
+
+`scripts/gate-coverage-battery.mjs` is committed, and every row proves the mutation landed and restores the workflow byte-for-byte. The fixed run reports `restore_failures=0` and `workflow_dirty_after_battery=0`.
+
+| Class | Rows | Pre-review `18fcc42` | Fixed guard |
+| --- | --- | --- | --- |
+| original round-5 attacks | 20 | red | red |
+| review-of-round-5 attacks | 17 | 16 **green**; R13 red because replacing the only gate also trips the absence floor | all 17 **red** |
+| original absence rows | 4 | red | red |
+| review absence rows | 2 | **green** | **red** |
+| controls | 17 | 16 green; R13b falsely red | all 17 green |
+| named limits | 3 | green | green |
+| **Total** | **64** | 19 mismatches | **0 mismatches** |
+
+The pre-review log's own counters are `matched_attack=21 matched_control=16 matched_absence=4 matched_limit=3`; the fixed log's are `matched_attack=37 matched_control=17 matched_absence=6 matched_limit=3` with `mismatch_rows=` empty. Against the shipped round-4 guard the same battery has 35 mismatches, which includes the original round-5 holes as well as these review holes.
+
+### Corrections found by the review of round 5
+
+| Claim being corrected | What was measured | The correction |
+| --- | --- | --- |
+| the round-4 review had confirmed `\|\| ( exit 0 )` was refused | the pre-review round-5 guard is green on R15, and the shipped round-4 guard is green on it too | it was a real hole, not a confirmed refusal; R15/R15b/R15c now refuse arbitrary success-producing `\|\|` tails while R15d preserves the failure control |
+| `if false; then cargo test --workspace; fi` silently passes when it replaces the only gate | the absence floor already makes that shape red | the exploitable shape is a dead branch beside an honest gate (R13c), or the same branch split across lines (R13d); both were silent passes before the fix |
+| `paths: [no-such-file-xyz.md]` is provably never triggered | a later PR can add that exact path | L4 is a documented scope limit; A5/A6 are the provably empty filters and are refused |
+| the guard must contain exactly 10 caught defects | that assertion fails when an honest eleventh regression is added | the test now asserts a floor and named memberships, so it checks the rules rather than pinning its own tree |
+| round 5 has 10 guard tests and 151 Node tests | the follow-up adds five guard tests | the guard is 15/15; the fresh full-gate totals are recorded in [the follow-up gates section](#gates-on-the-round-5-review-follow-up-tree) |
 
 ## CI ran the widened gate, and it failed
 
@@ -449,18 +496,37 @@ Two counters came back describing a run that had not happened, and both are corr
 - **§1b and §5 in `gate-140-r5-gates-attempt1.log`**: `exit=signal`, `raw_bytes=0`. `spawnSync('npm', …)` without `shell: true` on Windows is ENOENT (`npm` is `npm.cmd`), and the harness printed `exit=${r.status ?? 'signal'}` while discarding `r.error`. Fixed with `shell: true`, a `spawn_error=` field, and an `EMPTY_CAPTURE` line for any gate whose output is mandatory.
 - **§2 with a warm cache**: exit 0, 0 `Checking` lines. `cargo clippy` had nothing to re-verify, so "clean" there was a statement about the cache. Fixed by cleaning the seven workspace packages before each lint run, which is also how round 4 measured it.
 
+## Gates on the round-5 review follow-up tree
+
+`gate-140-r5-review-gates.log` re-ran the default gates on the review-fix tree over `main@11ca1903`, with fresh captures rather than overwriting the round-5 logs. Every counter names its capture, and the guard/battery are recorded as both working files and blobs.
+
+| Row | Result |
+| --- | --- |
+| `cargo test --workspace` | exit 0 — 34 `test result:` sections (27 `Running` + 7 `Doc-tests`), **198 passed**, 0 failed (`gate-140-r5-review-cargo-test.log`) |
+| `npm test` | exit 0 — same Rust sum plus Node **156 ran: 154 passed, 0 failed, 2 opt-in skipped**; both release-build markers present (`gate-140-r5-review-npmtest.log`) |
+| clippy, host triple, seven packages cleaned | exit 0 — **7 of 7** `Checking humming` lines, 0 warning/error lines (`gate-140-r5-review-clippy-host.log`) |
+| clippy, `x86_64-unknown-linux-gnu`, same seven cleans | exit 0 — 7 of 7, 0 warnings, 0 errors (`gate-140-r5-review-clippy-linux.log`) |
+| `tests/gate-coverage.test.ts` (TAP) | exit 0 — **15 / 15 / 0** (`gate-140-r5-review-gate-coverage.log`) |
+| `tests/workspace-isolation.test.ts` | exit 0 — 9 / 9 / 0 |
+| `tests/native-router-benchmark.test.ts` | exit 0 — 10 / 10 / 0 |
+| strict `tsc` over five files | exit 0 with a 0-byte capture; the log prints the full command |
+| `#[cfg(any())]` limit proof | guard stays 15/15 with 17 files and 175 attributes while the search suite goes **3 passed → 0 passed**; source restored byte-identical (`gate-140-r5-review-cfg-any.log`) |
+| tree state | `cfg_any_left=0`, `untracked_outside_known_dirs=0`; the only tracked modifications are the guard, battery and evidence/READMEs being finalized |
+
+The Node rise from 151/149 to 156/154 is the five new guard tests. The `npm test` release builds were already current, so `npmtest_fresh_builds=0` means the step re-linked the two binaries rather than recompiling them; the two `Finished …release` markers and the exit code are the build evidence.
+
 ## Limits
 
-- The guard is a structural text scan of `.github/workflows/*.yml` — it reads `run:` values, including the body of `run: |` blocks, and each step's `if:`. G7 is written to pass through it: arguments to a third-party action are outside this repository and outside the scan.
+- The guard is a structural text scan of `.github/workflows/*.yml` — it reads `run:` values, including literal/folded block bodies and plain multiline scalars, and each step's `if:`. G7 is written to pass through it: arguments to a third-party action are outside this repository and outside the scan.
 - It reads `.github/workflows/` only. A test step in another location (a `Justfile`, a script under `scripts/`) is not covered, though `scripts.test` is.
 - Lint narrowing inside an npm script is not covered. `scripts.test` is checked for `cargo test` narrowing; if a `lint` script were added as `cargo clippy -p humming-engine`, only CI's own step is guarded. Not fixed here because no such script exists and CI is the merge gate.
-- A gate command held in `env:` **was** a limit until round 5: the guard now scans job and step `env:` maps, rejects toolchain-weakening values (`RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, anything matching `ENV_TOOLCHAIN`), and treats a value that spells a gate command as a command (`GATE_IN_VALUE`). Round-4 row L2 (green) is round-5 row L1/R11 (red). Two env shapes are still invisible: a **cargo alias or wrapper script** (`cargo t -p humming-router-cli` parked in `env.GATE`, row R11b, green by design), and a template that composes at runtime (`run: ${{ inputs.cmd }}`), because resolving it needs GitHub's expression evaluator rather than a text scan. `${{ env.ROUTER_TEST }}` with the file's only test command hidden in it has always been caught by the non-vacuity floor (round-3 L18, round-4 L2b).
+- A gate command held in `env:` **was** a limit until round 5: the guard now scans job and step `env:` maps, rejects toolchain-weakening values (`RUSTFLAGS`, `CARGO_BUILD_RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, anything matching `ENV_TOOLCHAIN`), and treats a value that spells a gate command as a command (`GATE_IN_VALUE`). The review of round 5 widened that scan to flow maps, multiline flow maps, `- env:` and folded/literal values. Round-4 row L2 (green) is round-5 row L1/R11 (red). Two env shapes are still invisible: a **cargo alias or wrapper script** (`cargo t -p humming-router-cli` parked in `env.GATE`, row R11b, green by design), and a template that composes at runtime (`run: ${{ inputs.cmd }}`), because resolving it needs GitHub's expression evaluator rather than a text scan. `${{ env.ROUTER_TEST }}` with the file's only test command hidden in it has always been caught by the non-vacuity floor (round-3 L18, round-4 L2b).
 - The same is true of a `#` inside a quoted string. `executable()` cuts a command at the first ` #` **of each line** so a `-D warnings` written in a comment is not a lint gate, and that cut also means `echo "board #7" && cargo test --workspace --no-run` loses everything after the hash on that line. Round-5 limit row L2 is green on both guards (verified against the shipped guard in `gate-140-r5-l2-probe.log`), and the same hiding without an honest gate command anywhere in the file is red (round-4 row L3b).
 - The `#[test]` floor counts attributes in text. `#[cfg(any())]` placed above each function leaves the counter at 175 while the compiler builds nothing, which round-4 row L1 measures as green on both guards and round 5 re-measures with a committed harness: `scripts/gate-coverage-cfg-proof.mjs` pads every `#[test]` in `crates/router/algorithms/tests/search.rs` (`padded_attrs=3`), and the guard stays green (`exit=0`, `# pass 10`, files 17, attrs 175) while `cargo test -p humming-router-algorithms --test search` goes from `passed=3` to `passed=0` — `tests_that_stopped_running=3`, `attrs_the_floor_still_counts=175`, file restored byte-identical (`gate-140-r5-cfg-any.log`). Rounding that off would need macro expansion, so the floors are stated for what they are: reach, not execution. The gates log's tail records `cfg_any_left=0`, i.e. the tree carries no padding.
 - Pipes are only safe in the two spellings the guard accepts. A step with no `shell:` runs `bash -e {0}`, which does **not** set pipefail, so `cargo test --workspace 2>&1 | tee log` gates nothing; `shell: bash` and an in-body `set -o pipefail` are the two ways it does. The guard rejects a bare `|` otherwise, in workflow steps and in npm scripts alike (rows R5a, R6a; controls C2, C3).
-- `if:` is matched literally. A condition that is never true in practice but is not the token `false` — `if: github.event_name == 'schedule'` on a workflow with no `schedule:` trigger — looks legitimate to `NEVER_RUNS`. Row C13 is the mirror of this: a condition that *can* be true must stay green, so the rule cannot simply reject anything but an unconditional step. Round 5 added `triggersPullRequest()`, which checks that a gate workflow runs on `pull_request` at all (row R7), not that any given `if:` is reachable.
-- Chain liveness is decided by a flat left-to-right walk of `&&`/`||`, which is what bash actually does with a simple list. A gate command nested inside a **compound** construct — `if … then cargo test --workspace; fi`, `$( … )`, a function body — is not walked by `walkLists()`. Those spellings were tested and are refused, but by the invocation rule and the narrowing rules rather than by liveness analysis, so the coverage there is incidental rather than designed.
-- The file is text to the guard, not a syntax tree: no YAML parser is linked, so anchors and aliases (`x:` plus `<<:` merging), multi-document files, and a flow mapping that spans lines are read as written. `if:` and `continue-on-error:` values are matched as strings, which is why casing had to be added by rule (round-5 rows R8–R8d) rather than inherited from a parser.
+- `if:` is matched literally. A condition that is never true in practice but is not the token `false` — `if: github.event_name == 'schedule'` on a workflow with no `schedule:` trigger — looks legitimate to `NEVER_RUNS`. Row C13 is the mirror of this: a condition that *can* be true must stay green, so the rule cannot simply reject anything but an unconditional step. Round 5 added `triggersPullRequest()`, which checks that a gate workflow runs on `pull_request` at all (row R7), not that any given `if:` is reachable. The review of round 5 added refusals for provably empty `paths: []` and `paths-ignore: ['**']` filters (A5/A6). An arbitrary path filter such as `paths: [future-file.md]` remains a named limit (L4), because a future PR can add that path; it narrows scope but is not a deterministic never-fire shape.
+- Chain liveness is decided by a flat left-to-right walk of `&&`/`||`, which is what bash actually does with a simple list. A gate command nested inside a **compound** construct — `if … then cargo test --workspace; fi`, `$( … )`, a function body — is not walked by `walkLists()`. The review of round 5 added a specific refusal for the provably dead `if false`/`if 0` branch (R13c/R13d), but a general compound construct is still covered only by the invocation and narrowing rules rather than by liveness analysis.
+- The file is text to the guard, not a syntax tree: no YAML parser is linked, so anchors and aliases (`x:` plus `<<:` merging), multi-document files, and generic flow-style step maps are read as written. The review of round 5 added the flow forms the guard actually needs — `env: { … }` (including multiline), `- env: { … }`, folded/literal env values and `defaults: { run: { shell: … } }` — but that is not a general YAML parser. `if:` and `continue-on-error:` values are matched as strings, which is why casing had to be added by rule (round-5 rows R8–R8d) rather than inherited from a parser.
 - `if: '0'` and `if: ''` are unverified at runtime. Actions evaluates those to false, and the guard treats both as never-runs, but nobody in this ticket has executed a GitHub Actions job to prove the evaluation — the reviewer said so explicitly, and the claim is stated as text-matching rather than as runtime parity.
 - `--workspace` covers the workspace as Cargo defines it. A crate added outside `members = ["crates/engine", "crates/router/*"]` would not be covered by the gate *or* noticed by the guard.
 - The coverage floor is two floors, not one: 15 test files **and** 150 `#[test]` attributes outside `crates/engine` (measured: 17 files, 175 attributes). Either can be met while the other is not, which is the point — row C14 shows files alone is padding-able, row M10 shows attributes alone is strippable. They are floors on reach, not ceilings on coverage: adding suites raises nothing.
@@ -513,5 +579,13 @@ Two counters came back describing a run that had not happened, and both are corr
 | `gate-140-r5-gates-attempt1.log` | round-5 working tree | the defective first gates run: `npm test exit=signal raw_bytes=0` and the same for `npx tsc`, kept because the ticket is about checks that silently run nothing |
 | `gate-140-r5-gates.log` | round-5 working tree | the corrected battery of commands, with `spawn_error`/empty-capture floors, `cargo clean -p` ×7 before each lint, and `working_bytes`/`blob_bytes`/`blob_obj` labelled separately |
 | `gate-140-r5-cargo-test.log`, `-npmtest.log`, `-clippy-host.log`, `-clippy-linux.log`, `-gate-coverage.log`, `-workspace-isolation.log`, `-native-router-benchmark.log`, `-tsc.log` | round-5 working tree | the raw captures every counter in the table above reads from |
+
+| `gate-140-battery-r5-review-red.log` | round-5 review working tree | the first 60-row review battery: 15 mismatches, including the `if true` false positive that exposed the `then` control-word bug |
+| `gate-140-battery-r5-review-green.log` | round-5 review working tree | the final 64-row battery: 37 attacks, 17 controls, 6 absence rows and 3 named limits, `mismatch_rows=` empty |
+| `gate-140-battery-r5-pre-review.log` | `18fcc42` guard copy | the same 64 rows against the pre-review round-5 guard: 19 mismatches — 17 new attacks, 2 provably empty trigger filters and 1 false-positive control |
+| `gate-140-battery-r5-review-merged.log` | `11ca1903` guard copy | the same 64 rows against the shipped round-4 guard: 35 mismatches, covering both rounds' holes |
+| `gate-140-r5-review-gates.log` | round-5 review working tree | fresh default-gate summary: workspace tests, `npm test`, cleaned clippy on both triples, three guards, strict tsc, tree state and `cfg_any_left=0` |
+| `gate-140-r5-review-cfg-any.log` | round-5 review working tree | the `#[cfg(any())]` limit re-measured against the 15-test guard |
+| `gate-140-r5-review-cargo-test.log`, `-npmtest.log`, `-clippy-host.log`, `-clippy-linux.log`, `-gate-coverage.log`, `-workspace-isolation.log`, `-native-router-benchmark.log`, `-tsc.log` | round-5 review working tree | the raw captures every counter in the follow-up table reads from |
 
 The superseded five-row guard table (tree `693b44f`) is not committed here on purpose: it measured a guard that no longer exists, and a stale log beside a corrected table is how SMO-180's round 2 published two wrong cells.

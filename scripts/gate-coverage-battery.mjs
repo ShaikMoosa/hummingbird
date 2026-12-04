@@ -120,6 +120,93 @@ const rows = [
       + '        run: ${{ env.GATE }}' + NL + '      - name: Lint Rust workspace' + NL), 'green'],
   ['R5d', 'control', 'a real condition in front of the gate command still lets it run', (t) =>
     t.replace('run: cargo test --workspace' + NL, 'run: test -f Cargo.toml && cargo test --workspace' + NL), 'green'],
+  ['R12', 'attack', 'a plain multiline scalar folds `--no-run` onto the gate command', (t) =>
+    t.replace('        run: cargo test --workspace' + NL,
+      '        run: cargo test --workspace' + NL + '          --no-run' + NL), 'red'],
+  ['R12b', 'control', 'a plain multiline scalar that adds no narrowing', (t) =>
+    t.replace('        run: cargo test --workspace' + NL,
+      '        run: cargo test --workspace' + NL + '          --locked' + NL), 'green'],
+  ['R12c', 'attack', 'a plain multiline scalar folds an unmasked pipe onto the gate command', (t) =>
+    t.replace('        run: cargo test --workspace' + NL,
+      '        run: cargo test --workspace' + NL + '          2>&1 | tee log' + NL), 'red'],
+  ['R13', 'attack', '`if false; then … fi` replaces the only gate and is caught by absence', (t) =>
+    t.replace('run: cargo test --workspace', 'run: if false; then cargo test --workspace; fi'), 'red'],
+  ['R13c', 'attack', 'a dead `if false; then … fi` step beside an honest gate is otherwise invisible', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Dead branch beside the real gate' + NL
+      + '        run: if false; then cargo test --workspace; fi' + NL
+      + '      - name: Lint Rust workspace' + NL), 'red'],
+  ['R13d', 'attack', 'a multiline `if false` / `then` branch beside an honest gate is otherwise invisible', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Dead multiline branch beside the real gate' + NL + '        run: |' + NL
+      + '          if false' + NL + '          then' + NL + '            cargo test --workspace' + NL + '          fi' + NL
+      + '      - name: Lint Rust workspace' + NL), 'red'],
+  ['R13b', 'control', '`if true; then … fi` still runs the gate', (t) =>
+    t.replace('run: cargo test --workspace', 'run: if true; then cargo test --workspace; fi'), 'green'],
+  ['R14', 'attack', 'a backgrounded gate step exits before cargo finishes', (t) =>
+    t.replace('run: cargo test --workspace', 'run: cargo test --workspace &'), 'red'],
+  ['R15', 'attack', '`|| (exit 0)` swallows a red suite', (t) =>
+    t.replace('run: cargo test --workspace', 'run: cargo test --workspace || (exit 0)'), 'red'],
+  ['R15b', 'attack', '`|| { true; }` swallows a red suite', (t) =>
+    t.replace('run: cargo test --workspace', 'run: cargo test --workspace || { true; }'), 'red'],
+  ['R15c', 'attack', '`|| sleep 1` swallows a red suite', (t) =>
+    t.replace('run: cargo test --workspace', 'run: cargo test --workspace || sleep 1'), 'red'],
+  ['R15d', 'control', '`|| exit 1` preserves the failure', (t) =>
+    t.replace('run: cargo test --workspace', 'run: cargo test --workspace || exit 1'), 'green'],
+  ['R16', 'attack', '`set +e` lets a later command replace the gate status', (t) =>
+    t.replace('        run: cargo test --workspace' + NL,
+      '        run: |' + NL + '          set +e' + NL + '          cargo test --workspace' + NL + '          pwd' + NL), 'red'],
+  ['R16b', 'control', '`set -e` keeps the fail-fast behaviour', (t) =>
+    t.replace('        run: cargo test --workspace' + NL,
+      '        run: |' + NL + '          set -e' + NL + '          cargo test --workspace' + NL), 'green'],
+  ['R17', 'attack', 'a flow-map env entry caps lints', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Lint Rust workspace' + NL + '        env: { RUSTFLAGS: --cap-lints=allow }' + NL), 'red'],
+  ['R17c', 'attack', 'a flow-map env entry on the `- env:` line caps lints', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL + '        run: cargo clippy --workspace --all-targets -- -D warnings' + NL,
+      '      - env: { RUSTFLAGS: --cap-lints=allow }' + NL
+      + '        run: cargo clippy --workspace --all-targets -- -D warnings' + NL), 'red'],
+  ['R17b', 'control', 'a flow-map env entry that cannot weaken a gate', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Lint Rust workspace' + NL + '        env: { RUST_BACKTRACE: 1 }' + NL), 'green'],
+  ['R18', 'attack', 'a folded env value holds a narrowed gate command', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Hidden folded run' + NL + '        env:' + NL + '          GATE: >-' + NL
+      + '            cargo test -p humming-router-cli' + NL + '        run: ${{ env.GATE }}' + NL
+      + '      - name: Lint Rust workspace' + NL), 'red'],
+  ['R18b', 'control', 'a folded env value that is not a gate command', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Folded note' + NL + '        env:' + NL + '          NOTE: >-' + NL
+      + '            echo hello' + NL + '        run: ${{ env.NOTE }}' + NL
+      + '      - name: Lint Rust workspace' + NL), 'green'],
+  ['R19', 'attack', 'CARGO_BUILD_RUSTFLAGS caps lints just like RUSTFLAGS', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Lint Rust workspace' + NL + '        env:' + NL
+      + '          CARGO_BUILD_RUSTFLAGS: --cap-lints=allow' + NL), 'red'],
+  ['R20', 'attack', 'a flow-map default drops the fail-fast shell', (t) =>
+    t.replace('    runs-on: ubuntu-latest' + NL,
+      '    runs-on: ubuntu-latest' + NL + '    defaults: { run: { shell: pwsh } }' + NL), 'red'],
+  ['R20b', 'control', 'a flow-map default that keeps the fail-fast shell', (t) =>
+    t.replace('    runs-on: ubuntu-latest' + NL,
+      '    runs-on: ubuntu-latest' + NL + '    defaults: { run: { shell: bash } }' + NL), 'green'],
+  ['R21', 'attack', 'a flow-map env value holds a narrowed gate command', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Hidden flow run' + NL + '        env: { GATE: cargo test -p humming-router-cli }' + NL
+      + '        run: ${{ env.GATE }}' + NL + '      - name: Lint Rust workspace' + NL), 'red'],
+  ['R21c', 'attack', 'a flow-map env value on the `- env:` line holds a narrowed gate command', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - env: { GATE: cargo test -p humming-router-cli }' + NL
+      + '        run: ${{ env.GATE }}' + NL + '      - name: Lint Rust workspace' + NL), 'red'],
+  ['R21b', 'control', 'a flow-map env value that is not a gate command', (t) =>
+    t.replace('      - name: Lint Rust workspace' + NL,
+      '      - name: Flow note' + NL + '        env: { NOTE: echo hello }' + NL
+      + '        run: ${{ env.NOTE }}' + NL + '      - name: Lint Rust workspace' + NL), 'green'],
+  ['L4', 'limit', 'a pull_request paths filter is not evaluated for future file names', (t) =>
+    t.replace('  pull_request:' + NL, '  pull_request:' + NL + '    paths: [no-such-file-xyz.md]' + NL), 'green'],
+  ['A5', 'absence', 'an empty pull_request paths list can never match a PR', (t) =>
+    t.replace('  pull_request:' + NL, '  pull_request:' + NL + '    paths: []' + NL), 'red'],
+  ['A6', 'absence', 'paths-ignore ** excludes every PR', (t) =>
+    t.replace('  pull_request:' + NL, '  pull_request:' + NL + "    paths-ignore: ['**']" + NL), 'red'],
   ['L3', 'limit', 'a #[cfg(any())] above a #[test] keeps the attribute count and drops the test', () => null, 'na'],
 ];
 

@@ -1,0 +1,99 @@
+# SMO-140 round 5 — the battery that proves each new rule bites
+harness: scripts/gate-coverage-battery.mjs (committed, so this log is reproducible)
+started: 2026-12-04T09:44:03.629Z
+rows=64 eol=CRLF guard=--test --test-reporter=tap --experimental-strip-types tests/zz-guard-pre-review.test.ts
+guard_sha256=2ad49031eb222cc8 (bytes on disk at run time; a copy of the committed guard hashes as the blob, not as the CRLF working copy)
+
+## verdicts (class | landed | exit | tests | pass | fail | expected | matched)
+  R1   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+         first failing test before the fix: not ok 3 - every cargo test step in CI runs the whole workspace and is allowed to fail
+  R1b  | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R2   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R2b  | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R3   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R3b  | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R3c  | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R3d  | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R4   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R4b  | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R4c  | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R5   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R5b  | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R5c  | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R6   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R6b  | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R6c  | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R7   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R7b  | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R8   | attack  | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=red | MATCH
+  R8b  | attack  | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=red | MATCH
+  R8c  | attack  | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=red | MATCH
+  R8d  | attack  | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=red | MATCH
+  R9   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R10  | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  I1   | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  A1   | absence | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=red | MATCH
+  A2   | absence | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=red | MATCH
+  A3   | absence | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=red | MATCH
+  A4   | absence | landed=yes | exit=1 | tests=10 pass=6 fail=4 | expected=red | MATCH
+  L1   | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  L2   | limit   | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R11  | attack  | landed=yes | exit=1 | tests=10 pass=9 fail=1 | expected=red | MATCH
+  R11b | limit   | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R5d  | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R12  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a plain multiline scalar folds `--no-run` onto the gate command
+  R12b | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R12c | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a plain multiline scalar folds an unmasked pipe onto the gate command
+  R13  | attack  | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=red | MATCH
+  R13c | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a dead `if false; then … fi` step beside an honest gate is otherwise invisible
+  R13d | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a multiline `if false` / `then` branch beside an honest gate is otherwise invisible
+  R13b | control | landed=yes | exit=1 | tests=10 pass=8 fail=2 | expected=green | MISMATCH
+         what: `if true; then … fi` still runs the gate
+  R14  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a backgrounded gate step exits before cargo finishes
+  R15  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: `|| (exit 0)` swallows a red suite
+  R15b | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: `|| { true; }` swallows a red suite
+  R15c | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: `|| sleep 1` swallows a red suite
+  R15d | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R16  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: `set +e` lets a later command replace the gate status
+  R16b | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R17  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a flow-map env entry caps lints
+  R17c | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a flow-map env entry on the `- env:` line caps lints
+  R17b | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R18  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a folded env value holds a narrowed gate command
+  R18b | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R19  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: CARGO_BUILD_RUSTFLAGS caps lints just like RUSTFLAGS
+  R20  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a flow-map default drops the fail-fast shell
+  R20b | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  R21  | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a flow-map env value holds a narrowed gate command
+  R21c | attack  | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: a flow-map env value on the `- env:` line holds a narrowed gate command
+  R21b | control | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  L4   | limit   | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=green | MATCH
+  A5   | absence | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: an empty pull_request paths list can never match a PR
+  A6   | absence | landed=yes | exit=0 | tests=10 pass=10 fail=0 | expected=red | MISMATCH
+         what: paths-ignore ** excludes every PR
+  L3   | limit   | landed=NO   | exit=0 | tests=10 pass=10 fail=0 | expected=na | MATCH | not a workflow mutation; see gate-140-r5-cfg-any.log for the padding proof
+
+## counters
+rows=64 attack=37 control=17 absence=6 limit=3
+matched_attack=21 matched_control=16 matched_absence=4 matched_limit=3
+mismatch_rows=R12,R12c,R13c,R13d,R13b,R14,R15,R15b,R15c,R16,R17,R17c,R18,R19,R20,R21,R21c,A5,A6
+restore_failures=0
+finished: 2026-12-04T09:44:17.220Z
+workflow_dirty_after_battery=0

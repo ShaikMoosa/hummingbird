@@ -1,0 +1,81 @@
+# SMO-140 round-5 review follow-up — fresh default gates
+recorded: 2026-12-04T09:49:40.642Z
+branch: fix/gate-coverage-r5  base: main@11ca1903 (PR #33 merged)  host: win32 x64, Git Bash
+follow-up commit parent: 18fcc42; working-tree review fixes are intentionally uncommitted during this capture.
+every counter below is read from the capture file named on its own line, after ANSI stripping.
+
+## 0. the files these gates ran against
+working_* = bytes on disk (may carry CRLF); blob_* = the committed git object (LF). sha256 truncated to 16 hex.
+tests/gate-coverage.test.ts: tracked=yes working_bytes=45846 working_sha256=4d09e8ed43695ef4 crlf_lines=0 blob_bytes=35848 blob_sha256=2ad49031eb222cc8 blob_obj=e5368f99
+scripts/gate-coverage-battery.mjs: tracked=yes working_bytes=20971 working_sha256=9a688ce4a410cc76 crlf_lines=0 blob_bytes=13875 blob_sha256=644abc2cb4c51520 blob_obj=44d5d13f
+scripts/gate-coverage-cfg-proof.mjs: tracked=yes working_bytes=4627 working_sha256=d79f657b3a0200ec crlf_lines=0 blob_bytes=4627 blob_sha256=d79f657b3a0200ec blob_obj=4688e6f3
+package.json: tracked=yes working_bytes=1191 working_sha256=8fe7e7b542070fe8 crlf_lines=32 blob_bytes=1159 blob_sha256=ff68cc5ae47b49db blob_obj=c4f474e7
+.github/workflows/native-router-benchmark.yml: tracked=yes working_bytes=1333 working_sha256=e2188282af8802e5 crlf_lines=39 blob_bytes=1294 blob_sha256=cd4f870a6f918df9 blob_obj=2eb2709a
+
+## 1. cargo test --workspace
+cargo test --workspace exit=0 capture=gate-140-r5-review-cargo-test.log raw_bytes=20618 stripped_sha256=d9dcc545987b060f
+cargo: rust_test_result_sections=34 passed=198 failed=0
+cargo: clippy_checking_lines=0 doc_test_sections=7
+cargo: node_spec_ran=-1 node_spec_pass=-1 node_spec_fail=-1 node_spec_skipped=-1
+
+## 1b. npm test
+npm test exit=0 capture=gate-140-r5-review-npmtest.log raw_bytes=32409 stripped_sha256=b49b37294df02080
+npmtest: rust_test_result_sections=34 passed=198 failed=0
+npmtest: clippy_checking_lines=0 doc_test_sections=7
+npmtest: node_spec_ran=156 node_spec_pass=154 node_spec_fail=0 node_spec_skipped=2
+npmtest_build_markers=2
+npmtest_fresh_builds=0 (0 means both release binaries were already current, so npm test re-linked rather than rebuilt)
+
+## 2. cargo clippy --workspace --all-targets -- -D warnings, host triple
+caches cleared first (cargo clean -p <each of 7 workspace packages>) exit=0
+clippy host exit=0 capture=gate-140-r5-review-clippy-host.log raw_bytes=761 stripped_sha256=e854f80cc0523886
+clippy_host_warning_or_error_lines=0
+clippy_host_checking_lines=7 of 7 packages
+
+## 3. cargo clippy --workspace --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+caches cleared first (cargo clean -p <each of 7> --target x86_64-unknown-linux-gnu) exit=0
+clippy linux exit=0 capture=gate-140-r5-review-clippy-linux.log raw_bytes=761 stripped_sha256=f9717d793ca1a809
+clippy_linux_checking_lines=7 of 7 packages
+clippy_linux_warning_or_error_lines=0
+
+## 4. the guards, one process each
+node --test tests/gate-coverage.test.ts exit=0 capture=gate-140-r5-review-gate-coverage.log raw_bytes=3200 stripped_sha256=b7c0f90cb4b09851
+gate-coverage: tap tests=15 pass=15 fail=0
+node --test tests/workspace-isolation.test.ts exit=0 capture=gate-140-r5-review-workspace-isolation.log raw_bytes=1917 stripped_sha256=5fcc37fcb3bccc64
+workspace-isolation: tap tests=9 pass=9 fail=0
+node --test tests/native-router-benchmark.test.ts exit=0 capture=gate-140-r5-review-native-router-benchmark.log raw_bytes=2006 stripped_sha256=81fd35e7664825d5
+native-router-benchmark: tap tests=10 pass=10 fail=0
+
+## 5. strict tsc over the hand-checked files
+$ npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler src/server/engine.ts tests/workspace-isolation.test.ts tests/jobs.test.ts tests/gate-coverage.test.ts src/engine/router.ts
+tsc --noEmit --strict exit=0 capture=gate-140-r5-review-tsc.log raw_bytes=0 stripped_sha256=e3b0c44298fc1c14
+tsc --noEmit --strict empty capture is the success shape for this program; the exit code is the result
+tsc_output_lines=0
+
+## 6. tree state after every run
+git_status_lines=22
+   M README.md
+   M apps/web/README.md
+   M artifacts/native-router/gate-coverage-evidence.md
+   M scripts/gate-coverage-battery.mjs
+   M tests/gate-coverage.test.ts
+  ?? .qoder/
+  ?? artifacts/native-router/gate-140-battery-r5-pre-review.log
+  ?? artifacts/native-router/gate-140-battery-r5-review-green.log
+  ?? artifacts/native-router/gate-140-battery-r5-review-merged.log
+  ?? artifacts/native-router/gate-140-battery-r5-review-red.log
+  ?? artifacts/native-router/gate-140-r5-review-cargo-test.log
+  ?? artifacts/native-router/gate-140-r5-review-cfg-any.log
+  ?? artifacts/native-router/gate-140-r5-review-clippy-host.log
+  ?? artifacts/native-router/gate-140-r5-review-clippy-linux.log
+  ?? artifacts/native-router/gate-140-r5-review-gate-coverage.log
+  ?? artifacts/native-router/gate-140-r5-review-gates.log
+  ?? artifacts/native-router/gate-140-r5-review-native-router-benchmark.log
+  ?? artifacts/native-router/gate-140-r5-review-npmtest.log
+  ?? artifacts/native-router/gate-140-r5-review-tsc.log
+  ?? artifacts/native-router/gate-140-r5-review-workspace-isolation.log
+  ?? docs/reviews/
+  ?? research/
+untracked_outside_known_dirs=0
+cfg_any_left=0
+finished: 2026-12-04T09:51:27.290Z
