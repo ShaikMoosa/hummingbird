@@ -42,8 +42,39 @@ export function clientMessage(fallback: string, error: unknown): string {
   return detail ? `${fallback}: ${detail}` : fallback;
 }
 
-/** Parse a request body that must be a JSON object; anything else is the client's error, not ours. */
+/** Extra origins allowed to call the API, e.g. behind a proxy: `HUM_ALLOWED_ORIGINS=https://pcb.example.com`. */
+function allowedOrigins(request: Request): Set<string> {
+  const extra = (process.env.HUM_ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return new Set([new URL(request.url).origin, ...extra]);
+}
+
+/**
+ * Refuse cross-site requests to the routes that start KiCad builds, rewrite files or spend model budget.
+ * Any web page can send a `text/plain` POST to localhost without a CORS preflight; requiring JSON forces a
+ * preflight this server never grants. A browser also names the page's origin, which must be this server's.
+ * Requests with no `Origin` (curl, scripts on the machine) are allowed. This is not authentication: add
+ * that before exposing the app beyond localhost.
+ */
+export function assertSameOriginJson(request: Request): void {
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!/^application\/json\b/i.test(contentType.trim())) {
+    throw new HttpError(415, 'Content-Type must be application/json');
+  }
+  const origin = request.headers.get('origin');
+  if (origin !== null && !allowedOrigins(request).has(origin)) {
+    throw new HttpError(403, 'Cross-origin requests are not allowed');
+  }
+}
+
+/**
+ * Parse a request body that must be a JSON object; anything else is the client's error, not ours. Checks
+ * `assertSameOriginJson` first, so every route that reads a body is covered.
+ */
 export async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+  assertSameOriginJson(request);
   let body: unknown;
   try {
     body = await request.json();
