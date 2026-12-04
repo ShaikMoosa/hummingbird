@@ -264,6 +264,23 @@ that trips either counter. The counter earned its keep while it was being writte
 is the re-run after that document was committed, so its own rows report `created_files=0` and `modified_tracked=0`
 twenty times over, and its header shows the tree it measured.
 
+### Measurement defects found by the measurement scripts
+
+Three of these round-3 captures were wrong before they were right, and each fix is in the script, not the tree:
+
+- **The integration comparison read the wrong column.** The first version built its before/after table with
+  `paste … | cut -d' ' -f3`, which selected the path from the `AFTER` line rather than its hash. Every row came out
+  `CHANGED` and `unrouted.kicad_pcb` came out `CREATED-IN-REPO`: a clean run reported as a leak. The committed log
+  derives the table from the `BEFORE`/`AFTER` lines by field position, which is why its rows read `UNCHANGED`.
+- **The `tsc` capture appended to its own previous output.** Its header lines lacked a redirect, so the file began
+  with the tail of an earlier run. The committed capture is a single fresh run carrying the command, the tree and the
+  exit code.
+- **The 20-run loop flagged its own author.** The `dirty_runs=1/20` pass above was this document being edited while
+  the loop ran; the committed numbers come from the re-run.
+
+The pattern behind all three is the defect this ticket is about: a derived claim that was not re-read from the
+output it summarizes.
+
 ## Limits, stated plainly
 
 - The `benchmark` CI check runs `cargo build/test -p humming-router-cli`, the benchmark gate, and
