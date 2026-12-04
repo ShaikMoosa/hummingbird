@@ -42,7 +42,7 @@ describe('editor engine state', () => {
         components: 19,
         nets: 17,
         erc: { errors: 0, warnings: 36, violations: [] },
-        previewUrl: '/reference/schematic.svg?v=2',
+        previewUrl: '/api/previews/schematic.svg?project=reference&v=2',
       })
     }))
     const { result } = renderHook(() => useEditor(), { wrapper })

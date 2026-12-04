@@ -39,18 +39,20 @@ describe('editor engine commands', () => {
         components: 19,
         nets: 17,
         erc: { errors: 0, warnings: 0, violations: [] },
-        previewUrl: '/reference/schematic.svg?v=2',
+        previewUrl: '/api/previews/schematic.svg?project=reference&v=2',
       })
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<EditorShell projectId="reference" />)
 
+    expect(screen.getByRole('img', { name: /schematic/i })).toHaveAttribute('src', '/api/previews/schematic.svg?project=reference&v=0')
+
     await user.click(screen.getByRole('button', { name: /Commands/ }))
     await user.click(await screen.findByRole('option', { name: 'Regenerate schematic' }))
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/schematic/regenerate', expect.objectContaining({ method: 'POST' })))
-    await waitFor(() => expect(screen.getByRole('img', { name: /schematic/i })).toHaveAttribute('src', '/reference/schematic.svg?v=1'))
+    await waitFor(() => expect(screen.getByRole('img', { name: /schematic/i })).toHaveAttribute('src', '/api/previews/schematic.svg?project=reference&v=1'))
   })
 
   it('starts a build and route job from the command palette', async () => {
@@ -103,13 +105,17 @@ describe('editor engine commands', () => {
     render(<EditorShell projectId="reference" />)
 
     await user.click(screen.getByRole('tab', { name: 'PCB' }))
-    expect(screen.getByRole('img', { name: 'PCB front' })).toHaveAttribute('src', '/reference/pcb-front.svg?v=0')
+    expect(screen.getByRole('img', { name: 'PCB front' })).toHaveAttribute('src', '/api/previews/pcb-front.svg?project=reference&v=0')
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('img', { name: 'PCB back' })).toHaveAttribute('src', '/api/previews/pcb-back.svg?project=reference&v=0')
 
     await user.click(screen.getByRole('button', { name: /Commands/ }))
     await user.click(await screen.findByRole('option', { name: 'Build and route board' }))
 
     expect(await screen.findByText('DRC 0')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'PCB front' })).toHaveAttribute('src', '/reference/pcb-front.svg?v=1')
+    expect(screen.getByRole('img', { name: 'PCB back' })).toHaveAttribute('src', '/api/previews/pcb-back.svg?project=reference&v=1')
+    await user.click(screen.getByRole('button', { name: 'Front' }))
+    expect(screen.getByRole('img', { name: 'PCB front' })).toHaveAttribute('src', '/api/previews/pcb-front.svg?project=reference&v=1')
   })
 
   it('shows a DRC API failure in the status bar', async () => {

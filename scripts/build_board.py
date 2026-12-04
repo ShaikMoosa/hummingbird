@@ -7,6 +7,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 import pcbnew
 
 DEBUG = bool(os.environ.get("HUM_DEBUG"))
@@ -29,10 +30,8 @@ def layer_set(kind: str) -> pcbnew.LSET:
     return ls
 
 
-def main() -> None:
-    plan = json.load(open(sys.argv[1], encoding="utf-8"))
-    template = sys.argv[2]
-    out = sys.argv[3]
+def build(plan_path: str, template: str, out: str) -> None:
+    plan = json.load(open(plan_path, encoding="utf-8"))
     board = pcbnew.LoadBoard(template)
     debug("template loaded")
 
@@ -88,6 +87,15 @@ def main() -> None:
                 pad_counts[pad["net"]] = pad_counts.get(pad["net"], 0) + 1
     unrouted_nets = sum(1 for count in pad_counts.values() if count > 1)
     print(json.dumps({"components": len(plan["components"]), "nets": len(plan["nets"]), "unconnected": unrouted_nets}))
+
+
+def main() -> None:
+    # KiCad creates project sidecars beside the board it loads, even before saving an output.
+    with tempfile.TemporaryDirectory(prefix="humming-template-") as directory:
+        template = os.path.join(directory, "template.kicad_pcb")
+        with open(sys.argv[2], "rb") as source, open(template, "wb") as target:
+            target.write(source.read())
+        build(sys.argv[1], template, sys.argv[3])
 
 
 if __name__ == "__main__":

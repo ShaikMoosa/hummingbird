@@ -38,7 +38,9 @@ Imaan drives a server-only agent over the engine API; write actions require expl
 
 ## Engine API
 
-The browser talks only to server-only App Router routes. Project IDs are allowlisted and all filesystem paths are fixed on the server.
+The browser talks only to server-only App Router routes. Project IDs and preview asset names are allowlisted and all filesystem paths are fixed on the server.
+
+Runtime plans, boards and previews live in the ignored `.hummingpcb/` directory, seeded once from the shipped reference files. For a read-only checkout or deployment, set `HUM_WORKSPACE_DIR` to an absolute, persistent writable directory outside the application files. Existing workspace edits are never replaced by the seeds. Previews are served through the API with `Cache-Control: no-store`, not written into the application's public directory. Check, export and preview readers share the same per-project mutex as regeneration, builds and approved edits. Run one application process per workspace; this mutex does not coordinate separate server processes.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
@@ -47,6 +49,7 @@ The browser talks only to server-only App Router routes. Project IDs are allowli
 | POST | `/api/checks/drc` | Live PCB DRC |
 | POST | `/api/schematic/regenerate` | Rebuild schematic and refresh SVG |
 | GET | `/api/exports/:format` | KiCad ZIP, manufacturing ZIP, BOM, CPL, PDF |
+| GET | `/api/previews/:asset` | Current workspace schematic/PCB SVG or board GLB |
 | POST | `/api/jobs/build` | Start or reuse the active build → route → verify job |
 | GET | `/api/jobs/:id` | Poll job stage and result |
 | POST | `/api/agent/session` | Create an allowlisted agent session (400 on unknown mode/effort, 429 when full) |
