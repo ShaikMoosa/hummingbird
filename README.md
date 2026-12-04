@@ -90,8 +90,9 @@ its own process — a reader in another file can be handed half-written JSON. Ca
 sets `HUM_TEST_WORKSPACE`, and removes the copy on cleanup, so `resolveProject` points at the private plan and the
 tracked fixture stays read-only. The override is test-only: production leaves it unset and resolves against the
 repository root, and a relative value is ignored rather than resolved against the process cwd.
-`tests/workspace-isolation.test.ts` guards all of it, including that the workspace-writing test files never name the
-tracked fixture.
+`tests/workspace-isolation.test.ts` guards all of it. Its wiring test scans `tests/*.test.ts` for the
+workspace-writing entry points and fails any file that calls one without claiming a private copy, so a new writer is
+caught by the suite rather than by review; it also forbids a writer from naming the tracked fixture at all.
 
 Lint the workspace with:
 
@@ -120,6 +121,6 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Autorouter stress verification: 6 consecutive full pipelines at **0 DRC errors / 0 unconnected**
 - [x] Browser verification: desktop + 430px narrow, forced-failure recovery, no console errors
 - [x] Imaan LLM agent replacing the scripted plan: server-only provider adapter, approval-gated engine tools, streamed editor (SMO-110)
-- [x] Shared-plan fixture race removed (SMO-180): every workspace-writing test file claims a private copy of the reference workspace, so `fixtures/reference-plan.json` and the published board files stay read-only to tests — 20 consecutive default-parallel runs at **0 failures / 0 tracked-fixture writes**, the real build/route job passing inside its own workspace with **all tracked files byte-identical**, and **140 Node tests passed, 0 failed** (2026-12-04)
+- [x] Shared-plan fixture race removed (SMO-180): every workspace-writing test file claims a private copy of the reference workspace, and the guard that enforces it discovers the writers by scanning `tests/` instead of listing them, so `fixtures/reference-plan.json` and the published board files stay read-only to tests — 20 consecutive default-parallel runs at **0 failures / 0 tracked-fixture writes / 0 files created in the repository**, the real build/route job passing inside its own workspace with **all tracked files byte-identical**, and **141 Node tests passed, 0 failed** (2026-12-04)
 
 Browser evidence is saved in `artifacts/editor-integration/`.
