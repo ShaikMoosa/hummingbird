@@ -7,8 +7,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { Box, Layers3, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useEditor } from '../editor-provider'
 
 export function ModelStage({ mode }: { mode: '3d' | 'mech' }) {
+  const { state } = useEditor()
   const mountRef = useRef<HTMLDivElement>(null)
   const [exploded, setExploded] = useState(false)
   const [shading, setShading] = useState<'engineering' | 'assembly' | 'render'>('assembly')
@@ -41,7 +43,7 @@ export function ModelStage({ mode }: { mode: '3d' | 'mech' }) {
 
     let model: THREE.Group | null = null
     const loader = new GLTFLoader()
-    loader.load('/reference/board.glb', (gltf) => {
+    loader.load(`/api/previews/board.glb?project=reference&v=${state.previewRevision}`, (gltf) => {
       model = gltf.scene
       const box = new THREE.Box3().setFromObject(model)
       const size = box.getSize(new THREE.Vector3())
@@ -84,7 +86,7 @@ export function ModelStage({ mode }: { mode: '3d' | 'mech' }) {
       renderer.dispose()
       mount.removeChild(renderer.domElement)
     }
-  }, [exploded, shading])
+  }, [exploded, shading, state.previewRevision])
 
   return (
     <section className="relative h-full bg-stage-3d-rim" aria-label={mode === '3d' ? '3D board' : 'Product assembly'}>

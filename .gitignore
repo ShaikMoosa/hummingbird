@@ -1,5 +1,6 @@
 artifacts/imaan-agent/audit.jsonl
 node_modules/
+.hummingpcb/
 *.log
 !artifacts/native-router/*.log
 !artifacts/imaan-agent/*.log

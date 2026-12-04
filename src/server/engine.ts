@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { engineBinary, repoRoot, runEngine } from '../engine/client.ts';
-import { UnknownProjectError } from './errors.ts';
+import { HttpError, UnknownProjectError } from './errors.ts';
 import { withProjectLock, writeFileAtomic } from './locks.ts';
 import { cropSvgToDrawing } from './svg.ts';
 
@@ -45,20 +45,40 @@ export interface SchematicRegenerationResult {
   previewUrl: string;
 }
 
-/**
- * Test-only redirect for the reference workspace. A plan write truncates its file before refilling it, so
- * two test processes sharing `fixtures/reference-plan.json` can hand a reader half-written JSON. Each writer
- * claims a private copy instead. Only an absolute override is honoured, so a stray value can never resolve
- * against the process cwd; production leaves it unset and keeps using the repository root.
- */
+const PREVIEW_TYPES = new Map([
+  ['schematic.svg', 'image/svg+xml'],
+  ['pcb-front.svg', 'image/svg+xml'],
+  ['pcb-back.svg', 'image/svg+xml'],
+  ['board.glb', 'model/gltf-binary'],
+]);
+
 export function workspaceRoot(): string {
-  const override = process.env.HUM_TEST_WORKSPACE;
-  return override && isAbsolute(override) ? override : repoRoot;
+  const testRoot = process.env.HUM_TEST_WORKSPACE;
+  if (testRoot && isAbsolute(testRoot)) return testRoot;
+  const root = process.env.HUM_WORKSPACE_DIR;
+  if (root && !isAbsolute(root)) throw new Error('HUM_WORKSPACE_DIR must be an absolute path');
+  return root || join(repoRoot, '.hummingpcb');
 }
 
 export function resolveProject(id: string): ProjectWorkspace {
   if (id !== 'reference') throw new UnknownProjectError(id);
   const root = workspaceRoot();
+  const initialized = join(root, '.reference-ready');
+  if (!existsSync(/* turbopackIgnore: true */ initialized)) {
+    const seeds = [
+      join('fixtures', 'reference-plan.json'),
+      ...['design.kicad_sch', 'routed.kicad_pcb', 'routed.kicad_pro'].map((name) => join('artifacts', id, name)),
+      ...[...PREVIEW_TYPES.keys()].map((name) => join('apps', 'web', 'public', id, name)),
+    ];
+    // Seeding finishes before any async operation uses the workspace; missing outputs are never reseeded later.
+    for (const path of seeds) {
+      const target = join(root, path);
+      if (existsSync(/* turbopackIgnore: true */ target)) continue;
+      mkdirSync(/* turbopackIgnore: true */ dirname(target), { recursive: true });
+      writeFileSync(/* turbopackIgnore: true */ target, readFileSync(/* turbopackIgnore: true */ join(repoRoot, path)), { flag: 'wx', mode: 0o600 });
+    }
+    writeFileAtomic(initialized, 'ready\n');
+  }
   return {
     id,
     planPath: join(root, 'fixtures', 'reference-plan.json'),
@@ -70,6 +90,10 @@ export function resolveProject(id: string): ProjectWorkspace {
 
 export async function getEngineStatus(id: string): Promise<EngineStatus> {
   const project = resolveProject(id);
+  return withProjectLock(project.id, () => getEngineStatusUnlocked(project));
+}
+
+async function getEngineStatusUnlocked(project: ProjectWorkspace): Promise<EngineStatus> {
   const engine = { available: existsSync(engineBinary) };
   let kicad = { available: false, version: null as string | null };
   if (engine.available) {
@@ -93,11 +117,22 @@ export async function getEngineStatus(id: string): Promise<EngineStatus> {
 }
 
 export function runErc(project: ProjectWorkspace) {
-  return runEngine<ErcResult>(['schematic-erc', '--schematic', project.schematicPath]);
+  return withProjectLock(project.id, () => runEngine<ErcResult>(['schematic-erc', '--schematic', project.schematicPath]));
 }
 
 export function runDrc(project: ProjectWorkspace) {
-  return runEngine<DrcResult>(['drc', '--pcb', project.pcbPath]);
+  return withProjectLock(project.id, () => runEngine<DrcResult>(['drc', '--pcb', project.pcbPath]));
+}
+
+export async function readPreview(projectId: string, name: string) {
+  const contentType = PREVIEW_TYPES.get(name);
+  if (!contentType) throw new HttpError(404, 'Unknown preview');
+  const project = resolveProject(projectId);
+  const path = join(workspaceRoot(), 'apps', 'web', 'public', project.id, name);
+  return withProjectLock(project.id, async () => ({
+    body: readFileSync(/* turbopackIgnore: true */ path),
+    contentType,
+  }));
 }
 
 const PCB_PREVIEWS = [
@@ -116,7 +151,7 @@ export async function renderPcbPreviews(pcbPath: string, stagingDir: string, sig
       '--pcb',
       pcbPath,
       '--out',
-      join(stagingDir, preview.name),
+      join(/* turbopackIgnore: true */ stagingDir, preview.name),
       '--layers',
       preview.layers,
       ...(preview.mirror ? ['--mirror'] : []),
@@ -130,7 +165,7 @@ export function publishPcbPreviews(stagingDir: string): void {
   // The exporter used to write here directly and created the folder; a rename needs it to exist already.
   mkdirSync(/* turbopackIgnore: true */ previewDir, { recursive: true });
   for (const preview of PCB_PREVIEWS) {
-    renameSync(/* turbopackIgnore: true */ join(stagingDir, preview.name), join(previewDir, preview.name));
+    renameSync(/* turbopackIgnore: true */ join(/* turbopackIgnore: true */ stagingDir, preview.name), join(previewDir, preview.name));
   }
 }
 
@@ -161,6 +196,6 @@ async function regenerateSchematicUnlocked(project: ProjectWorkspace): Promise<S
     components: build.components,
     nets: build.nets,
     erc,
-    previewUrl: `/reference/schematic.svg?v=${Date.now()}`,
+    previewUrl: `/api/previews/schematic.svg?project=${project.id}&v=${Date.now()}`,
   };
 }

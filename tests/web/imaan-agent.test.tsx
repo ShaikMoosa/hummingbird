@@ -65,7 +65,7 @@ describe('Imaan agent streaming', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/agent/approve', expect.objectContaining({ method: 'POST' })))
     expect(await screen.findByText(/Plan applied/)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /schematic/i })).toHaveAttribute('src', '/reference/schematic.svg?v=1')
+    expect(screen.getByRole('img', { name: /schematic/i })).toHaveAttribute('src', '/api/previews/schematic.svg?project=reference&v=1')
     expect(pollCount).toBeGreaterThan(1)
   })
 

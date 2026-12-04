@@ -11,7 +11,7 @@ import {
   type ProjectWorkspace,
 } from '../engine.ts';
 import { startBuildJob } from '../jobs.ts';
-import { writeFileAtomic } from '../locks.ts';
+import { withProjectLock, writeFileAtomic } from '../locks.ts';
 
 export type PlanEdit =
   | { op: 'set_value'; ref: string; value: string }
@@ -370,7 +370,7 @@ export async function executeReadTool(name: string, args: Record<string, unknown
       const catalog = await PartsCatalog.fromFile(join(repoRoot, 'fixtures', 'parts.json'));
       return catalog.search(String(args.query), typeof args.limit === 'number' ? args.limit : 20);
     }
-    case 'plan_read': return readPlan(project);
+    case 'plan_read': return withProjectLock(project.id, async () => readPlan(project));
     case 'run_erc': return runErc(project);
     case 'run_drc': return runDrc(project);
     default: throw new Error(`not a read tool: ${name}`);

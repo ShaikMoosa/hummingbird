@@ -8,6 +8,7 @@ import { regenerateSchematic, resolveProject } from '../src/server/engine.ts';
 import { applyPlanEdits, backupPlan } from '../src/server/agent/tools.ts';
 
 const SHARED_PLAN = join(repoRoot, 'fixtures', 'reference-plan.json');
+const RUNTIME_PLAN = join(repoRoot, '.hummingpcb', 'fixtures', 'reference-plan.json');
 const ENV_NAME = 'HUM_TEST_WORKSPACE';
 
 /** The tracked files the write tests below can reach if the seam stops working: the plan, and what the engine step writes. */
@@ -56,10 +57,10 @@ function withWorkspace<T>(root: string, body: () => T): T {
   }
 }
 
-test('without an override the project resolves against the repository', () => {
+test('without an override the project resolves into the ignored runtime workspace', () => {
   delete process.env[ENV_NAME];
   const project = resolveProject('reference');
-  assert.equal(project.planPath, SHARED_PLAN);
+  assert.equal(project.planPath, RUNTIME_PLAN);
   assert.ok(isAbsolute(project.schematicPath));
   assert.ok(project.schematicPath.startsWith(repoRoot));
   assert.ok(project.outputDir.startsWith(repoRoot));
@@ -82,7 +83,7 @@ test('a relative or empty override is ignored rather than resolved against the c
   try {
     for (const value of ['fixtures-only', '.', '']) {
       process.env[ENV_NAME] = value;
-      assert.equal(resolveProject('reference').planPath, SHARED_PLAN, `${JSON.stringify(value)} must not redirect`);
+      assert.equal(resolveProject('reference').planPath, RUNTIME_PLAN, `${JSON.stringify(value)} must not redirect`);
     }
   } finally {
     if (previous === undefined) delete process.env[ENV_NAME];

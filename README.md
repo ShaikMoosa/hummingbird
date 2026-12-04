@@ -92,7 +92,7 @@ HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
 A test file that writes the plan, the board, or the previews must claim a private copy of the reference workspace first. `writeFileSync` truncates the plan before refilling it, and `node --test` runs each file in its own process, so a reader in another file can be handed half-written JSON.
 
 - Call `createIsolatedWorkspace()` from `tests/helpers/isolated-workspace.ts` at module load. It copies `fixtures/reference-plan.json` into a temp directory, sets `HUM_TEST_WORKSPACE`, and removes the copy on cleanup.
-- `HUM_TEST_WORKSPACE` is test-only. Production leaves it unset and resolves against the repository root; a relative value is ignored.
+- `HUM_TEST_WORKSPACE` is test-only; a relative value is ignored. Production uses the ignored `.hummingpcb/` runtime workspace, or the absolute directory set in `HUM_WORKSPACE_DIR`. Reference files are copied once on first use; subsequent requests and restarts preserve workspace edits.
 - `tests/workspace-isolation.test.ts` enforces this. It scans `tests/*.test.ts` for workspace-writing calls and fails any file that makes one without claiming a private copy, or that names the tracked fixture.
 
 ### Lint

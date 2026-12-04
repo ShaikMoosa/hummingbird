@@ -15,7 +15,7 @@ export function PcbStage() {
       </div>
       <div className="absolute inset-0 grid place-items-center p-10">
         <img
-          src={`${back ? '/reference/pcb-back.svg' : '/reference/pcb-front.svg'}?v=${state.previewRevision}`}
+          src={`${back ? '/api/previews/pcb-back.svg' : '/api/previews/pcb-front.svg'}?project=reference&v=${state.previewRevision}`}
           alt={back ? 'PCB back' : 'PCB front'}
           className="max-h-full max-w-full select-none object-contain transition-transform duration-150 ease-out-soft"
           style={{ transform: `scale(${state.zoom / 100})` }}

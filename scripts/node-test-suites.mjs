@@ -23,6 +23,7 @@ export const SUITES = {
     'locks',
     'parts',
     'process',
+    'runtime-workspace',
     'svg',
     'test-suites',
   ],
