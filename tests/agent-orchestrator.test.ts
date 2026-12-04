@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createIsolatedWorkspace } from './helpers/isolated-workspace.ts';
 import {
   approveProposal,
@@ -478,6 +478,68 @@ test('a late approval failure does not touch the replacement transcript', async 
       'the dead call is not answered in a turn that never made it',
     );
     assert.equal(state.transcript.at(-1)?.text, 'Reading again.', 'the live turn owns the transcript');
+  } finally {
+    restore(before);
+  }
+});
+
+test('an approval that throws before the write ends the turn instead of wedging the session', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'agent', 'Low');
+    const propose = scriptedAdapter([{
+      text: 'Proposing.',
+      toolCalls: [{ name: 'plan_propose', args: { edits: [{ op: 'set_value', ref: 'R1', value: '10k' }] }, callId: 'call-1' }],
+    }]);
+    await startTurn(session.id, 'change R1 to 10k', undefined, { adapter: propose });
+    const proposalId = getSession(session.id)!.pendingProposal!.id;
+
+    // An unreadable plan makes the re-validation throw before anything is written.
+    rmSync(planPath);
+    await approveProposal(session.id, proposalId, true, { regenerateSchematic: stubRegenerate });
+    restore(before);
+
+    const state = getSession(session.id)!;
+    assert.equal(state.status, 'error');
+    assert.equal(state.events.at(-1)?.type, 'done');
+    assert.ok(state.events.some((event) => event.type === 'tool_result' && event.status === 'error'));
+    // The next turn is accepted, not refused as "a turn is already in flight".
+    await startTurn(session.id, 'try again', undefined, { adapter: scriptedAdapter([{ text: 'Back.' }]) });
+    assert.equal(getSession(session.id)!.status, 'done');
+  } finally {
+    restore(before);
+  }
+});
+
+test('an approval that completes after Stop still tells the browser the write happened', async () => {
+  const before = snapshot();
+  try {
+    const session = createSession('reference', 'agent', 'Low');
+    const propose = scriptedAdapter([{
+      text: 'Proposing.',
+      toolCalls: [{ name: 'plan_propose', args: { edits: [{ op: 'set_value', ref: 'R1', value: '22k' }] }, callId: 'call-1' }],
+    }]);
+    await startTurn(session.id, 'change R1 to 22k', undefined, { adapter: propose });
+    const proposalId = getSession(session.id)!.pendingProposal!.id;
+    let release: (value: unknown) => void = () => {};
+    const blocked = new Promise((resolve) => { release = resolve; });
+    const approval = approveProposal(session.id, proposalId, true, {
+      regenerateSchematic: async () => { await blocked; return { erc: { errors: 0 } }; },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    cancelSession(session.id);
+    const transcriptAtStop = getSession(session.id)!.transcript.length;
+
+    release(undefined);
+    await approval;
+    const state = getSession(session.id)!;
+    const late = state.events.filter((event) => event.type === 'tool_result' && event.status === 'done');
+    assert.equal(late.length, 1);
+    assert.match(late[0]!.text ?? '', /^Applied after the turn was stopped/);
+    assert.equal(state.status, 'error', 'the cancellation still decides the session status');
+    assert.equal(state.transcript.length, transcriptAtStop, 'the transcript belongs to the next turn');
+    const components = (JSON.parse(readFileSync(planPath, 'utf8')) as { components: { ref: string; value: string }[] }).components;
+    assert.equal(components.find((component) => component.ref === 'R1')?.value, '22k', 'the write really happened');
   } finally {
     restore(before);
   }
