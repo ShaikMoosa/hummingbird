@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildBom, buildCpl, exportProject } from '../src/server/exports.ts';
+import { buildBom, buildCpl, exportProject, parsePositions } from '../src/server/exports.ts';
 
 const here = new URL('../', import.meta.url);
 const plan = JSON.parse(readFileSync(new URL('fixtures/reference-plan.json', here), 'utf8'));
@@ -30,13 +30,36 @@ test('a part with no catalog match gets blank MPN and LCSC fields and a warning,
   assert.deepEqual(warnings, ['R9 (47k, Resistor_SMD:R_0603_1608Metric) has no catalog part; MPN and LCSC ID are blank']);
 });
 
-test('CPL includes component positions, rotation, and side', () => {
-  const cpl = buildCpl(plan);
-  assert.match(cpl, /Designator,Value,Footprint,MidX,MidY,Rotation,Layer/);
-  assert.match(cpl, /U1,ATtiny85-20SU,[^,]+,20\.000,10\.000,0,Top/);
-  assert.match(cpl, /J1,USB-C,[^,]+,3\.000,10\.000,0,Top/);
-  assert.match(cpl, /J2,AVR ISP,[^,]+,32\.000,16\.000,0,Top/);
-  assert.match(cpl, /SW1,Push button,[^,]+,10\.000,16\.000,0,Top/);
+// Trimmed from `kicad-cli 10.0.8 pcb export pos --format csv --units mm --side both` on the routed board,
+// plus a bottom-side part with a quoted comma in its value.
+const POSITIONS = [
+  'Ref,Val,Package,PosX,PosY,Rot,Side',
+  '"U1","ATtiny85-20SU","SOIC-8_5.3x5.3mm_P1.27mm",20.000000,-10.000000,0.000000,top',
+  '"R10","4.7k","R_0603_1608Metric",12.500000,-3.250000,90.000000,top',
+  '"R2","1k, 1%","R_0603_1608Metric",8.000000,-6.000000,270.000000,bottom',
+].join('\n');
+
+test('CPL comes from the board position file, sorted, with its side and rotation', () => {
+  const cpl = buildCpl(parsePositions(POSITIONS));
+  assert.equal(cpl, [
+    'Designator,Value,Footprint,MidX,MidY,Rotation,Layer',
+    'R2,"1k, 1%",R_0603_1608Metric,8.000,-6.000,270,Bottom',
+    'R10,4.7k,R_0603_1608Metric,12.500,-3.250,90,Top',
+    'U1,ATtiny85-20SU,SOIC-8_5.3x5.3mm_P1.27mm,20.000,-10.000,0,Top',
+    '',
+  ].join('\n'));
+});
+
+test('negative coordinates stay numbers while formula-like text is still neutralised', () => {
+  const cpl = buildCpl(parsePositions([
+    'Ref,Val,Package,PosX,PosY,Rot,Side',
+    '"J9","=HYPERLINK(1)","-x",-1.5,-2,0,top',
+  ].join('\n')));
+  assert.match(cpl, /\nJ9,'=HYPERLINK\(1\),'-x,-1\.500,-2\.000,0,Top\n/);
+});
+
+test('an unexpected position file header is refused rather than misread', () => {
+  assert.throws(() => parsePositions('Ref,Val,PosX,PosY\n"U1","x",1,2'), /Unexpected KiCad position file header/);
 });
 
 test('export format allowlist rejects traversal and unknown formats', async () => {

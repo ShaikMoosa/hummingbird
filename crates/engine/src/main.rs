@@ -84,6 +84,13 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Export footprint positions (both sides, mm, CSV) for pick and place.
+    ExportPos {
+        #[arg(long)]
+        pcb: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Export a PCB layer view to SVG.
     PcbExportSvg {
         #[arg(long)]
@@ -152,6 +159,10 @@ fn main() -> Result<()> {
         }
         Command::ExportGerbers { pcb, out } => {
             let result = KicadEngine::new().export_gerbers(&pcb, &out)?;
+            print_json(&result)
+        }
+        Command::ExportPos { pcb, out } => {
+            let result = KicadEngine::new().export_pos(&pcb, &out)?;
             print_json(&result)
         }
         Command::ExportDrill { pcb, out } => {
