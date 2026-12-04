@@ -16,7 +16,7 @@ Companion logs, all in this directory:
 | `plan-isolation-repeat.log` | round 1: 20 consecutive post-fix runs, exit code + fixture hash per run |
 | `plan-isolation-repeat-r2.log` | review round: the same 20-run loop on the final tree |
 | `plan-isolation-node-full.log` | the full `tests/*.test.ts` suite, default parallel |
-| `plan-isolation-full-repeat.log`, `plan-isolation-full-r2.log` | the full suite repeated 3× , with the tracked-fixture hash and dirty-file count per run |
+| `plan-isolation-full-repeat.log`, `plan-isolation-full-r2.log` | the full suite repeated 3×, with the tracked-fixture hash and dirty-file count per run |
 | `plan-isolation-jobs-integration.log` | the opt-in real build/route job inside a private workspace, with tracked-file hashes before and after |
 | `plan-isolation-cargo-test.log`, `plan-isolation-clippy.log`, `plan-isolation-web-test.log`, `plan-isolation-web-build.log`, `plan-isolation-audit.log` | the standing gates |
 | `plan-isolation-web-test-r2.log` | `npm run web:test` re-run after the round-2 changes |
@@ -155,6 +155,7 @@ deleted, so that absence is the seam working, not the job failing to write.
 | --- | --- | --- |
 | `node --test --experimental-strip-types tests/*.test.ts` | exit 0 — 140 tests, 138 pass, 0 fail, 2 opt-in skips, 35.7 s | `plan-isolation-node-full.log` |
 | same, repeated 3× on the round-1 tree | exit 0 each time — 140 tests, 138 pass, 0 fail, 2 skipped, fixture hash unchanged | `plan-isolation-full-repeat.log` |
+| same, repeated 3× on the round-2 commit (`2adb5ce`) | exit 0 each time — 140 tests, 138 pass, 0 fail, 2 skipped; `fixture_changed=no` and `tracked_dirty=0` on all three runs, fixture still `47111824bde66d58969c9820f16611e7` at the end | `plan-isolation-full-r2.log` |
 | the eight workspace-touching files, 20× on the round-2 tree | exit 0 every iteration — 82 tests, 80 pass, 0 fail, 2 skipped; `RESULT: red=0/20 dirty_fixture_writes=0/20` | `plan-isolation-repeat-r2.log` |
 | the same files as one run, opt-in integration enabled | exit 0 — 5 tests, 5 pass, 0 fail; four tracked workspace files byte-identical afterwards | `plan-isolation-jobs-integration.log` |
 | `cargo test --workspace` | exit 0 — 198 passed, 0 failed | `plan-isolation-cargo-test.log` |
@@ -167,7 +168,8 @@ deleted, so that absence is the seam working, not the job failing to write.
 
 The Rust, `web:build` and audit gates are the round-1 logs: round 2 changes no `crates/**`, `src/**`, or `apps/**`
 file — only `tests/` and documentation — and the `benchmark` CI check re-runs the Rust build, tests, and quality gate
-on the merged tree. `npm run web:test` was re-run anyway and is green again.
+on the merged tree. `npm run web:test` was re-run anyway and is green again. The `benchmark` check itself completed
+with conclusion `success` for both branch commits, `1edd86c` and `2adb5ce` (run 47254662718, 02:50:26Z→02:51:25Z).
 
 Every exit code was written by the command itself, not inferred from a pipeline.
 
