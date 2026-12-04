@@ -33,6 +33,19 @@ pub struct SearchGraph {
     pub goal: NodeId,
 }
 
+impl SearchGraph {
+    /// The position of node `id`, or `None` if the graph has no such node. Builders here number nodes
+    /// 1, 2, 3... in order, so that slot is tried first; any other numbering falls back to a scan rather
+    /// than reading the wrong node or underflowing on id 0.
+    pub fn position(&self, id: NodeId) -> Option<Point> {
+        let slot = usize::try_from(id.0).ok()?.checked_sub(1);
+        slot.and_then(|slot| self.nodes.get(slot))
+            .filter(|node| node.id == id)
+            .or_else(|| self.nodes.iter().find(|node| node.id == id))
+            .map(|node| node.position)
+    }
+}
+
 fn point(position: Position) -> Point {
     Point::new(position.x, position.y)
 }
@@ -352,8 +365,11 @@ pub fn build_visibility_graph_on_layer(
             .or_default()
             .push(node.id);
     }
-    let positions = nodes.iter().map(|node| node.position).collect::<Vec<_>>();
-    let position = |id: NodeId| positions[id.0 as usize - 1];
+    let positions = nodes
+        .iter()
+        .map(|node| (node.id, node.position))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let position = |id: NodeId| positions[&id];
     let mut edges = Vec::new();
     for line in rows.values_mut().chain(columns.values_mut()) {
         line.sort_by_key(|id| position(*id));
@@ -548,6 +564,32 @@ mod tests {
         assert!(obstacles
             .iter()
             .any(|obstacle| point_in_shape(point, obstacle)));
+    }
+
+    #[test]
+    fn node_positions_are_looked_up_by_id_not_by_slot() {
+        let at = |x: i64| Point::new(Nm::from_nm(x), Nm::ZERO);
+        let graph = SearchGraph {
+            nodes: vec![
+                SearchNode {
+                    id: NodeId(7),
+                    position: at(70),
+                },
+                SearchNode {
+                    id: NodeId(2),
+                    position: at(20),
+                },
+            ],
+            edges: Vec::new(),
+            start: NodeId(7),
+            goal: NodeId(2),
+        };
+        // Id 7 has no slot 6, and slot 1 holds id 2: both need the lookup by id.
+        assert_eq!(graph.position(NodeId(7)), Some(at(70)));
+        assert_eq!(graph.position(NodeId(2)), Some(at(20)));
+        // Id 0 used to underflow `id - 1`.
+        assert_eq!(graph.position(NodeId(0)), None);
+        assert_eq!(graph.position(NodeId(3)), None);
     }
 
     #[test]
