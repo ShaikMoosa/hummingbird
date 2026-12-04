@@ -128,10 +128,18 @@ const WRITE_TRIGGERS = [
   'approveProposal(',
   'applyPlanEdits(',
   'backupPlan(',
+  'executeWriteTool(',
   'startBuildJob(',
   'regenerateSchematic(',
   'regeneratePcbPreview(',
 ];
+
+/**
+ * The files that write the workspace today. This is not a list of what must be guarded — discovery does that — it is
+ * the floor the scan has to reach. Left to its own device the scan can find only this file, whose text contains
+ * every trigger string, and then pass green while covering nothing.
+ */
+const KNOWN_WRITERS = ['tests/agent-live.test.ts', 'tests/agent-orchestrator.test.ts', 'tests/jobs.test.ts'];
 
 /**
  * The writer set is discovered, not listed: scanning every test file for a workspace-writing call means a new
@@ -148,13 +156,20 @@ function workspaceWriters(): string[] {
     .map((name) => `tests/${name}`);
 }
 
+/** A writer is isolated only if it imports the helper and calls it; a passing mention of the name is not a copy. */
+function claimsPrivateCopy(file: string, source: string): boolean {
+  if (source.includes('helpers/isolated-workspace.ts') && source.includes('createIsolatedWorkspace(')) return true;
+  return file === 'tests/workspace-isolation.test.ts';
+}
+
 test('a test file that writes the workspace claims a private copy of it', () => {
   const writers = workspaceWriters();
-  assert.ok(writers.length > 0, 'the scan must find the writers it exists to cover');
+  for (const known of KNOWN_WRITERS) {
+    assert.ok(writers.includes(known), `the scan missed ${known}, so a broken scan would pass this guard green`);
+  }
   for (const file of writers) {
-    const source = readFileSync(join(repoRoot, file), 'utf8');
     assert.ok(
-      source.includes('createIsolatedWorkspace') || source.includes('withWorkspace('),
+      claimsPrivateCopy(file, readFileSync(join(repoRoot, file), 'utf8')),
       `${file} calls a workspace writer without claiming an isolated copy`,
     );
   }
