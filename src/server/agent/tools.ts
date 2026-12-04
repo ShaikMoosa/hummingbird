@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot } from '../../engine/client.ts';
 import { PartsCatalog } from '../../engine/parts.ts';
@@ -11,6 +11,7 @@ import {
   type ProjectWorkspace,
 } from '../engine.ts';
 import { startBuildJob } from '../jobs.ts';
+import { writeFileAtomic } from '../locks.ts';
 
 export type PlanEdit =
   | { op: 'set_value'; ref: string; value: string }
@@ -258,7 +259,7 @@ export function validatePlanEdits(edits: unknown[], project: ProjectWorkspace): 
 // A proposal is validated when it is made and applied later, so the plan is checked again at apply time.
 export function backupPlan(project: ProjectWorkspace): () => void {
   const snapshot = readFileSync(project.planPath, 'utf8');
-  return () => writeFileSync(project.planPath, snapshot);
+  return () => writeFileAtomic(project.planPath, snapshot);
 }
 
 export function validateToolCall(name: string, args: unknown, projectId = 'reference'): ValidationResult {
@@ -359,7 +360,7 @@ export function applyPlanEdits(edits: PlanEdit[], project: ProjectWorkspace): vo
         break;
     }
   }
-  writeFileSync(project.planPath, `${JSON.stringify(plan, null, 2)}\n`);
+  writeFileAtomic(project.planPath, `${JSON.stringify(plan, null, 2)}\n`);
 }
 
 export async function executeReadTool(name: string, args: Record<string, unknown>, project: ProjectWorkspace): Promise<unknown> {

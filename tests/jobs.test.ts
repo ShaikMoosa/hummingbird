@@ -4,6 +4,7 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { getJob, JOB_RETENTION_MS, MAX_FINISHED_JOBS, pruneJobs, startBuildJob, type JobStage } from '../src/server/jobs.ts';
 import type { ProjectWorkspace } from '../src/server/engine.ts';
+import { withProjectLock } from '../src/server/locks.ts';
 import { createIsolatedWorkspace } from './helpers/isolated-workspace.ts';
 
 // The real job publishes a routed board and refreshes the PCB previews, so it needs a private workspace too.
@@ -126,6 +127,22 @@ test('finished jobs are pruned after the retention window and beyond the cap', a
   pruneJobs();
   assert.equal(ids.filter((id) => getJob(id)).length, MAX_FINISHED_JOBS);
   assert.ok(getJob(ids.at(-1)!), 'the newest result is kept');
+});
+
+test('a build job started inside a project-lock hold waits for that hold to end', async () => {
+  const log: string[] = [];
+  let jobId = '';
+  await withProjectLock('reference', async () => {
+    const job = startBuildJob('reference', (project) => withProjectLock(project.id, async () => {
+      log.push('build');
+      return result;
+    }));
+    jobId = job.id;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    log.push('holder');
+  });
+  assert.equal((await waitForStage(jobId, ['completed', 'failed'])).stage, 'completed');
+  assert.deepEqual(log, ['holder', 'build']);
 });
 
 test('unknown projects cannot start build jobs', () => {

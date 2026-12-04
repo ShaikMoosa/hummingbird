@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { engineBinary, repoRoot, runEngine } from '../engine/client.ts';
+import { withProjectLock, writeFileAtomic } from './locks.ts';
 
 export type ProjectId = 'reference';
 
@@ -120,7 +121,11 @@ export async function regeneratePcbPreview(project: ProjectWorkspace, pcbPath = 
   ]);
 }
 
-export async function regenerateSchematic(project: ProjectWorkspace): Promise<SchematicRegenerationResult> {
+export function regenerateSchematic(project: ProjectWorkspace): Promise<SchematicRegenerationResult> {
+  return withProjectLock(project.id, () => regenerateSchematicUnlocked(project));
+}
+
+async function regenerateSchematicUnlocked(project: ProjectWorkspace): Promise<SchematicRegenerationResult> {
   const build = await runEngine<{ components: number; nets: number }>([
     'schematic',
     '--plan',
@@ -142,7 +147,7 @@ export async function regenerateSchematic(project: ProjectWorkspace): Promise<Sc
     /width="[^"]+" height="[^"]+" viewBox="[^"]+"/,
     'width="160mm" height="110mm" viewBox="20 15 160 110"',
   );
-  writeFileSync(/* turbopackIgnore: true */ previewPath, cropped);
+  writeFileAtomic(previewPath, cropped);
   return {
     components: build.components,
     nets: build.nets,

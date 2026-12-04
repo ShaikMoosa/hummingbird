@@ -1,4 +1,5 @@
 import { regenerateSchematic, resolveProject, type ProjectWorkspace } from '../engine.ts';
+import { withProjectLock } from '../locks.ts';
 import { appendAudit } from './audit.ts';
 import { overBudget, readBudgets, wholeSpend, type BudgetCause, type Spend, type TurnBudgets } from './budgets.ts';
 import {
@@ -287,58 +288,62 @@ export async function approveProposal(
     appendEvent(session, { type: 'done' });
     return;
   }
-  const turn = ++session.turn;
-  const stale = () => session.turn !== turn;
-  const edits = pending.edits ?? [];
-  if (pending.tool === 'plan_propose') {
-    const drift = validatePlanEdits(edits, project);
-    if (drift) {
-      session.status = 'error';
-      appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'error', text: drift });
-      rememberOutcome(session, pending, drift);
-      appendEvent(session, { type: 'error', error: `proposal no longer valid: ${drift}` });
-      appendEvent(session, { type: 'done' });
-      return;
-    }
-  }
-  const rollback = pending.tool === 'plan_propose' ? backupPlan(project) : null;
-  let failure = '';
-  let outcome = '';
-  try {
+  // Re-validate, apply, regenerate and roll back as one step, so no other approval, regeneration or
+  // build can write the plan or its artifacts in between (and a rollback cannot erase their work).
+  await withProjectLock(project.id, async () => {
+    const turn = ++session.turn;
+    const stale = () => session.turn !== turn;
+    const edits = pending.edits ?? [];
     if (pending.tool === 'plan_propose') {
-      applyPlanEdits(edits, project);
-      const regenerate = deps.regenerateSchematic ?? regenerateSchematic;
-      const result = (await regenerate(project)) as { erc?: { errors?: number } };
-      if (stale()) return;
-      outcome = `Plan applied: ${pending.summary} ${summarize(result)}`;
-      appendEvent(session, { type: 'tool_result', tool: 'plan_propose', status: 'done', text: outcome });
-      const ercErrors = result?.erc?.errors ?? 0;
-      if (ercErrors > 0) {
-        failure = `ERC reported ${ercErrors} errors after the plan change`;
-        outcome = `${outcome} ${failure}`;
+      const drift = validatePlanEdits(edits, project);
+      if (drift) {
+        session.status = 'error';
+        appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'error', text: drift });
+        rememberOutcome(session, pending, drift);
+        appendEvent(session, { type: 'error', error: `proposal no longer valid: ${drift}` });
+        appendEvent(session, { type: 'done' });
+        return;
       }
-    } else {
-      const result = await executeWriteTool(pending.tool, pending.args ?? {}, project);
-      if (stale()) return;
-      outcome = summarize(result);
-      appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'done', text: outcome });
     }
-  } catch (error) {
-    // The plan was already mutated by this approval, so it is restored even if nobody is listening any more.
-    rollback?.();
-    if (stale()) return;
-    failure = safeMessage(error);
-    outcome = failure;
-    appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'error', text: failure });
-  }
-  rememberOutcome(session, pending, outcome);
-  if (failure) {
-    session.status = 'error';
-    appendEvent(session, { type: 'error', error: failure });
-  } else {
-    session.status = 'done';
-  }
-  appendEvent(session, { type: 'done' });
+    const rollback = pending.tool === 'plan_propose' ? backupPlan(project) : null;
+    let failure = '';
+    let outcome = '';
+    try {
+      if (pending.tool === 'plan_propose') {
+        applyPlanEdits(edits, project);
+        const regenerate = deps.regenerateSchematic ?? regenerateSchematic;
+        const result = (await regenerate(project)) as { erc?: { errors?: number } };
+        if (stale()) return;
+        outcome = `Plan applied: ${pending.summary} ${summarize(result)}`;
+        appendEvent(session, { type: 'tool_result', tool: 'plan_propose', status: 'done', text: outcome });
+        const ercErrors = result?.erc?.errors ?? 0;
+        if (ercErrors > 0) {
+          failure = `ERC reported ${ercErrors} errors after the plan change`;
+          outcome = `${outcome} ${failure}`;
+        }
+      } else {
+        const result = await executeWriteTool(pending.tool, pending.args ?? {}, project);
+        if (stale()) return;
+        outcome = summarize(result);
+        appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'done', text: outcome });
+      }
+    } catch (error) {
+      // The plan was already mutated by this approval, so it is restored even if nobody is listening any more.
+      rollback?.();
+      if (stale()) return;
+      failure = safeMessage(error);
+      outcome = failure;
+      appendEvent(session, { type: 'tool_result', tool: pending.tool, status: 'error', text: failure });
+    }
+    rememberOutcome(session, pending, outcome);
+    if (failure) {
+      session.status = 'error';
+      appendEvent(session, { type: 'error', error: failure });
+    } else {
+      session.status = 'done';
+    }
+    appendEvent(session, { type: 'done' });
+  });
 }
 
 export {

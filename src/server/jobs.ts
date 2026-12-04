@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { runEngine } from '../engine/client.ts';
 import type { RouteResult } from '../engine/autoroute.ts';
 import { resolveProject, regeneratePcbPreview, type DrcResult, type ProjectWorkspace } from './engine.ts';
+import { detachFromProjectLocks, withProjectLock } from './locks.ts';
 
 export type JobStage = 'queued' | 'building' | 'routing' | 'verifying' | 'completed' | 'failed';
 
@@ -112,9 +113,14 @@ async function executeBuildRoute(project: ProjectWorkspace, setStage: (stage: Jo
   }
 }
 
+/** The real executor: the whole build holds the project lock, so it never publishes over a plan edit. */
+const buildAndPublish: JobExecutor = (project, setStage, signal) => (
+  withProjectLock(project.id, () => executeBuildRoute(project, setStage, signal))
+);
+
 export function startBuildJob(
   projectId: string,
-  execute: JobExecutor = executeBuildRoute,
+  execute: JobExecutor = buildAndPublish,
   options: BuildJobOptions = {},
 ): EngineJob {
   const project = resolveProject(projectId);
@@ -145,8 +151,9 @@ export function startBuildJob(
     controller.abort(new Error('build job timed out'));
   }, timeoutMs);
   timer.unref?.();
-  void Promise.resolve()
-    .then(() => execute(project, setStage, controller.signal))
+  // Detached: a job started from inside a project-lock hold (an agent approval) must wait for that hold
+  // to end rather than run inside it.
+  void detachFromProjectLocks(() => Promise.resolve().then(() => execute(project, setStage, controller.signal)))
     .then((result) => finish('completed', { result }))
     .catch((error: unknown) => {
       const message = error instanceof Error ? error.message : 'Build job failed';
