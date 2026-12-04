@@ -1,5 +1,5 @@
 ### SMO-180 round 3: the real build/route job inside a private workspace
-run: 2026-12-04T03:42:32Z  tree: ee9ff6e  cwd: /c/Users/Admin/Documents/hummingpcb
+run: 2026-12-04T03:57:35Z  tree: 33a5b87  cwd: /c/Users/Admin/Documents/hummingpcb
 cmd: HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
 supersedes plan-isolation-jobs-integration.log, which was captured while tests/jobs.test.ts still had uncommitted changes
 
@@ -10,16 +10,16 @@ BEFORE artifacts/reference/unrouted.kicad_pcb absent
 BEFORE apps/web/public/reference/schematic.svg fdb49046957dc354cec19489c5d10648
 BEFORE apps/web/public/reference/pcb-front.svg dad2c8a1d0404a25d633e5a30e5d114b
 BEFORE apps/web/public/reference/pcb-back.svg 0f839b90a1ebe76e30050c29950feb94
-✔ build jobs move through fixed stages and retain results (111.85ms)
-✔ concurrent starts reuse the active job and completed jobs release the project (228.54ms)
-✔ build job failures retain a bounded useful error (101.9396ms)
-✔ unknown projects cannot start build jobs (0.9586ms)
-✔ real build and route job completes with zero DRC errors (9981.77ms)
+✔ build jobs move through fixed stages and retain results (106.5363ms)
+✔ concurrent starts reuse the active job and completed jobs release the project (214.9372ms)
+✔ build job failures retain a bounded useful error (115.9495ms)
+✔ unknown projects cannot start build jobs (1.1983ms)
+✔ real build and route job completes with zero DRC errors (9848.1334ms)
 ℹ tests 5
 ℹ pass 5
 ℹ fail 0
 ℹ skipped 0
-ℹ duration_ms 10633.6214
+ℹ duration_ms 10483.7245
 exit=0 (read from the command, not a pipeline)
 
 AFTER  fixtures/reference-plan.json 47111824bde66d58969c9820f16611e7
@@ -40,4 +40,4 @@ comparison (before hash vs after hash, read from the BEFORE/AFTER lines above):
   UNCHANGED apps/web/public/reference/pcb-back.svg before=0f839b90a1ebe76e30050c29950feb94 after=0f839b90a1ebe76e30050c29950feb94
 untracked repo paths before launch: 0 ; after: 0
 git status after the run (local dirs omitted):
-end: 2026-12-04T03:42:45Z
+end: 2026-12-04T03:57:48Z

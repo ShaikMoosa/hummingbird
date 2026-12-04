@@ -23,12 +23,32 @@ they cite. Each is now restated from the committed evidence; the check that sett
 | the wiring guard "forces the race question to be asked" | it listed three files by name; a fourth writer had to be added to the list. Round 3 scans `tests/*.test.ts` instead | `plan-isolation-guard-r3.log` N2 |
 | the 20-run loop proved nothing was written | it counted `^ M` only, so a created file was invisible; round 3 counts `created_files` too | the `vs round 2` header in `plan-isolation-repeat-r3.log` |
 
+### What the review of round 3 found
+
+The first round-3 table was itself reviewed, and six things came back. Each is fixed in the tree or in this document,
+and the finding is listed with the evidence that settles it rather than with a promise.
+
+| Finding | Resolution | Evidence |
+| --- | --- | --- |
+| The discovery test's `writers.length > 0` could not fail: the guard file matches its own triggers | count assertion replaced by a floor naming today's three writers | guard N5 — break the scan and the guard fails with `the scan missed tests/agent-live.test.ts` |
+| `withWorkspace(` was accepted as an isolation marker, but that string is the guard's own local harness and appears in no writer, so the marker half was dead | marker now requires the helper import **and** `createIsolatedWorkspace(` | guard N1 (caught) and N6 (the residual text-test limit, stated in Limits) |
+| Six triggers missed `executeWriteTool(`, which dispatches to `regenerateSchematic` and `startBuildJob` | seventh trigger added | `src/server/agent/tools.ts:381-382` |
+| The Gates row said `plan-isolation-repeat-r2.log` measured `2adb5ce` | it started 02:44:33Z, 4½ minutes before that commit, and reports `tracked_dirty=4` on all 20 rows | `plan-isolation-repeat-r2.log:2` vs `git log -1 --format=%cI 2adb5ce`, and `git show --name-only 2adb5ce` |
+| "`ee9ff6e` is the branch tip" was stale in the commit that wrote it | every tree label is taken from the capture's own `tree:` header, and the round-3 captures were re-taken on `33a5b87` | the `start:`/`tree:` lines in the five `-r3` logs |
+| `README.md` claimed "141 Node tests passed, 0 failed" | the full suite reports 141 tests, **139 pass**, 0 fail, 2 opt-in skipped | `plan-isolation-full-r3.log`, per run |
+
+The reviewer separately confirmed the discovery half works on a fresh probe file of its own and left the tree clean, so
+N2 is not only the author's reproduction.
+
 ## Companion logs, and the tree each one ran on
 
 Round 2's log list stated which tree a capture came from without checking. Only `plan-isolation-repro.log` records a
-commit in its own text, so the rest are placed by their start time against the commit times, all UTC:
-`1edd86c` 02:19:16Z, `2adb5ce` 02:48:57Z, `eb69601` 02:53:10Z, merge `6d7faa3` 02:55:39Z, round-3 `ea5e14b` 03:23:32Z,
-`13f6cdf` 03:36:02Z, branch tip `ee9ff6e` 03:38:25Z.
+commit in its own text, so the rest are placed by their start time against every commit on this branch, all UTC:
+`1edd86c` 02:19:16Z, `2adb5ce` 02:48:57Z, `eb69601` 02:53:10Z, merge `6d7faa3` 02:55:39Z, `ea5e14b` 03:23:32Z,
+`13f6cdf` 03:36:02Z, `ee9ff6e` 03:38:25Z, `ba334cd` 03:44:46Z, `fe436c6` 03:45:07Z, `52c987a` 03:46:58Z,
+`33a5b87` 03:51:58Z. `ea5e14b` is the first version of the discovered-writer guard; the five commits after it changed
+this document and its logs only, until `33a5b87` strengthened the guard again. The `-r3` captures listed below were
+all re-taken on `33a5b87`, so they supersede the versions of themselves committed at `ee9ff6e` and `ba334cd`.
 
 | File | Run started | Tree it measured |
 | --- | --- | --- |
@@ -44,14 +64,17 @@ commit in its own text, so the rest are placed by their start time against the c
 | `plan-isolation-tsc-strict-r2.log` | 02:46:28Z | round-2 working tree, before `2adb5ce` |
 | `plan-isolation-web-test-r2.log` | 02:48:29Z | round-2 working tree, 28 s before `2adb5ce` |
 | `plan-isolation-full-r2.log` | 02:50:20Z | `2adb5ce`, clean tree |
-| `plan-isolation-guard-r3.log` | 03:28:02Z | `ea5e14b` — the discovered-writer guard, four mutations and a control |
-| `plan-isolation-repeat-r3.log` | 03:38:32Z → 03:40:46Z | `ee9ff6e`, clean tree, 20 runs |
-| `plan-isolation-full-r3.log` | 03:40:46Z → 03:42:32Z | `ee9ff6e`, clean tree, 3 runs |
-| `plan-isolation-jobs-integration-r3.log` | 03:42:32Z → 03:42:45Z | `ee9ff6e` — replaces the `jobs-integration` capture above |
-| `plan-isolation-tsc-strict-r3.log` | 03:43:14Z | `ee9ff6e` |
+| `plan-isolation-guard-r3.log` | 03:52:55Z → 03:53:45Z | `33a5b87` — the discovered-writer guard: a control, five mutations, one limit row |
+| `plan-isolation-repeat-r3.log` | 03:53:45Z → 03:55:53Z | `33a5b87`, clean tree, 20 runs |
+| `plan-isolation-full-r3.log` | 03:55:53Z → 03:57:35Z | `33a5b87`, clean tree, 3 runs |
+| `plan-isolation-jobs-integration-r3.log` | 03:57:35Z → 03:57:48Z | `33a5b87` — replaces the `jobs-integration` capture above |
+| `plan-isolation-tsc-strict-r3.log` | 03:57:48Z → 03:57:55Z | `33a5b87` |
 
-`ee9ff6e` is the branch tip and differs from `ea5e14b` only in this document and its logs, so these four measure the
-tree that merges; `plan-isolation-guard-r3.log` predates the doc commits and records `ea5e14b` in its own header.
+`33a5b87` is the last commit that changes code, and every round-3 capture names it in its own header. The captures
+below it in this list are all post-commit and on a clean tree: each script prints `git status --porcelain` before
+running and the repeat/full loops report `created_files=0` and `modified_tracked=0` on every iteration, so nothing in
+the working tree could have been someone else's uncommitted edit. Commits after `33a5b87` touch only this document and
+its logs.
 
 ## The defect, measured
 
@@ -60,7 +83,11 @@ them (`node --test`, one process per file, default parallelism). Ten runs:
 **iterations 2 and 7 were red** — 2 of 10, exit 1, 68 tests / 67 pass / 1 fail each time
 (`plan-isolation-repro.log`).
 
-Both failures were on the **reader** side, and both were the same one-line cause:
+Both failures were on the **reader** side, in `tests/agent-tools.test.ts`, and both were the same one-line cause —
+though not the same test: iteration 2 lost `plan edits reject extra path or command fields` (line 11 of that file) and
+iteration 7 lost `plan edits reject non-finite positions, oversized batches, and runaway values` (line 43). Which
+reader loses is the timing; that two different assertions lose to the same `SyntaxError` is the mechanism. The first
+of the two, as the log records it:
 
 ```
 ✖ plan edits reject extra path or command fields (1.8115ms)
@@ -119,9 +146,10 @@ run, and the next shared file reintroduces it.
 
 ## Guard tests
 
-`tests/workspace-isolation.test.ts`, 9 tests, all passing on the tree that merges (`plan-isolation-repeat-r3.log`,
-83 tests across the eight workspace-touching files every run). Round 2's capture of this file,
-`plan-isolation-node-full.log`, is a round-1 run: it lists 8 tests and names the wiring guard
+`tests/workspace-isolation.test.ts`, 9 tests, all passing on the tree that merges: row N0 of
+`plan-isolation-guard-r3.log` runs the file alone (exit 0, 9 tests, 9 pass, 0 fail) and `plan-isolation-repeat-r3.log`
+runs it with the seven other workspace-touching files (83 tests, 81 pass, 0 fail, 2 skipped) twenty times. Round 2's
+capture of this file, `plan-isolation-node-full.log`, is a round-1 run: it lists 8 tests and names the wiring guard
 `the plan-writing test files claim an isolated workspace instead of the tracked fixture`, a test that no longer
 exists. It is kept for lineage, not cited as a merged-tree gate.
 
@@ -134,16 +162,33 @@ exists. It is kept for lineage, not cited as a merged-tree gate.
 | an applied plan edit writes the isolated copy and leaves the shared fixture untouched | the writer cannot reach the tracked file |
 | a plan rollback restores the isolated copy only | `backupPlan` snapshots before the edit, like `orchestrator.ts:304` |
 | a redirected workspace keeps regenerated previews out of the repository | the real engine writes into the private tree, tracked preview untouched |
-| a test file that writes the workspace claims a private copy of it | every file under `tests/` that calls one of the six workspace writers also calls the isolation helper |
+| a test file that writes the workspace claims a private copy of it | every file under `tests/` that calls one of the seven workspace writers imports the isolation helper and calls it, and the scan itself is proven to reach them |
 | no writer but the guard itself names the tracked fixture | a writer file cannot name `reference-plan.json` at all, so it cannot drift back to the shared file |
 
 The last two are the round-3 change. Round 2's wiring guard listed the writer files by name —
 `agent-orchestrator`, `agent-live`, `jobs` — so a fourth writer only failed the guard if whoever added it remembered
 to extend the list, which is the same class of mistake that produced the race. Round 3 scans `tests/*.test.ts` for
-the six workspace-writing entry points (`approveProposal(`, `applyPlanEdits(`, `backupPlan(`, `startBuildJob(`,
-`regenerateSchematic(`, `regeneratePcbPreview(`) and requires each file that matches to carry an isolation marker
-(`createIsolatedWorkspace` or `withWorkspace(`). Today the scan finds exactly the three writers plus the guard file
-itself; `plan-isolation-guard-r3.log` shows it finding a file that does not exist yet.
+the seven workspace-writing entry points (`approveProposal(`, `applyPlanEdits(`, `backupPlan(`, `executeWriteTool(`,
+`startBuildJob(`, `regenerateSchematic(`, `regeneratePcbPreview(`) and requires each file that matches to carry an
+isolation marker: the file must import `helpers/isolated-workspace.ts` **and** call `createIsolatedWorkspace(`.
+`executeWriteTool(` belongs on the list because `src/server/agent/tools.ts:381-382` dispatches `schematic_regenerate`
+to `regenerateSchematic` and `build_route` to `startBuildJob` through it, so a test that reaches the workspace through
+the tool dispatcher writes the same files. No test does so today, which is why the trigger is unproven by a passing
+assertion and only proven by the scan that reads it.
+
+Today the scan finds exactly the three writers plus the guard file itself, and `plan-isolation-guard-r3.log` shows it
+finding a file that does not exist yet. The guard file is exempt from the marker requirement and from the fixture-name
+check because it is the instrument: it is the only place the shared path is allowed to be written down.
+
+Discovery alone is not enough, and the review round showed why. An earlier draft of this test ended with
+`assert.ok(writers.length > 0)`, which can never fail — the guard file's own source contains every trigger string, so
+the scan returns at least itself whatever else it misses. A broken scan would have passed green while guarding
+nothing. The count assertion is therefore replaced by a floor: the test names the three writers that exist today
+(`tests/agent-live.test.ts`, `tests/agent-orchestrator.test.ts`, `tests/jobs.test.ts`) and requires the scan to have
+found each one, so a scan that silently matches nothing fails with `the scan missed tests/agent-live.test.ts`. The list
+is a floor on what the scan must reach, not a ceiling on what it guards: the per-file marker loop still runs over
+everything the scan discovers, which is how a new writer gets caught. Row N5 of the mutation table breaks the scan and
+shows the floor failing.
 
 ## Each guard, broken on purpose
 
@@ -182,32 +227,53 @@ file was restored from `9f305b1`, the restore list was widened, and both tables 
 
 ### Round 3: the discovered-writer guard, broken on purpose
 
-`plan-isolation-guard-r3.log`, on `ea5e14b`. Each row runs only `tests/workspace-isolation.test.ts` (9 tests), so a
-failure is the guard failing rather than a mutated writer crashing on its own. All four mutations landed, all four
-were caught, and the log restores and md5-checks the mutated file after each row:
+`plan-isolation-guard-r3.log`, on `33a5b87` (recorded in the log's own header). Each row runs only
+`tests/workspace-isolation.test.ts` (9 tests), so a failure is the guard failing rather than a mutated writer
+crashing on its own. Five mutations were prepared, five landed, five were caught; the log ends with
+`mutations intended: 5; labelled applied: 5; labelled NOT APPLIED: 0; control rows: 1; limit rows: 1`, and restores
+and md5-checks the mutated file after each row (the guard file's md5 at start and end is the same,
+`6d3b7c73bdc490fb903f0dbc8fc095de`):
 
 | # | Mutation | Result | Failing test |
 | --- | --- | --- | --- |
 | N0 | control, unmutated tree | exit 0, 9 pass / 0 fail | — |
-| N1 | `tests/agent-live.test.ts` stops calling the isolation helper | exit 1, 8 pass / **1 fail** | a test file that writes the workspace claims a private copy of it |
+| N1 | every `createIsolatedWorkspace` mention in `tests/agent-live.test.ts` renamed, so the file no longer calls the helper | exit 1, 8 pass / **1 fail** | a test file that writes the workspace claims a private copy of it |
 | N2 | a new file `tests/zz-synthetic-writer.test.ts` calls `applyPlanEdits(` with no helper | exit 1, 8 pass / **1 fail** | the same, naming the new file |
-| N3 | the new writer takes the helper but mentions `reference-plan.json` | exit 1, 8 pass / **1 fail** | no writer but the guard itself names the tracked fixture |
+| N3 | the new writer takes the helper but names `reference-plan.json` in a comment | exit 1, 8 pass / **1 fail** | no writer but the guard itself names the tracked fixture |
 | N4 | the new writer calls `regenerateSchematic(` instead | exit 1, 8 pass / **1 fail** | the same discovery test, on a different trigger |
+| N5 | all seven trigger strings in the guard renamed to `zzDisabled…`, so the scan matches no real writer | exit 1, 8 pass / **1 fail** | the floor: `the scan missed tests/agent-live.test.ts, so a broken scan would pass this guard green` |
+| N6 | the new writer's only isolation evidence is a **comment** naming the helper module and the call | exit 0, 9 pass / 0 fail — not caught | nothing: this row demonstrates the documented limit, it is not a passing guard |
 
-N2 is the finding round 2 could not make: the guard has no list to forget. The synthetic file also gives a second
-piece of evidence — while it exists, `git status --porcelain` reports `created_files=1`, which is the count the
-round-2 loops did not take.
+N1 renames the import binding as well as the call, which would break that file if it ran; it does not run, because
+each row executes only the guard, and the guard reads the file as text. That is deliberate: a mutation whose file
+crashes on a syntax error would prove nothing about the guard.
+
+N5 is the row that replaces the dead `writers.length > 0` assertion. Without the floor, renaming the triggers makes
+the scan find only the guard file, the marker loop is satisfied by its own exemption, and every row above would have
+passed green. With it, the broken scan fails.
+
+N2 is the finding round 2 could not make: the guard has no list to forget. The row is bracketed by evidence that the
+failure came from the new file and not from tree drift — immediately before it, the same command on the same tree
+without the synthetic file reports exit 0, 9 pass / 0 fail. The synthetic file also gives a second piece of evidence:
+while it exists, `git status --porcelain` reports `created_files=1`, which is the count the round-2 loops did not take.
+
+N6 is the honest counterpart. The marker is a text test, so a writer that merely comments about the helper satisfies
+it and the guard stays green. The row is written to fail to be caught, and it is labelled `limit` in the log rather
+than counted as a mutation, so the table's "5 of 5 caught" cannot be read as "the guard proves isolation". What the
+guard buys is that a writer must *say* it is isolated in the exact form the helper produces; what actually keeps the
+fixture clean is the write-side tests and the repeat loops. See Limits.
 
 ## The real job inside a private workspace
 
 `plan-isolation-jobs-integration-r3.log` runs the opt-in end-to-end test inside a private workspace
-(`HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts`): exit 0, 5 tests, 5 pass, 0 fail,
-the real build/route job finishing in 10.0 s. The test's own assertion is that both previews exist under its temp
-root with an mtime after launch, which only holds if the job wrote there. The log pairs the md5 of every tracked
-workspace path before launch with the same hash after the run: the plan, `routed.kicad_pcb`, `design.kicad_sch` and
-all three previews are `UNCHANGED`, `unrouted.kicad_pcb` is `absent` on both sides, and the untracked-path count
-goes 0 → 0. M7 above shows that same file appearing in the repository once the override is deleted, so its absence
-here is the seam working, not the job failing to write.
+(`HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts`, on `33a5b87`): exit 0, 5 tests,
+5 pass, 0 fail, the real build/route job test itself taking 9.85 s of a 10.48 s file. The test's own assertion is that
+both previews exist under its temp root with an mtime after launch, which only holds if the job wrote there. The log
+pairs the md5 of every tracked workspace path before launch with the same hash after the run: the plan,
+`routed.kicad_pcb`, `design.kicad_sch` and all three previews are `UNCHANGED`, `unrouted.kicad_pcb` is `absent` on
+both sides, the untracked-path count goes 0 → 0, and the `git status --porcelain` footer is empty. M7 above shows that
+same file appearing in the repository once the override is deleted, so its absence here is the seam working, not the
+job failing to write.
 
 The earlier capture, `plan-isolation-jobs-integration.log`, said something different and is kept only to explain
 why: it ran at 02:30:53Z, after `1edd86c` but while `tests/jobs.test.ts` still carried uncommitted changes — its own
@@ -219,7 +285,7 @@ this document previously asserted the opposite of it in prose. Round 3 replaces 
 
 | Ticket criterion | Evidence |
 | --- | --- |
-| 20 consecutive default `node --test` runs of every workspace-touching file finish with 0 failures | `plan-isolation-repeat-r3.log`: 20 runs over the eight files (`workspace-isolation`, `agent-orchestrator`, `agent-live`, `agent-tools`, `agent-tool-schemas`, `exports`, `engine-api`, `jobs`), every one `exit=0`, 83 tests / 81 pass / 0 fail / 2 skipped, `RESULT: red=0/20 dirty_runs=0/20` with `created_files=0` and `modified_tracked=0` per run. `plan-isolation-repeat-r2.log` is the same loop over the round-2 tree (82 tests) with the weaker dirtiness counter, and round 1's `plan-isolation-repeat.log` ran seven files before the job file joined the isolated set |
+| 20 consecutive default `node --test` runs of every workspace-touching file finish with 0 failures | `plan-isolation-repeat-r3.log`: 20 runs over the eight files (`workspace-isolation`, `agent-orchestrator`, `agent-live`, `agent-tools`, `agent-tool-schemas`, `exports`, `engine-api`, `jobs`), every one `exit=0`, 83 tests / 81 pass / 0 fail / 2 skipped, `RESULT: red=0/20 dirty_runs=0/20` with `created_files=0` and `modified_tracked=0` per run. `plan-isolation-repeat-r2.log` is the same loop over the round-2 working tree, four minutes before `2adb5ce` (82 tests), with a dirtiness counter that could not see a created file and could not tell the pending edits from the run's own, and round 1's `plan-isolation-repeat.log` ran seven files before the job file joined the isolated set |
 | `fixtures/reference-plan.json` is byte-identical to HEAD after every run | the repeat logs report `fixture_changed=no` on every iteration, with the worktree md5 `47111824bde66d58969c9820f16611e7` stable. Round 2 called that value "the `9f305b1` blob", which it is not: the blob md5 is `e06ad9d4c5b6b09af8cd9c1cea4146f4`, and the two can never match on this machine because `core.autocrlf=true` checks the file out with CRLF. The invariant that means something is `git diff --quiet <ref> -- fixtures/reference-plan.json`, which round 3 records in `plan-isolation-full-r3.log` |
 | Existing acceptance tests unchanged | Round 1 (`1edd86c`) touches 19 paths: **12** are the evidence logs in `artifacts/imaan-agent/`, and the 7 real files are `README.md`, `apps/web/README.md`, `src/server/engine.ts`, `tests/agent-live.test.ts`, `tests/agent-orchestrator.test.ts`, `tests/helpers/isolated-workspace.ts`, `tests/workspace-isolation.test.ts`. Round 2 (`2adb5ce`, 10 paths) adds `tests/jobs.test.ts` (9 added / 4 removed) and widens the wiring guard; `eb69601` adds only this document and `plan-isolation-full-r2.log`. On assertions: `tests/agent-orchestrator.test.ts` and `tests/jobs.test.ts` have **0** changed lines containing `assert` (`git show <c> -- <file> | grep -cE '^[-+].*assert'`), and all 18 orchestrator `finally { restore(before); }` blocks are intact. Round 2 claimed "neither round edits an assertion", which is wrong for `tests/agent-live.test.ts`: it shows 4 removed and 5 added `assert` lines. Four of those pairs are the same assertions re-indented when the body left the restore block — under `git diff -w 1edd86c^ 1edd86c -- tests/agent-live.test.ts` the only assert-bearing change is the one genuinely new line, `assert.notEqual(readFileSync(workspace.planPath, 'utf8'), before, …)`. So: no existing assertion's predicate changed, one was added, and `src/` moves only inside the `workspaceRoot()` seam |
 
@@ -230,21 +296,21 @@ each capture measured, using the timestamps in the log table above.
 
 | Gate | Result | Log |
 | --- | --- | --- |
-| the eight workspace-touching files, 20× on the branch tip (`ee9ff6e`, the guarded tree plus this document) | exit 0 every iteration — 83 tests, 81 pass, 0 fail, 2 skipped; `RESULT: red=0/20 dirty_runs=0/20`, `created_files=0` and `modified_tracked=0` on all 20 runs | `plan-isolation-repeat-r3.log` |
-| same loop on `2adb5ce` | exit 0 every iteration — 82 tests, 80 pass, 0 fail, 2 skipped; the dirtiness column was `dirty_fixture_writes`, which only counted the fixture and `^ M` paths | `plan-isolation-repeat-r2.log` |
-| full suite `node --test --experimental-strip-types tests/*.test.ts`, 3× on `ee9ff6e` | exit 0 each time — 141 tests, 139 pass, 0 fail, 2 opt-in skips, 33.3/32.9/35.0 s; `created_files=0` and `modified_tracked=0`, and `git diff 9f305b1 -- fixtures/reference-plan.json` clean at the end | `plan-isolation-full-r3.log` |
+| the eight workspace-touching files, 20× on `33a5b87` (guarded tree, clean) | exit 0 every iteration — 83 tests, 81 pass, 0 fail, 2 skipped; `RESULT: red=0/20 dirty_runs=0/20`, `created_files=0` and `modified_tracked=0` on all 20 runs | `plan-isolation-repeat-r3.log` |
+| same loop, 20× on the round-2 working tree | exit 0 every iteration — 82 tests, 80 pass, 0 fail, 2 skipped, `RESULT: red=0/20 dirty_fixture_writes=0/20`. It ran 02:44:33Z→02:47:22Z, before `2adb5ce` (02:48:57Z), so it is **not** a post-commit capture. Its `tracked_dirty=4` on all 20 rows is not the suite writing files: those four are exactly the non-log paths `2adb5ce` then committed (`README.md`, `apps/web/README.md`, `tests/jobs.test.ts`, `tests/workspace-isolation.test.ts`), which is the weakness of a dirtiness counter taken on an uncommitted tree | `plan-isolation-repeat-r2.log:2`, `git show --name-only 2adb5ce` |
+| full suite `node --test --experimental-strip-types tests/*.test.ts`, 3× on `33a5b87` | exit 0 each time — 141 tests, 139 pass, 0 fail, 2 opt-in skips, 32.0/32.3/33.2 s; `created_files=0` and `modified_tracked=0`, and `git diff --quiet 9f305b1 -- fixtures/reference-plan.json` reported clean at the end | `plan-isolation-full-r3.log` |
 | same, 3× on `2adb5ce` | exit 0 each time — 140 tests, 138 pass, 0 fail, 2 skipped; `fixture_changed=no`, `tracked_dirty=0` | `plan-isolation-full-r2.log` |
-| same, 3× on the round-1 tree | exit 0 each time — 140 tests, 138 pass, 0 fail, 2 skipped, but runs 1–2 report `tracked_dirty=4`: the full suite still modified four tracked workspace paths before `tests/jobs.test.ts` moved behind the seam | `plan-isolation-full-repeat.log` |
+| same, 3× on the round-1 tree | exit 0 each time — 140 tests, 138 pass, 0 fail, 2 skipped, but runs 1–2 report `tracked_dirty=4` and run 3 reports 0. The log does not name the paths, so the cause is not recorded; a run taken on an uncommitted tree cannot distinguish the suite's writes from the edits pending in it, which is why the round-3 loops run only on a clean tree | `plan-isolation-full-repeat.log` |
 | the full suite as one run on the round-1 tree | exit 0 — 140 tests, 138 pass, 0 fail, 2 opt-in skips, 35.7 s | `plan-isolation-node-full.log` (round-1 tree: it names the round-1 wiring test) |
-| the guard, broken on purpose (4 mutations + control, `ea5e14b`) | every mutation landed and every mutation failed the guard — see the round-3 table | `plan-isolation-guard-r3.log` |
+| the guard, broken on purpose (control + 5 mutations + 1 limit row, `33a5b87`) | all five mutations landed and all five failed the guard; the limit row passes by design; `mutations intended: 5; labelled applied: 5; labelled NOT APPLIED: 0` | `plan-isolation-guard-r3.log` |
 | the isolation guards, broken on purpose (8 mutations, round-2 tree) | M1–M8 each failed, `mutations intended: 8; labelled applied: 8; labelled NOT APPLIED: 0` | `plan-isolation-mutation-r2.log` |
-| the real build/route job inside a private workspace, `ee9ff6e` | exit 0 — 5 tests, 5 pass, 0 fail; seven tracked paths `UNCHANGED`, `unrouted.kicad_pcb` absent before and after, untracked paths 0 → 0 | `plan-isolation-jobs-integration-r3.log` |
+| the real build/route job inside a private workspace, `33a5b87` | exit 0 — 5 tests, 5 pass, 0 fail; seven tracked paths `UNCHANGED`, `unrouted.kicad_pcb` absent before and after, untracked paths 0 → 0 | `plan-isolation-jobs-integration-r3.log` |
 | `cargo test --workspace` | exit 0 — 198 passed, 0 failed | `plan-isolation-cargo-test.log` (round 1; no `crates/**` change since) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 — no diagnostics | `plan-isolation-clippy.log` (round 1) |
 | `npm run web:test` | exit 0 — 13 files, 35 tests passed | `plan-isolation-web-test.log` (round 1), `plan-isolation-web-test-r2.log` (round 2) |
 | `npm run web:build` | exit 0 | `plan-isolation-web-build.log` (round 1; no `apps/**` change since) |
 | `npm audit --omit=dev` | exit 0 — found 0 vulnerabilities | `plan-isolation-audit.log` (round 1; no dependency change since) |
-| strict `tsc`, seam + helper + guard + job file | exit 0 — no diagnostics; the `ProjectWorkspace` type comes from `engine.ts`, where it is declared, so the TS2459 that `tests/jobs.test.ts` carried before this change stays gone | `plan-isolation-tsc-strict-r3.log`, `plan-isolation-tsc-strict-r2.log` (pass 1) |
+| strict `tsc`, seam + helper + guard + job file | exit 0 — no diagnostics, on `33a5b87`; the `ProjectWorkspace` type comes from `engine.ts`, where it is declared, so the TS2459 that `tests/jobs.test.ts` carried before this change stays gone | `plan-isolation-tsc-strict-r3.log`, `plan-isolation-tsc-strict-r2.log` (pass 1) |
 | strict `tsc`, adding the two rewired agent files | exit 2 — the same 5 pre-existing `tests/agent-orchestrator.test.ts` diagnostics as round 1, same lines and codes, none introduced here | `plan-isolation-tsc-strict-r2.log` (pass 2), `plan-isolation-tsc-strict.log` |
 
 Round 3 changes no `crates/**`, `src/**`, or `apps/**` file, so the Rust, `web:build` and audit captures stay the
@@ -255,14 +321,17 @@ Every exit code was written by the command itself, not inferred from a pipeline.
 
 ### Counting what a run leaves behind
 
-Round 2's loops reported `tracked_dirty=0` because their filter kept only `^ M` lines from `git status --porcelain`
-— a run that *created* a file would have looked clean, and `plan-isolation-jobs-integration.log` shows that a run
-really can. Round 3 counts both: `created_files` (`^??`) and `modified_tracked` (`^ M`), excluding only the local
-directories `.qoder/`, `docs/reviews/` and `research/`, and printing the offending `git status` lines for any run
-that trips either counter. The counter earned its keep while it was being written: an earlier 20-run pass flagged
-`dirty_runs=1/20`, and the flagged path was this document, edited while the run was in flight. What is committed here
-is the re-run after that document was committed, so its own rows report `created_files=0` and `modified_tracked=0`
-twenty times over, and its header shows the tree it measured.
+Round 2's loops counted only `^ M` lines from `git status --porcelain`, so a run that *created* a file was invisible to
+them — and `plan-isolation-jobs-integration.log`, plus M7 above, show that a run really can. The same column carried a
+second trap: on an uncommitted tree it cannot tell a run's writes from the edits already pending, which is why
+`plan-isolation-repeat-r2.log` reads `tracked_dirty=4` twenty times (the four files that commit later recorded) while
+`plan-isolation-full-r2.log`, taken on a clean tree after the commit, reads 0. Round 3 counts both kinds of dirt —
+`created_files` (`^??`) and `modified_tracked` (`^ M`) — excluding only the local directories `.qoder/`,
+`docs/reviews/` and `research/`, prints the offending `git status` lines for any run that trips either counter, and
+runs only on a clean tree so that a non-zero count means the run. The counter earned its keep while it was being
+written: an earlier 20-run pass flagged `dirty_runs=1/20`, and the flagged path was this document, edited while the
+run was in flight. What is committed here was captured after the guard change (`33a5b87`) was committed, so its rows
+report `created_files=0` and `modified_tracked=0` twenty times over and its header names the tree it measured.
 
 ### Measurement defects found by the measurement scripts
 
@@ -291,13 +360,25 @@ output it summarizes.
   file is not typechecked by any gate; fixing them is separate work.
 - Isolation is per test file, not per test. Top-level tests inside one file still share that file's plan, which is
   correct: they run serially inside one process, and each restores its own copy in a `finally`.
-- Discovery is bounded by the trigger list. The guard scans for six call sites
-  (`approveProposal(`, `applyPlanEdits(`, `backupPlan(`, `startBuildJob(`, `regenerateSchematic(`,
-  `regeneratePcbPreview(`). A seventh workspace API, or a test that writes `project.planPath` with
-  `writeFileSync` directly, is invisible to it. `plan-isolation-guard-r3.log` N4 shows a different trigger being
-  picked up; nothing shows an unnamed one being picked up, because that is what this limit says.
+- Discovery is bounded by the trigger list. The guard scans for seven call sites (`approveProposal(`,
+  `applyPlanEdits(`, `backupPlan(`, `executeWriteTool(`, `startBuildJob(`, `regenerateSchematic(`,
+  `regeneratePcbPreview(`). An eighth workspace API, or a test that writes `project.planPath` with `writeFileSync`
+  directly, is invisible to it. `plan-isolation-guard-r3.log` N4 shows a different trigger being picked up; nothing
+  shows an unnamed one being picked up, because that is what this limit says.
+- The isolation marker is a text test, not a call graph. It asks whether a file contains the helper's module path and
+  `createIsolatedWorkspace(`, so a comment carrying both satisfies it — guard row N6 demonstrates that passing
+  through the scan on purpose. Making the marker behavioural would mean executing the candidate file and observing
+  where it writes, which is the loop and mutation tables rather than a guard that runs in every suite.
+- The scan reads one directory, not a tree: `readdirSync(join(repoRoot, 'tests'))` filtered to `.endsWith('.test.ts')`.
+  That matches the files the Node suite actually runs (`npm test` is `node --test … tests/*.test.ts`), and `tests/web`
+  belongs to the separate Vitest/JSDOM suite, so no writer is currently outside it — `grep` for the seven triggers
+  over `tests/web/` and `tests/helpers/` finds none. A future writer in a subdirectory would be missed by the guard,
+  the repeat loops and `npm test` alike.
+- The floor list is a list. `KNOWN_WRITERS` names today's three writers so a silently broken scan cannot pass; it does
+  not make the guard complete, and it must be extended if one of those files stops writing the workspace, or the
+  assertion becomes the thing that is wrong.
 - Round 2's claim that the guard "forces the race question to be asked" by naming the three writer files was
-  overstated: a list only catches what it lists. It is now a scan; the residual risk is the one bullet above.
+  overstated: a list only catches what it lists. It is now a scan; the residual risks are the three bullets above.
 - Reader-side files are protected transitively, not by the seam. `tests/builder.test.ts:11`,
   `tests/exports.test.ts:8`, `tests/native-router.test.ts:14`, `tests/pipeline.test.ts:38`,
   `tests/schematic.test.ts:12` and `tests/schematic-svg.test.ts:12` build the tracked plan path from their own
@@ -309,8 +390,14 @@ output it summarizes.
   one function, only an absolute value is honoured, and nothing sets it outside `tests/helpers/isolated-workspace.ts`.
 - Child processes inherit that variable. `src/engine/client.ts:20` and `src/engine/router.ts:48` spawn without an
   `env` option, so the Rust engine and any server a test starts see `HUM_TEST_WORKSPACE` too. `grep` over `crates/`,
-  `src/` and `apps/` finds exactly one reader — `src/server/engine.ts:52` — so the inherited value is inert: the
-  engine takes its paths as arguments, and the redirect it can see is the same one its caller already applied.
+  `src/` and `apps/` finds exactly one reader — `src/server/engine.ts:52` — plus copies of that same source inside
+  the gitignored `apps/web/.next/` build output, which is compiled rather than executed. So the inherited value is
+  inert: the engine takes its paths as arguments, and the redirect it can see is the same one its caller already
+  applied.
+- These captures are from one Windows machine. The logs record `/c/Users/Admin/Documents/hummingpcb` and `%TEMP%`
+  paths, and the worktree md5s (`47111824…` for the plan) hold only under this checkout's `core.autocrlf=true`. The
+  claims that transfer are the counts, the exit codes and `git diff --quiet`, which is why the document leads with
+  those and treats a raw hash comparison against a blob as meaningless.
 - The guard compares strings, not inodes. `path.startsWith(root)` in
   `tests/workspace-isolation.test.ts` and the helper's temp root are not canonicalized, so a junction or symlink
   inside the temp tree, or a different drive-letter spelling on Windows, would satisfy or defeat the assertion

@@ -1,5 +1,5 @@
 ### SMO-180 round 3: 20 x the eight workspace-touching files, default parallelism
-start: 2026-12-04T03:38:32Z  cwd: /c/Users/Admin/Documents/hummingpcb  tree: ee9ff6e
+start: 2026-12-04T03:53:45Z  cwd: /c/Users/Admin/Documents/hummingpcb  tree: 33a5b87
 cmd: node --test --experimental-strip-types tests/workspace-isolation.test.ts tests/agent-orchestrator.test.ts tests/agent-live.test.ts tests/agent-tools.test.ts tests/agent-tool-schemas.test.ts tests/exports.test.ts tests/engine-api.test.ts tests/jobs.test.ts
 fixture baseline md5: 47111824bde66d58969c9820f16611e7
 vs round 2 (plan-isolation-repeat-r2.log): dirtiness now counts untracked files a run CREATES in the repository, not only tracked files it modifies.
@@ -27,4 +27,4 @@ run 19 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files
 run 20 exit=0 tests=83 pass=81 fail=0 skipped=2 fixture_changed=no created_files=0 modified_tracked=0
 RESULT: red=0/20 dirty_runs=0/20
 fixture md5 at end: 47111824bde66d58969c9820f16611e7
-end: 2026-12-04T03:40:46Z
+end: 2026-12-04T03:55:53Z

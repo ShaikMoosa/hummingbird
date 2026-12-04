@@ -1,5 +1,5 @@
 ### SMO-180 round 3: strict tsc over the seam, the helper, the guard and the rewired job file
-run: 2026-12-04T03:43:14Z  tree: ee9ff6e
+run: 2026-12-04T03:57:48Z  tree: 33a5b87
 cmd: npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler src/server/engine.ts tests/helpers/isolated-workspace.ts tests/workspace-isolation.test.ts tests/jobs.test.ts
 exit=0 (read from the command, not a pipeline)
-end: 2026-12-04T03:43:21Z
+end: 2026-12-04T03:57:55Z
