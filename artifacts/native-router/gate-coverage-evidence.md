@@ -34,8 +34,8 @@ A reviewer who broke the router could not learn about it from either gate. That 
 
 Three commits, one per defect the ticket names:
 
-- `693b44f` — `package.json` `scripts.test` step 1 became `cargo test --workspace`, and the CI step became "Test Rust workspace" running the same command. CI also runs `tests/gate-coverage.test.ts`, so a later narrowing fails inside the gate it narrows.
-- `58f99ff` — the guard's coverage floor (see G6 below). The first draft asserted `outsideEngine > 0`, which moving nine of fifteen files aside left green: the same vacuity that made round 2 of SMO-180's writer guard dead.
+- `693b44f` — `package.json` `scripts.test` step 1 became `cargo test --workspace`, and the CI step became "Test Rust workspace" running the same command. CI also runs `tests/gate-coverage.test.ts`, so a later narrowing fails inside the gate it narrows. The guard is enforced locally too: `npm test`'s last step is `node --test tests/*.test.ts`, which picks the file up by glob — its 6 tests are part of the 147 counted in the battery below.
+- `58f99ff` — the guard's coverage floor (see G6 below). The first draft asserted `outsideEngine > 0`, which moving nine of the seventeen discovered files aside left green at 8: the same vacuity that made round 2 of SMO-180's writer guard dead.
 - `4e41893` — CI runs `cargo clippy --workspace --all-targets -- -D warnings` as its own step, `crates/engine/Cargo.lock` is deleted, and the guard gained the matching lint rule. The member lock was dead weight: `cargo metadata --manifest-path crates/engine/Cargo.toml` reports `workspace_root: C:\Users\Admin\Documents\hummingpcb`, so Cargo reads the root lock and never that file. Deleting it left `Cargo.lock` byte-identical and `cargo test --workspace` green.
 
 ## Proof the widened gate reaches every package that was invisible
@@ -105,7 +105,7 @@ Ticket items read back from the committed tree, not from the diff: `npm_test_wor
 - The coverage floor (15 files outside `crates/engine`) is a floor on reach, not a ceiling on coverage: adding suites raises nothing, and a whole suite disappearing trips it only if the loss takes the count below 15.
 - Fail-fast means a red target hides the targets after it. Use `--no-fail-fast` when the question is "which suites are red", not "is the tree mergeable".
 - `tests/*.test.ts` is still typechecked by no repo gate (`apps/web/tsconfig.json` covers only `apps/web`; `--experimental-strip-types` strips types without checking them). The strict `tsc` command is run by hand and logged here; that gap is tracked separately on SMO-175.
-- CI runs the Node test files `tests/native-router-benchmark.test.ts`, `tests/gate-coverage.test.ts` and `tests/workspace-isolation.test.ts`; it still cannot run the KiCad-dependent acceptance tests, so the full Node suite is gated locally and by review, not by CI.
+- CI runs two Node test files, read from the workflow rather than assumed: `tests/gate-coverage.test.ts` (line 26) and `tests/native-router-benchmark.test.ts` (line 32). It does **not** run `tests/workspace-isolation.test.ts` or the KiCad-dependent acceptance suite, so the SMO-180 isolation guard and the full Node suite are gated locally and by review, not by CI. Moving them into CI needs a Linux run with no KiCad installed, which this machine cannot represent.
 - Local measurements are Windows. The workspace gate on ubuntu-latest is proven by the CI run of this PR, not by these logs.
 
 ## Logs
