@@ -1,0 +1,11 @@
+# strict typecheck over the files this change adds or rewrites (node --test strips types without checking them)
+# cmd: npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler \
+#        tests/workspace-isolation.test.ts tests/helpers/isolated-workspace.ts tests/agent-orchestrator.test.ts tests/agent-live.test.ts
+# exit=2, 5 diagnostics, all in tests/agent-orchestrator.test.ts lines 190/489/490/492
+# those lines are unchanged by this work (git diff hunks for that file: 1, 4, 19 only)
+tests/agent-orchestrator.test.ts(190,57): error TS2698: Spread types may only be created from object types.
+tests/agent-orchestrator.test.ts(489,30): error TS2339: Property 'toolCalls' does not exist on type 'HistoryEntry'.
+  Property 'toolCalls' does not exist on type '{ role: "tool"; text: string; callId: string; toolName?: string | undefined; }'.
+tests/agent-orchestrator.test.ts(489,52): error TS7006: Parameter 'call' implicitly has an 'any' type.
+tests/agent-orchestrator.test.ts(490,27): error TS7006: Parameter 'callId' implicitly has an 'any' type.
+tests/agent-orchestrator.test.ts(492,19): error TS7006: Parameter 'callId' implicitly has an 'any' type.

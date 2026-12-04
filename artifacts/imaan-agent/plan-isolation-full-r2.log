@@ -1,0 +1,8 @@
+### SMO-180 review round: full suite (node --test --experimental-strip-types tests/*.test.ts) repeated 3x, default parallel
+start: 2026-12-04T02:50:20Z  fixture baseline: 47111824bde66d58969c9820f16611e7
+tracked_dirty counts paths from git status --porcelain excluding untracked dirs and these evidence logs
+run 1 exit=0 tests=140 pass=138 fail=0 skipped=2 duration_ms=36627 fixture_changed=no tracked_dirty=0
+run 2 exit=0 tests=140 pass=138 fail=0 skipped=2 duration_ms=41195 fixture_changed=no tracked_dirty=0
+run 3 exit=0 tests=140 pass=138 fail=0 skipped=2 duration_ms=39878 fixture_changed=no tracked_dirty=0
+end: 2026-12-04T02:52:22Z
+fixture at end: 47111824bde66d58969c9820f16611e7

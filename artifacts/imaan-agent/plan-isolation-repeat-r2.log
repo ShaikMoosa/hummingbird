@@ -1,0 +1,27 @@
+### SMO-180 review-round repeat: 20 x [node --test --experimental-strip-types tests/workspace-isolation.test.ts tests/agent-orchestrator.test.ts tests/agent-live.test.ts tests/agent-tools.test.ts tests/agent-tool-schemas.test.ts tests/exports.test.ts tests/engine-api.test.ts tests/jobs.test.ts]
+start: 2026-12-04T02:44:33Z  cwd: /c/Users/Admin/Documents/hummingpcb
+fixture baseline: 47111824bde66d58969c9820f16611e7
+exit codes recorded by the loop itself, not piped; tracked-file dirtiness checked with git status --porcelain
+iter 1 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 2 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 3 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 4 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 5 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 6 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 7 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 8 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 9 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 10 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 11 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 12 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 13 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 14 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 15 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 16 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 17 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 18 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 19 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+iter 20 exit=0 tests=82 pass=80 fail=0 skipped=2 fixture_changed=no tracked_dirty=4
+end: 2026-12-04T02:47:22Z
+RESULT: red=0/20 dirty_fixture_writes=0/20
+fixture at end: 47111824bde66d58969c9820f16611e7 (baseline 47111824bde66d58969c9820f16611e7)

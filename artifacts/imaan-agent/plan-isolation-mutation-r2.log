@@ -1,0 +1,113 @@
+### SMO-180 isolation-guard mutation proof (review round)
+run: 2026-12-04T02:42:36Z  cwd: /c/Users/Admin/Documents/hummingpcb
+guard files run per mutation: tests/workspace-isolation.test.ts + tests/agent-orchestrator.test.ts
+restore list: 13 files; a mutation-created file is deleted, then every file is md5-checked
+
+=== control: unmutated tree
+  exit=0 tests=51 pass=51 fail=0
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== M1: workspaceRoot() ignores the override (seam inert)
+  file: src/server/engine.ts
+  cmd: perl -i -pe 's/return override && isAbsolute\(override\) \? override : repoRoot;/return repoRoot;/' src/server/engine.ts
+  mutation: applied
+  exit=1 tests=51 pass=44 fail=7
+    caught: approving a plan proposal applies the edit and regenerates 
+    caught: an approval whose plan drifted is rejected without writing 
+    caught: a proposal can only be consumed once 
+    caught: an absolute workspace override redirects every project path 
+    caught: an applied plan edit writes the isolated copy and leaves the shared fixture untouched 
+    caught: a plan rollback restores the isolated copy only 
+    caught: a redirected workspace keeps regenerated previews out of the repository 
+    caught: failing tests:
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== M2: isAbsolute check dropped (relative override honoured)
+  file: src/server/engine.ts
+  cmd: perl -i -pe 's/return override && isAbsolute\(override\) \? override : repoRoot;/return override || repoRoot;/' src/server/engine.ts
+  mutation: applied
+  exit=1 tests=51 pass=50 fail=1
+    caught: a relative or empty override is ignored rather than resolved against the cwd 
+    caught: failing tests:
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== M3: schematicPath stops following the workspace
+  file: src/server/engine.ts
+  cmd: perl -i -pe 's/schematicPath: join\(root,/schematicPath: join(repoRoot,/' src/server/engine.ts
+  mutation: applied
+  exit=1 tests=51 pass=50 fail=1
+    caught: an absolute workspace override redirects every project path 
+    caught: failing tests:
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== M4: regenerated schematic preview written into the repository
+  file: src/server/engine.ts
+  cmd: perl -i -pe "s/const previewPath = join\(workspaceRoot\(\), 'apps'/const previewPath = join(repoRoot, 'apps'/" src/server/engine.ts
+  mutation: applied
+  exit=1 tests=51 pass=50 fail=1
+    caught: a redirected workspace keeps regenerated previews out of the repository 
+    caught: failing tests:
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== M5: the writer test file points back at the tracked fixture
+  file: tests/agent-orchestrator.test.ts
+  cmd: perl -i -pe 's/const planPath = workspace\.planPath;/const planPath = "fixtures\/reference-plan.json";/' tests/agent-orchestrator.test.ts
+  mutation: applied
+  exit=1 tests=51 pass=47 fail=4
+    caught: approving a plan proposal applies the edit and regenerates 
+    caught: an approval whose plan drifted is rejected without writing 
+    caught: a proposal can only be consumed once 
+    caught: workspace-writing test files claim an isolated copy instead of the tracked fixture 
+    caught: failing tests:
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== M6: helper never exports the override (line deleted)
+  file: tests/helpers/isolated-workspace.ts
+  cmd: perl -i -pe 's/^\s*process\.env\.HUM_TEST_WORKSPACE = root;\r?$//' tests/helpers/isolated-workspace.ts
+  mutation: applied (line removed)
+  exit=1 tests=51 pass=47 fail=4
+    caught: approving a plan proposal applies the edit and regenerates 
+    caught: an approval whose plan drifted is rejected without writing 
+    caught: a proposal can only be consumed once 
+    caught: an applied plan edit writes the isolated copy and leaves the shared fixture untouched 
+    caught: failing tests:
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== M7: the real build/route job runs without a private workspace
+  file: tests/jobs.test.ts
+  cmd: perl -i -pe 's{^  const startedAt = Date\.now\(\);}{  const startedAt = Date.now();\r\n  delete process.env.HUM_TEST_WORKSPACE;}' tests/jobs.test.ts
+  mutation: applied
+  repo files the mutated job touched (vs the pre-mutation backup):
+    REWRITTEN-IN-REPO apps/web/public/reference/pcb-front.svg
+    REWRITTEN-IN-REPO apps/web/public/reference/pcb-back.svg
+    REWRITTEN-IN-REPO artifacts/reference/routed.kicad_pcb
+    CREATED-IN-REPO artifacts/reference/unrouted.kicad_pcb
+  exit=1 tests=5 pass=4 fail=1
+    caught: real build and route job completes with zero DRC errors 
+    caught: failing tests:
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== M8: a writer file names the tracked fixture in a form the old pattern missed
+  file: tests/jobs.test.ts
+  cmd: perl -i -pe 's{^const workspace = createIsolatedWorkspace\(\);}{const workspace = createIsolatedWorkspace();\r\nconst trackedPlan = "fixtures/reference-plan.json";}' tests/jobs.test.ts
+  mutation: applied
+  exit=1 tests=8 pass=7 fail=1
+    caught: workspace-writing test files claim an isolated copy instead of the tracked fixture 
+    caught: failing tests:
+  tree: all 13 guarded files byte-identical to the pre-mutation state
+
+=== table validity
+mutations intended: 8; labelled applied: 8; labelled NOT APPLIED: 0
+VALID: every mutation landed, so every failure below is a proof
+
+=== final tree state
+ M README.md
+ M apps/web/README.md
+ M artifacts/imaan-agent/plan-isolation-evidence.md
+ M tests/jobs.test.ts
+ M tests/workspace-isolation.test.ts
+?? .qoder/
+?? docs/reviews/
+?? research/
+fixture: 47111824bde66d58969c9820f16611e7
+engine.ts: 9374761804892bf2112a8bf49d4674cd

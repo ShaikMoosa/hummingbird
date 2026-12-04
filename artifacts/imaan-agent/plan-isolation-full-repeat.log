@@ -1,0 +1,4 @@
+# full node suite repeated 3x on the final tree (default parallel, no --test-concurrency)
+run 1 exit=0 tests=140 pass=138 fail=0 skipped=2 fixture=47111824bde66d58969c9820f16611e7 tracked_dirty=4
+run 2 exit=0 tests=140 pass=138 fail=0 skipped=2 fixture=47111824bde66d58969c9820f16611e7 tracked_dirty=4
+run 3 exit=0 tests=140 pass=138 fail=0 skipped=2 fixture=47111824bde66d58969c9820f16611e7 tracked_dirty=0
