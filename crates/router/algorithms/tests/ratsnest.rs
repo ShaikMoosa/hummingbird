@@ -30,6 +30,51 @@ fn pads_already_joined_by_existing_copper_need_no_connection() {
     assert_eq!(connections_on(&unrouted, "VCC"), 1);
 }
 
+/// The fixture's VCC track replaced by `pieces` collinear segments end to end, like an imported board.
+fn vcc_as_chain(pieces: i64) -> humming_router_types::RoutingBoard {
+    let mut board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
+    let vcc = board.nets.iter().find(|net| net.name == "VCC").unwrap().id;
+    let index = board
+        .existing_routes
+        .iter()
+        .position(|route| matches!(route, humming_router_types::RouteItem::Track(track) if track.net == vcc))
+        .unwrap();
+    let humming_router_types::RouteItem::Track(track) = board.existing_routes.remove(index) else {
+        unreachable!()
+    };
+    let (x0, y0) = (track.start.x.as_i64(), track.start.y.as_i64());
+    let (dx, dy) = (track.end.x.as_i64() - x0, track.end.y.as_i64() - y0);
+    for step in 0..pieces {
+        let at = |k: i64| humming_router_types::Position {
+            x: humming_router_types::Nm::from_nm(x0 + dx * k / pieces),
+            y: humming_router_types::Nm::from_nm(y0 + dy * k / pieces),
+        };
+        let mut piece = track.clone();
+        piece.id = humming_router_types::CopperItemId(100_000 + step as u64);
+        piece.start = at(step);
+        piece.end = at(step + 1);
+        board
+            .existing_routes
+            .push(humming_router_types::RouteItem::Track(piece));
+    }
+    board
+}
+
+#[test]
+fn a_long_chain_of_existing_segments_still_joins_its_pads() {
+    // Thousands of segments on one net: the case the spatial index exists for. The chain must still be
+    // recognised as one piece of copper from pad to pad.
+    assert_eq!(connections_on(&vcc_as_chain(4_000), "VCC"), 0);
+    // Cut out the middle half and the pads are apart again. (One missing 2.5 um piece would not do it: the
+    // 0.2 mm wide neighbours still overlap across so small a gap, which is real copper connectivity.)
+    let mut broken = vcc_as_chain(4_000);
+    broken.existing_routes.retain(|route| match route {
+        humming_router_types::RouteItem::Track(track) => !(101_000..103_000).contains(&track.id.0),
+        humming_router_types::RouteItem::Via(_) => true,
+    });
+    assert_eq!(connections_on(&broken, "VCC"), 1);
+}
+
 #[test]
 fn existing_copper_of_another_net_does_not_join_pads() {
     let mut board = read_dsn(include_str!("../../../../fixtures/router/two-layer.dsn")).unwrap();
