@@ -123,14 +123,17 @@ test('a redirected workspace keeps regenerated previews out of the repository', 
   assert.deepEqual(after, before, 'the tracked preview is not rewritten by an isolated regeneration');
 });
 
-test('the plan-writing test files claim an isolated workspace instead of the tracked fixture', () => {
-  for (const file of ['tests/agent-orchestrator.test.ts', 'tests/agent-live.test.ts']) {
+/** Files whose tests write inside the reference workspace must claim a private copy of it. */
+const WRITER_FILES = ['tests/agent-orchestrator.test.ts', 'tests/agent-live.test.ts', 'tests/jobs.test.ts'];
+
+test('workspace-writing test files claim an isolated copy instead of the tracked fixture', () => {
+  for (const file of WRITER_FILES) {
     const source = readFileSync(join(repoRoot, file), 'utf8');
-    assert.match(source, /createIsolatedWorkspace/, `${file} must resolve its plan through the isolation helper`);
+    assert.match(source, /createIsolatedWorkspace/, `${file} must resolve its workspace through the isolation helper`);
     assert.doesNotMatch(
       source,
-      /join\(\s*repoRoot\s*,\s*'fixtures'\s*,\s*'reference-plan\.json'\s*\)/,
-      `${file} must not point at the tracked fixture`,
+      /reference-plan\.json/,
+      `${file} must not name the tracked fixture; the helper owns that path`,
     );
   }
 });

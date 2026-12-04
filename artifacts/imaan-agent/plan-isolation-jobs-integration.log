@@ -1,0 +1,46 @@
+### SMO-180 review round: the real build/route job inside a private workspace
+run: 2026-12-04T02:30:53Z  cwd: /c/Users/Admin/Documents/hummingpcb
+cmd: HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
+why: the opt-in test runs the real job, which publishes a routed board and rewrites both PCB previews
+
+✔ build jobs move through fixed stages and retain results (110.5169ms)
+✔ concurrent starts reuse the active job and completed jobs release the project (217.3018ms)
+✔ build job failures retain a bounded useful error (110.0254ms)
+✔ unknown projects cannot start build jobs (0.4891ms)
+✔ real build and route job completes with zero DRC errors (8030.1094ms)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 8606.3559
+
+exit=0 (recorded directly from the command, not piped)
+
+tracked workspace files, md5 before launch vs after the run:
+  before                                            after
+  UNCHANGED  fixtures/reference-plan.json
+         before=47111824bde66d58969c9820f16611e7
+         after =47111824bde66d58969c9820f16611e7
+  UNCHANGED  artifacts/reference/routed.kicad_pcb
+         before=10534aff50e65d812a4819ef695ea2d9
+         after =10534aff50e65d812a4819ef695ea2d9
+  CHANGED  artifacts/reference/unrouted.kicad_pcb
+         before=(absent)
+         after =6fa6c5997ba4b7eb5ba2350a253ad2d6
+  UNCHANGED  artifacts/reference/design.kicad_sch
+         before=1acd290b5dbaab2bec196ffd7d0632df
+         after =1acd290b5dbaab2bec196ffd7d0632df
+  UNCHANGED  apps/web/public/reference/schematic.svg
+         before=fdb49046957dc354cec19489c5d10648
+         after =fdb49046957dc354cec19489c5d10648
+  UNCHANGED  apps/web/public/reference/pcb-front.svg
+         before=dad2c8a1d0404a25d633e5a30e5d114b
+         after =dad2c8a1d0404a25d633e5a30e5d114b
+  UNCHANGED  apps/web/public/reference/pcb-back.svg
+         before=0f839b90a1ebe76e30050c29950feb94
+         after =0f839b90a1ebe76e30050c29950feb94
+
+git status after the run (untracked dirs omitted):
+ M artifacts/imaan-agent/plan-isolation-evidence.md
+ M tests/jobs.test.ts
+ M tests/workspace-isolation.test.ts

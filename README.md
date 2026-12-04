@@ -83,14 +83,15 @@ npm audit --omit=dev
 HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts
 ```
 
-A test file that writes the plan must claim a private workspace first, because `writeFileSync` truncates the
-plan before refilling it and `node --test` runs each file in its own process — a reader in another file can be
-handed half-written JSON. Call `createIsolatedWorkspace()` from `tests/helpers/isolated-workspace.ts` at module
-load; it copies `fixtures/reference-plan.json` into a temp directory, sets `HUM_TEST_WORKSPACE`, and removes the
-copy on cleanup, so `resolveProject` points at the private plan and the tracked fixture stays read-only. The
-override is test-only: production leaves it unset and resolves against the repository root, and a relative value
-is ignored rather than resolved against the process cwd. `tests/workspace-isolation.test.ts` guards all of it,
-including that the plan-writing test files never name the tracked fixture.
+A test file that writes inside the reference workspace — the plan, the board, or the previews — must claim a private
+copy of it first, because `writeFileSync` truncates the plan before refilling it and `node --test` runs each file in
+its own process — a reader in another file can be handed half-written JSON. Call `createIsolatedWorkspace()` from
+`tests/helpers/isolated-workspace.ts` at module load; it copies `fixtures/reference-plan.json` into a temp directory,
+sets `HUM_TEST_WORKSPACE`, and removes the copy on cleanup, so `resolveProject` points at the private plan and the
+tracked fixture stays read-only. The override is test-only: production leaves it unset and resolves against the
+repository root, and a relative value is ignored rather than resolved against the process cwd.
+`tests/workspace-isolation.test.ts` guards all of it, including that the workspace-writing test files never name the
+tracked fixture.
 
 Lint the workspace with:
 
@@ -119,6 +120,6 @@ Test-driven: acceptance tests are written first and watched fail, then the minim
 - [x] Autorouter stress verification: 6 consecutive full pipelines at **0 DRC errors / 0 unconnected**
 - [x] Browser verification: desktop + 430px narrow, forced-failure recovery, no console errors
 - [x] Imaan LLM agent replacing the scripted plan: server-only provider adapter, approval-gated engine tools, streamed editor (SMO-110)
-- [x] Shared-plan fixture race removed (SMO-180): plan-writing test files claim a private workspace, so `fixtures/reference-plan.json` stays read-only to tests — 20 consecutive default-parallel runs at **0 failures / 0 tracked-fixture writes**, and **140 Node tests passed, 0 failed** (2026-12-04)
+- [x] Shared-plan fixture race removed (SMO-180): every workspace-writing test file claims a private copy of the reference workspace, so `fixtures/reference-plan.json` and the published board files stay read-only to tests — 20 consecutive default-parallel runs at **0 failures / 0 tracked-fixture writes**, the real build/route job passing inside its own workspace with **all tracked files byte-identical**, and **140 Node tests passed, 0 failed** (2026-12-04)
 
 Browser evidence is saved in `artifacts/editor-integration/`.

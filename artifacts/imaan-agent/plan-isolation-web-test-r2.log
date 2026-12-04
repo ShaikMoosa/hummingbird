@@ -1,0 +1,34 @@
+# SMO-180 review round: npm run web:test re-run after the round-2 test changes
+# run: 2026-12-04T02:48:29Z
+# exit=0 recorded by the command itself; 13 files, 35 tests passed, 14.87s
+
+     ✓ renders the real schematic preview and changes zoom 1242ms
+     ✓ switches to the PCB stage 559ms
+     ✓ renders the model and code stages 785ms
+ ✓ tests/web/reference-assets.test.ts (1 test) 4ms
+ ✓ tests/web/engine-actions.test.tsx (5 tests) 4282ms
+   ✓ editor engine commands (5)
+     ✓ runs ERC from the Tools menu and shows the live result 1533ms
+     ✓ regenerates the schematic and cache-busts the preview 999ms
+     ✓ starts a build and route job from the command palette 585ms
+     ✓ refreshes an open PCB preview after the native build completes 714ms
+     ✓ shows a DRC API failure in the status bar 448ms
+ ✓ tests/web/engine-state.test.tsx (4 tests) 6457ms
+   ✓ editor engine state (4)
+     ✓ retries transient job polling failures without abandoning the server job 4145ms
+     ✓ polls build jobs until completion and stores final DRC 2094ms
+ ✓ tests/web/imaan-agent.test.tsx (6 tests) 8345ms
+   ✓ Imaan agent streaming (2)
+     ✓ streams tool calls, gates a plan proposal behind approval, and resumes after approve 2847ms
+     ✓ aborts in-flight event polling when the panel unmounts 1084ms
+   ✓ Imaan turn lifecycle (4)
+     ✓ resolves the running tool card instead of leaving a spinner behind 1006ms
+     ✓ sends the selected mode with every turn 941ms
+     ✓ starts a fresh session after Stop and posts the next message 1361ms
+     ✓ stops polling when the session has been pruned 1103ms
+
+ Test Files  13 passed (13)
+      Tests  35 passed (35)
+   Start at  08:18:06
+   Duration  14.87s (environment 46%, tests 32%, setup 12%, import 9%, transform 1%)
+

@@ -1,0 +1,16 @@
+### SMO-180 review round: strict typecheck over the files this change adds or rewrites
+run: 2026-12-04T02:46:28Z
+cmd: npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler <files>
+note: the repo has no typecheck gate over tests/; this is an added gate. src/server/engine.ts is included as the seam.
+
+--- pass 1: the seam plus the isolation files
+exit=0
+
+--- pass 2: adding the two agent files that were rewired
+tests/agent-orchestrator.test.ts(190,57): error TS2698: Spread types may only be created from object types.
+tests/agent-orchestrator.test.ts(489,30): error TS2339: Property 'toolCalls' does not exist on type 'HistoryEntry'.
+  Property 'toolCalls' does not exist on type '{ role: "tool"; text: string; callId: string; toolName?: string | undefined; }'.
+tests/agent-orchestrator.test.ts(489,52): error TS7006: Parameter 'call' implicitly has an 'any' type.
+tests/agent-orchestrator.test.ts(490,27): error TS7006: Parameter 'callId' implicitly has an 'any' type.
+tests/agent-orchestrator.test.ts(492,19): error TS7006: Parameter 'callId' implicitly has an 'any' type.
+exit=2
