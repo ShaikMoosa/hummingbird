@@ -578,6 +578,29 @@ mod tests {
     }
 
     #[test]
+    fn a_diagonal_edge_with_no_margin_blocks_only_the_edge() {
+        let edge = OutlineSegment {
+            start: Position {
+                x: Nm::from_nm(0),
+                y: Nm::from_nm(0),
+            },
+            end: Position {
+                x: Nm::from_nm(10_000_000),
+                y: Nm::from_nm(10_000_000),
+            },
+            arc_angle_millideg: None,
+        };
+        let band = crate::route_insert::keepout_edge_band(&edge, Nm::ZERO);
+        let at = |x: i64, y: i64| Point::new(Nm::from_nm(x), Nm::from_nm(y));
+        assert!(
+            point_in_shape(at(5_000_000, 5_000_000), &band),
+            "on the edge"
+        );
+        // Inside the edge's bounding box, 3.5 mm off the line: the old bounding box blocked it.
+        assert!(!point_in_shape(at(7_500_000, 2_500_000), &band));
+    }
+
+    #[test]
     fn a_diagonal_keepout_blocks_its_interior_and_edge_band_but_not_the_space_beside_it() {
         let mut board = board();
         let (net, start, goal) = gnd_pads(&board);

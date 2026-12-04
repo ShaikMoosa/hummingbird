@@ -1,5 +1,5 @@
 use delaunator::{triangulate, Point as DelaunayPoint};
-use humming_router_geometry::shapes_intersect;
+use humming_router_geometry::{shapes_intersect, SpatialIndex};
 use humming_router_types::{
     ConnectionId, CopperItem, Net, NetId, Nm, Pad, PadId, RouteItem, RouterError, RoutingBoard,
 };
@@ -142,36 +142,43 @@ fn join_copper_connected_pads(
         }
         parent[value]
     }
+    // Only items whose bounds overlap can touch, so an R-tree replaces the all-pairs comparison: a board
+    // imported with thousands of pre-routed segments on one net would otherwise cost O(n^2) here.
+    let mut index = SpatialIndex::new();
+    for (id, (_, shape)) in copper.iter().enumerate() {
+        index.insert(id as u64, shape.bounds());
+    }
+    let mut nearby = Vec::new();
     for a in 0..copper.len() {
-        for b in a + 1..copper.len() {
-            if copper[a].0 == copper[b].0 && shapes_intersect(&copper[a].1, &copper[b].1) {
+        index.query_rect_into(copper[a].1.bounds(), &mut nearby);
+        for &b in &nearby {
+            let b = b as usize;
+            if b > a && copper[a].0 == copper[b].0 && shapes_intersect(&copper[a].1, &copper[b].1) {
                 let a = root(&mut parent, a);
                 let b = root(&mut parent, b);
                 parent[b] = a;
             }
         }
     }
-    let mut components = BTreeMap::<usize, Vec<usize>>::new();
-    for index in 0..copper.len() {
-        components
-            .entry(root(&mut parent, index))
-            .or_default()
-            .push(index);
-    }
-    for component in components.into_values() {
-        let mut connected_pad = None;
-        for (index, pad) in pads.iter().enumerate() {
-            if component.iter().any(|copper_index| {
-                pad.layers.contains(&copper[*copper_index].0)
-                    && shapes_intersect(
-                        &crate::route_insert::pad_shape(pad),
-                        &copper[*copper_index].1,
-                    )
-            }) {
-                if let Some(first) = connected_pad {
-                    union.union(first, index);
-                } else {
-                    connected_pad = Some(index);
+    // Each pad joins the first pad already found on every copper component it touches.
+    let mut first_pad = BTreeMap::<usize, usize>::new();
+    for (pad_index, pad) in pads.iter().enumerate() {
+        let shape = crate::route_insert::pad_shape(pad);
+        index.query_rect_into(shape.bounds(), &mut nearby);
+        let mut touched = BTreeSet::new();
+        for &id in &nearby {
+            let (layer, copper_shape) = &copper[id as usize];
+            if pad.layers.contains(layer) && shapes_intersect(&shape, copper_shape) {
+                touched.insert(root(&mut parent, id as usize));
+            }
+        }
+        for component in touched {
+            match first_pad.get(&component) {
+                Some(first) => {
+                    union.union(*first, pad_index);
+                }
+                None => {
+                    first_pad.insert(component, pad_index);
                 }
             }
         }

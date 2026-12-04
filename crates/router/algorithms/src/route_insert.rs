@@ -248,12 +248,17 @@ pub(crate) fn keepout_edge_band(segment: &OutlineSegment, margin: Nm) -> Shape {
     let start = point(segment.start);
     let end = point(segment.end);
     let margin = margin.as_i64().max(0) as f64;
-    if margin == 0.0 || start == end {
+    if start == end {
+        // A zero-length edge: a square around the point (just the point when there is no margin).
         return Shape::Rect(
             Segment::new(start, end)
                 .bounds()
                 .expanded(Nm::from_nm(margin as i64)),
         );
+    }
+    if margin == 0.0 {
+        // No band, so the edge itself: its bounding box would block the whole box around a diagonal.
+        return Shape::Segment(Segment::new(start, end));
     }
     let dx = (end.x.as_i64() - start.x.as_i64()) as f64;
     let dy = (end.y.as_i64() - start.y.as_i64()) as f64;
