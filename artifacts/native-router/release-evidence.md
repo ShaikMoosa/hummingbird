@@ -19,8 +19,10 @@ Base: `195503db9db1c3c8bf6556b7edabead38f0ba349`
 | `HUM_RUN_INTEGRATION=1 node --test --experimental-strip-types tests/jobs.test.ts` | passed: 5 tests including real build/route job and preview regeneration | `integration-job.log` |
 | `cargo test --workspace` | passed: 198 Rust tests, 0 failed | `cargo-workspace-test.log` |
 | `npm run web:build` | passed | `web-build.log` |
-| `cargo clippy --workspace --all-targets -- -D warnings` | passed | `clippy.log` |
+| `cargo clippy --workspace --all-targets -- -D warnings` | passed: exit 0, 7 crates checked, 0 warning lines | `clippy-workspace.log` |
 | `npm audit --omit=dev` | 0 vulnerabilities | `npm-audit.log` |
+
+`clippy.log` is retained but no longer cited for that row: it contains a single `Checking humming-engine` line, and Cargo prints `Checking` only for crates it re-examines, so the file cannot show whether the other six workspace crates were linted. `clippy-workspace.log` re-runs the same command after `cargo clean -p` on all seven packages so each one is named. The gap was found while widening the gates for SMO-140; see `gate-coverage-evidence.md`.
 
 ## Benchmarks
 
@@ -77,6 +79,12 @@ See `browser-acceptance.md`.
 - `cargo-workspace-test.log`
 - `web-build.log`
 - `clippy.log`
+- `clippy-workspace.log`
+- `gate-coverage-evidence.md`
+- `gate-140-repro.log`
+- `gate-140-probe.log`
+- `gate-140-guard.log`
+- `gate-140-gates.log`
 - `npm-audit.log`
 - `cargo-bench.log`
 - `benchmark-cargo.json`

@@ -19,7 +19,7 @@ Open `http://localhost:3000/editor/reference`.
 - `npm run web:dev` — start the development server.
 - `npm run web:build` — create a production build.
 - `npm run web:test` — run Vitest/Testing Library tests from `tests/web`.
-- `npm run test:all` — run the Rust engine acceptance tests and web tests.
+- `npm run test:all` — run `npm test` (the whole Rust workspace, the release builds, the Node acceptance suite) and then the web tests.
 
 ## Editor scope
 
@@ -103,8 +103,8 @@ Supported export formats are `kicad`, `gerbers`, `bom`, `cpl`, and `schematic-pd
 
 Verified on 2026-12-04 with Node.js 24, Next.js 16.4.6, Rust 1.100, KiCad 10.0.8, and the native Rust router (no Java/Freerouting runtime):
 
-- Rust workspace tests (198) and strict Clippy passed.
-- 141 Node engine/benchmark/agent tests ran: 139 passed, 2 opt-in tests (real job, live agent) skipped in the default suite.
+- Rust workspace tests (198 across 34 targets) and strict Clippy (`--workspace --all-targets -D warnings`, 7 crates) passed. Both commands are now gates rather than hand-runs: `npm test` runs the workspace test command as its first step and CI runs both, with `tests/gate-coverage.test.ts` failing a re-narrowed or deleted step. CI runs on Linux, so the first runner pass proved the workspace test step there (198 passed, 0 failed) and its lint step caught a `clippy::manual_clamp` in `#[cfg(target_os = "linux")]` code no earlier gate compiled; the lint gate now passes locally on both the host target and `x86_64-unknown-linux-gnu` with every crate cache-cleared, and CI's own lint step passes on the fixed tip with the guard step executing rather than being skipped (`../../artifacts/native-router/gate-coverage-evidence.md`, `gate-140-ci-green.log`).
+- 147 Node engine/benchmark/agent tests ran: 145 passed, 2 opt-in tests (real job, live agent) skipped in the default suite.
 - The workspace-writing test files — both agent suites and the opt-in real build/route job — claim a private copy of
   the reference workspace (`HUM_TEST_WORKSPACE`), so `fixtures/reference-plan.json` and the published board files stay
   read-only to tests. Which files those are stays current because the guard scans `tests/*.test.ts` for the

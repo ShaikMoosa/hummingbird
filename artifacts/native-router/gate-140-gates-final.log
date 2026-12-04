@@ -1,0 +1,79 @@
+tree: 4fd9e5e
+start: 2026-12-04T05:53:47Z
+modified_tracked=0 created=3
+guard_md5=32f62a6712cff2f5a76546cb44507cfd
+workflow_md5=0647a67a0f2804c9db3861609bfccccb
+
+== 1. cargo test --workspace ==
+command: cargo test --workspace
+exit=0 targets=34 running_binaries=27 doc_test_binaries=7 passed=198 failed=0
+
+== 2. lint gate on the host target, every package cache-cleared ==
+cleaned_humming-engine=0
+cleaned_humming-router-engine=0
+cleaned_humming-router-algorithms=0
+cleaned_humming-router-geometry=0
+cleaned_humming-router-types=0
+cleaned_humming-router-io=0
+cleaned_humming-router-cli=0
+command: cargo clippy --workspace --all-targets -- -D warnings
+exit=0 checking_lines=7 warning_lines=0 error_lines=0
+checked_humming-engine=1
+checked_humming-router-engine=1
+checked_humming-router-algorithms=1
+checked_humming-router-geometry=1
+checked_humming-router-types=1
+checked_humming-router-io=1
+checked_humming-router-cli=1
+
+== 3. same lint gate on the CI target triple, every package cache-cleared for that triple ==
+cleaned_humming-engine/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-engine/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-algorithms/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-geometry/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-types/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-io/x86_64-unknown-linux-gnu=0
+cleaned_humming-router-cli/x86_64-unknown-linux-gnu=0
+command: cargo clippy --workspace --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+exit=0 checking_lines=7 warning_lines=0 error_lines=0
+checked_humming-engine=1
+checked_humming-router-engine=1
+checked_humming-router-algorithms=1
+checked_humming-router-geometry=1
+checked_humming-router-types=1
+checked_humming-router-io=1
+checked_humming-router-cli=1
+
+== 4. npm test (workspace Rust + release builds + node suite) ==
+exit=0 seconds=74
+npm test node suite: tests=147 pass=145 fail=0 skipped=2
+npm test rust: passed=198 failed=0 targets=34
+
+== 5. npm run web:test ==
+exit=0 [2m Test Files [22m [1m[32m13 passed[39m[22m[90m (13)[39m [2m      Tests [22m [1m[32m35 passed[39m[22m[90m (35)[39m 
+
+== 6. strict tsc over seam + helpers + guards (no repo gate covers tests/) ==
+command: npx tsc --noEmit --strict --allowImportingTsExtensions --target esnext --module esnext --moduleResolution bundler src/server/engine.ts tests/helpers/isolated-workspace.ts tests/workspace-isolation.test.ts tests/jobs.test.ts tests/gate-coverage.test.ts
+exit=0 errors=0
+    
+
+== 7. isolation guard still green with the new test file present ==
+exit=0 ok=9 not_ok=0
+writers_found_by_the_same_scan_the_guard_runs=tests/agent-live.test.ts tests/agent-orchestrator.test.ts tests/jobs.test.ts tests/workspace-isolation.test.ts
+
+== 8. the gate guard itself ==
+exit=0 ok=6 not_ok=0
+
+== 9. ticket Done-when items, read from the committed tree ==
+npm_test_workspace=1 (1 = step 1 of the default gate)
+ci_cargo_test_steps=1 narrowed=0
+ci_clippy_step=1
+member_lock_tracked=0 (0 = deleted)
+engine_only_running_binaries=2 (gate-140-repro.log, A_npm_test_rust_step; basis is 'Running' lines)
+router_suites=17 integration test files across 6 crates
+
+== tree after ==
+modified_tracked=1 created=3
+fixture_diff=clean
+fixture_base=9f305b1
+end: 2026-12-04T05:56:13Z

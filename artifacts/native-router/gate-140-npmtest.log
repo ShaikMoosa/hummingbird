@@ -1,0 +1,60 @@
+# npm test raw output, filtered to the Rust target list (SMO-140 Done-when)
+tree: fe943fc
+command: npm test
+start: 2026-12-04T05:31:45Z
+modified_tracked=0 created=3
+
+npm_test_exit=0
+
+## every Rust target npm test ran (Running/Doc-tests lines, crate named)
+Running unittests src\lib.rs (target\debug\build\humming-engine/6dd91b04ef8707af\out\humming_engine-6dd91b04ef8707af.exe)
+Running unittests src\main.rs (target\debug\build\humming-engine/c06f9d0ab4906a64\out\humming_engine-c06f9d0ab4906a64.exe)
+Running unittests src\lib.rs (target\debug\build\humming-router-algorithms/bed085b16f7dd5b7\out\humming_router_algorithms-bed085b16f7dd5b7.exe)
+Running tests\differential.rs (target\debug\build\humming-router-algorithms/9787aed3b230231f\out\differential-9787aed3b230231f.exe)
+Running tests\expansion.rs (target\debug\build\humming-router-algorithms/601696dda35d9327\out\expansion-601696dda35d9327.exe)
+Running tests\fanout.rs (target\debug\build\humming-router-algorithms/aca3c079c687831b\out\fanout-aca3c079c687831b.exe)
+Running tests\layers.rs (target\debug\build\humming-router-algorithms/e65e1458784c9337\out\layers-e65e1458784c9337.exe)
+Running tests\optimizer.rs (target\debug\build\humming-router-algorithms/5a81c0ae8d7b1d41\out\optimizer-5a81c0ae8d7b1d41.exe)
+Running tests\ratsnest.rs (target\debug\build\humming-router-algorithms/69ea35a5eba3861c\out\ratsnest-69ea35a5eba3861c.exe)
+Running tests\ripup.rs (target\debug\build\humming-router-algorithms/f6b4fc4629acf1f3\out\ripup-f6b4fc4629acf1f3.exe)
+Running tests\search.rs (target\debug\build\humming-router-algorithms/630fa12af9e9443a\out\search-630fa12af9e9443a.exe)
+Running tests\zones.rs (target\debug\build\humming-router-algorithms/07dcb5a4ad5d6adc\out\zones-07dcb5a4ad5d6adc.exe)
+Running unittests src\lib.rs (target\debug\build\humming-router-cli/4741b5cf6d3c61b6\out\humming_router_cli-4741b5cf6d3c61b6.exe)
+Running unittests src\bin\bench.rs (target\debug\build\humming-router-cli/d4d17cbb14b6773f\out\bench-d4d17cbb14b6773f.exe)
+Running unittests src\main.rs (target\debug\build\humming-router-cli/f7867c9ad005aed2\out\humming_router-f7867c9ad005aed2.exe)
+Running tests\cli.rs (target\debug\build\humming-router-cli/b1cb3220bf9bb094\out\cli-b1cb3220bf9bb094.exe)
+Running tests\native-route.rs (target\debug\build\humming-router-cli/8fd1260d5cced4ea\out\native_route-8fd1260d5cced4ea.exe)
+Running unittests src\lib.rs (target\debug\build\humming-router-engine/d57db10270f6a5a4\out\humming_router_engine-d57db10270f6a5a4.exe)
+Running tests\pipeline.rs (target\debug\build\humming-router-engine/ef39a5769a97f673\out\pipeline-ef39a5769a97f673.exe)
+Running tests\validate.rs (target\debug\build\humming-router-engine/8cee3d9c9af09c54\out\validate-8cee3d9c9af09c54.exe)
+Running unittests src\lib.rs (target\debug\build\humming-router-geometry/1d4a9f40220f7868\out\humming_router_geometry-1d4a9f40220f7868.exe)
+Running tests\geometry.rs (target\debug\build\humming-router-geometry/0973c870da55ef47\out\geometry-0973c870da55ef47.exe)
+Running unittests src\lib.rs (target\debug\build\humming-router-io/0dc6a2d7ee56d3c4\out\humming_router_io-0dc6a2d7ee56d3c4.exe)
+Running tests\roundtrip.rs (target\debug\build\humming-router-io/5063d2fbb83dc52f\out\roundtrip-5063d2fbb83dc52f.exe)
+Running tests\sexpr.rs (target\debug\build\humming-router-io/75b97dbcc9a3fbf7\out\sexpr-75b97dbcc9a3fbf7.exe)
+Running unittests src\lib.rs (target\debug\build\humming-router-types/561dc33401cd65d1\out\humming_router_types-561dc33401cd65d1.exe)
+Running tests\core.rs (target\debug\build\humming-router-types/58d4df35cce0c1c7\out\core-58d4df35cce0c1c7.exe)
+Doc-tests humming_engine
+Doc-tests humming_router_algorithms
+Doc-tests humming_router_cli
+Doc-tests humming_router_engine
+Doc-tests humming_router_geometry
+Doc-tests humming_router_io
+Doc-tests humming_router_types
+
+target_lines=34
+router_targets=25
+targets_for_humming-router-types=2
+targets_for_humming-router-geometry=2
+targets_for_humming-router-algorithms=10
+targets_for_humming-router-io=3
+targets_for_humming-router-engine=3
+targets_for_humming-router-cli=5
+
+## integration suite files named in the output
+suite_file_count=17
+cli.rs core.rs differential.rs expansion.rs fanout.rs geometry.rs layers.rs native-route.rs optimizer.rs pipeline.rs ratsnest.rs ripup.rs roundtrip.rs search.rs sexpr.rs validate.rs zones.rs 
+
+counters: ignored=0 passed=198 failed=0 
+end: 2026-12-04T05:32:48Z
+modified_tracked_after=0 created_after=3

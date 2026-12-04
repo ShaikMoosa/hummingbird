@@ -1,0 +1,38 @@
+tree: ff64475
+start: 2026-12-04T05:04:44Z
+
+== control: clean tree, no probe ==
+created_files=3
+modified_tracked=0
+A_npm_test_rust_step exit=0
+A_npm_test_rust_step targets=2
+A_npm_test_rust_step results: test result: ok. 2 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed 
+B_ci_rust_step exit=0
+B_ci_rust_step targets=5
+B_ci_rust_step results: test result: ok. 1 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 2 passed; 0 failed test result: ok. 2 passed; 0 failed test result: ok. 0 passed; 0 failed 
+W_workspace_not_a_gate exit=0
+W_workspace_not_a_gate targets=27
+W_workspace_not_a_gate results: test result: ok. 2 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 4 passed; 0 failed test result: ok. 14 passed; 0 failed test result: ok. 24 passed; 0 failed test result: ok. 15 passed; 0 failed test result: ok. 14 passed; 0 failed test result: ok. 16 passed; 0 failed test result: ok. 3 passed; 0 failed test result: ok. 9 passed; 0 failed test result: ok. 3 passed; 0 failed test result: ok. 19 passed; 0 failed test result: ok. 1 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 2 passed; 0 failed test result: ok. 2 passed; 0 failed test result: ok. 15 passed; 0 failed test result: ok. 7 passed; 0 failed test result: ok. 11 passed; 0 failed test result: ok. 1 passed; 0 failed test result: ok. 6 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 19 passed; 0 failed test result: ok. 6 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 5 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed 
+
+== probe added: assert!(false) in one unreachable test file per package ==
+probed crates/router/algorithms/tests/expansion.rs
+probed crates/router/io/tests/roundtrip.rs
+probed crates/router/engine/tests/validate.rs
+probed crates/router/geometry/tests/geometry.rs
+probed crates/router/types/tests/core.rs
+modified_tracked=5
+A_npm_test_rust_step exit=0
+A_npm_test_rust_step targets=2
+A_npm_test_rust_step results: test result: ok. 2 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed 
+B_ci_rust_step exit=0
+B_ci_rust_step targets=5
+B_ci_rust_step results: test result: ok. 1 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 2 passed; 0 failed test result: ok. 2 passed; 0 failed test result: ok. 0 passed; 0 failed 
+W_workspace_not_a_gate exit=101
+W_workspace_not_a_gate targets=5
+W_workspace_not_a_gate results: test result: ok. 2 passed; 0 failed test result: ok. 0 passed; 0 failed test result: ok. 4 passed; 0 failed test result: ok. 14 passed; 0 failed test result: FAILED. 24 passed; 1 failed 
+
+== cleanup ==
+restored modified_tracked=0
+restored created_files=3
+probe_strings_left=0
+end: 2026-12-04T05:05:28Z
