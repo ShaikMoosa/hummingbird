@@ -46,12 +46,31 @@ pub fn write_staged_result(
     fs::create_dir_all(parent)?;
     let dir = parent.join(unique_name(".humming-stage"));
     fs::create_dir(&dir)?;
+    // Removes the half-written staging dir on any early return; disarmed once both files are in place.
+    let guard = StagingGuard(Some(dir.clone()));
     let ses = write_ses(board, &result.routes)?;
     let ses_bytes = ses.as_bytes();
     fs::write(dir.join("routed.ses"), ses_bytes)?;
     result.reproducibility.output_hash = Some(hash_bytes(&[ses_bytes]));
     fs::write(dir.join("routing-result.json"), json_bytes(result)?)?;
+    guard.disarm();
     Ok(StagedArtifacts { dir })
+}
+
+struct StagingGuard(Option<PathBuf>);
+
+impl StagingGuard {
+    fn disarm(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for StagingGuard {
+    fn drop(&mut self) {
+        if let Some(dir) = self.0.take() {
+            let _ = fs::remove_dir_all(dir);
+        }
+    }
 }
 
 pub fn publish_staged(staged: &StagedArtifacts, final_dir: &Path) -> Result<(), Box<dyn Error>> {

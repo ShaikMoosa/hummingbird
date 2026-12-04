@@ -258,6 +258,33 @@ fn an_incomplete_result_is_refused_and_the_previous_output_survives() {
 }
 
 #[test]
+fn a_failed_staging_write_leaves_no_staging_dir() {
+    let board = fixture("obstacles");
+    let mut result = route(&board, &RouterConfig::default(), &mut Recorder::default()).unwrap();
+    // A route on a layer the board does not have makes the SES writer fail after the dir exists.
+    let mut bad = result
+        .routes
+        .iter()
+        .find_map(|route| match route {
+            humming_router_types::RouteItem::Track(track) => Some(track.clone()),
+            humming_router_types::RouteItem::Via(_) => None,
+        })
+        .unwrap();
+    bad.layer = humming_router_types::LayerId(99);
+    result
+        .routes
+        .push(humming_router_types::RouteItem::Track(bad));
+    let parent = temp_dir("failed-staging");
+    std::fs::create_dir_all(&parent).unwrap();
+
+    let staged = humming_router_engine::publish::write_staged_result(&board, &mut result, &parent);
+
+    assert!(staged.is_err());
+    assert_eq!(std::fs::read_dir(&parent).unwrap().count(), 0);
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+#[test]
 fn best_effort_publishes_an_incomplete_result() {
     let final_dir = temp_dir("best-effort");
     let config = RouterConfig {
