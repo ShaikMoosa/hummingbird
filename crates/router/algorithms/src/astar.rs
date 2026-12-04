@@ -2,19 +2,24 @@ use crate::visibility::{NodeId, SearchGraph};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
+/// Costs for a search on one layer, in nanometre-equivalents so they add to path length directly. The
+/// search graph never changes layer, so vias are priced by `layers::LayerCostModel`, not here.
 #[derive(Debug, Clone, Copy)]
 pub struct CostModel {
     pub length_weight: f64,
+    /// Added at each change of direction. The default matches the benchmark quality score, which charges
+    /// 0.1 mm per bend, so the search prefers what the score rewards.
     pub bend_penalty: f64,
-    pub via_penalty: f64,
 }
+
+/// What one bend costs in the benchmark quality score (`humming-router bench`), in nm.
+pub const BEND_PENALTY_NM: f64 = 100_000.0;
 
 impl Default for CostModel {
     fn default() -> Self {
         Self {
             length_weight: 1.0,
-            bend_penalty: 0.5,
-            via_penalty: 1.0,
+            bend_penalty: BEND_PENALTY_NM,
         }
     }
 }

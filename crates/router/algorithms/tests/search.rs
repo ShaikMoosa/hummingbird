@@ -136,3 +136,61 @@ fn missing_goal_returns_no_path() {
     let graph = square_graph();
     assert!(astar(&graph, NodeId(1), NodeId(99), &CostModel::default()).is_none());
 }
+
+/// From (0, 0) to (2, 2) mm: a 4.00 mm staircase with three bends, or a 4.04 mm detour with two.
+fn staircase_or_detour() -> SearchGraph {
+    let um = |x: i64, y: i64| Point::new(Nm::from_nm(x * 1_000), Nm::from_nm(y * 1_000));
+    let nodes = [
+        um(0, 0),     // 1 start
+        um(1_000, 0), // 2 staircase
+        um(1_000, 1_000),
+        um(2_000, 1_000),
+        um(2_000, 2_000), // 5 goal
+        um(0, 2_020),     // 6 detour
+        um(2_000, 2_020),
+    ];
+    let links = [(1, 2), (2, 3), (3, 4), (4, 5), (1, 6), (6, 7), (7, 5)];
+    SearchGraph {
+        nodes: nodes
+            .iter()
+            .enumerate()
+            .map(|(index, position)| SearchNode {
+                id: NodeId(index as u64 + 1),
+                position: *position,
+            })
+            .collect(),
+        edges: links
+            .iter()
+            .map(|(from, to)| {
+                let (a, b) = (nodes[*from - 1], nodes[*to - 1]);
+                SearchEdge {
+                    from: NodeId(*from as u64),
+                    to: NodeId(*to as u64),
+                    length: Nm::from_nm(
+                        (a.x.as_i64() - b.x.as_i64()).abs() + (a.y.as_i64() - b.y.as_i64()).abs(),
+                    ),
+                }
+            })
+            .collect(),
+        start: NodeId(1),
+        goal: NodeId(5),
+    }
+}
+
+#[test]
+fn the_bend_penalty_is_large_enough_to_trade_length_for_fewer_bends() {
+    let graph = staircase_or_detour();
+    // 4.04 mm + 2 x 0.1 mm beats 4.00 mm + 3 x 0.1 mm.
+    let path = astar(&graph, graph.start, graph.goal, &CostModel::default()).unwrap();
+    assert_eq!(path, vec![NodeId(1), NodeId(6), NodeId(7), NodeId(5)]);
+    // The old 0.5 nm penalty made bends free, so the shorter staircase always won.
+    let free_bends = CostModel {
+        bend_penalty: 0.5,
+        ..CostModel::default()
+    };
+    let path = astar(&graph, graph.start, graph.goal, &free_bends).unwrap();
+    assert_eq!(
+        path,
+        vec![NodeId(1), NodeId(2), NodeId(3), NodeId(4), NodeId(5)]
+    );
+}

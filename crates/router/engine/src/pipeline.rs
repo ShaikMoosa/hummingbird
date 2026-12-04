@@ -313,7 +313,9 @@ fn find_route_plan_impl(
                 .iter()
                 .filter(|route| matches!(route, RouteItem::Via(_)))
                 .count() as i128;
-            let score = trace_length(&candidate).as_i64() as i128 + vias * 5_000_000;
+            // One via price for the whole router: the layer model's, not a second copy of it here.
+            let score = trace_length(&candidate).as_i64() as i128
+                + vias * humming_router_algorithms::layers::LayerCostModel::default().via_penalty;
             if best
                 .as_ref()
                 .map(|(_, best_score, _)| score < *best_score)
